@@ -1,0 +1,865 @@
+import { useEffect, useMemo, useState } from 'react';
+import { supabase, isConfigured, BUCKET } from './lib/supabaseClient';
+import { inr, uid, today, fmtDate, fmtSize, qtyFromSize, detectFileType, greeting } from './lib/utils';
+import { STARTER_RATES, blankProject, roomsFromPackage, projectTotals, QUICK_MATERIALS, ROLE_PRESETS, DEFAULT_PERMISSIONS } from './lib/data';
+import { downloadQuotationPdf, downloadBomPdf } from './lib/pdf';
+
+const TABS = [
+  ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Saved Projects', '▤'], ['quotation', 'Quotation', '✎'],
+  ['design', 'Design', '◧'], ['bom', 'BOM', '▥'], ['payments', 'Payments', '₹'],
+  ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
+];
+
+function SetupScreen() {
+  return (
+    <div className="login-wrap"><div className="login-card">
+      <div className="logo"><div className="logo-mark">JI</div><div><b>Jogur Interior</b><small>Interior Design & Construction</small></div></div>
+      <h1>App setup pending</h1>
+      <p className="muted">This app needs its cloud database connected before login works. This is a one-time setup.</p>
+      <ol style={{ lineHeight: 1.9 }}>
+        <li>Create a free project at <b>supabase.com</b></li>
+        <li>Open <b>SQL Editor</b> and run the file <b>supabase/schema.sql</b></li>
+        <li>Create your Admin user in <b>Authentication → Users</b></li>
+        <li>Add <b>VITE_SUPABASE_URL</b> and <b>VITE_SUPABASE_ANON_KEY</b> in Vercel → Settings → Environment Variables</li>
+        <li>Redeploy the app</li>
+      </ol>
+      <p className="muted">Full simple steps are in README.md. Call / WhatsApp: +91 96066 57028</p>
+    </div></div>
+  );
+}
+
+function PublicQuotation({ token }) {
+  const [snap, setSnap] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    if (!supabase) { setErr('App setup pending.'); return; }
+    supabase.rpc('get_shared_quotation', { share_token: token })
+      .then(({ data, error }) => { if (error || !data) setErr('This quotation link is not available.'); else setSnap(data); });
+  }, [token]);
+  if (err) return <div className="login-wrap"><div className="login-card"><h1>Jogur Interior</h1><p>{err}</p><p className="muted">Call / WhatsApp: +91 96066 57028</p></div></div>;
+  if (!snap) return <div className="login-wrap"><p>Loading quotation…</p></div>;
+  const t = projectTotals(snap);
+  return (
+    <div className="main">
+      <div className="banner"><small>JOGUR INTERIOR · BENGALURU</small><h1>Project Quotation</h1>
+        <p>Prepared exclusively for <b>{snap.client_name}</b> · {snap.project_type} · {snap.location}</p>
+        <span className="chip">{snap.quotation_no}</span><span className="chip">Grand Total {inr(t.grand)}</span></div>
+      {(snap.rooms || []).map((room) => (
+        <div className="card" key={room.id} style={{ marginBottom: 14 }}>
+          <div className="spread"><h3>{room.name}</h3><b>{inr(t.roomTotals[room.id])}</b></div>
+          <table><thead><tr><th>Item</th><th>Size</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
+            <tbody>{(room.items || []).map((it) => (
+              <tr key={it.id}><td>{it.name}<div className="muted">{it.specification}</div></td><td>{it.size}</td>
+                <td>{it.qty} {it.unit}</td><td>{inr(it.rate)}</td><td>{inr((Number(it.qty) || 0) * (Number(it.rate) || 0))}</td></tr>))}
+            </tbody></table>
+        </div>
+      ))}
+      <div className="card"><h3>Summary</h3>
+        <p>Subtotal: <b>{inr(t.subtotal)}</b>{Number(snap.design_fee) ? <> · Design fees: <b>{inr(snap.design_fee)}</b></> : null}
+          {t.discount ? <> · Discount: <b>-{inr(t.discount)}</b></> : null} · GST ({snap.gst_pct}%): <b>{inr(t.gst)}</b></p>
+        <p className="big">{inr(t.grand)}</p>
+        <h3>Payment Stages</h3>
+        {(snap.payment_stages || []).map((s, i) => <p key={i}>{s.label} ({s.pct}%) — <b>{inr((t.grand * s.pct) / 100)}</b></p>)}
+        <h3>Project Timeline</h3>
+        {(snap.timeline || []).map((s, i) => <p key={i}>{s.label} — <span className="muted">{s.when}</span></p>)}
+        <div className="row">
+          <a className="btn primary" href="tel:+919606657028">Call Jogur Interior</a>
+          <a className="btn gold" href="https://wa.me/919606657028" target="_blank" rel="noreferrer">WhatsApp</a>
+          <button className="btn" onClick={() => downloadQuotationPdf(snap)}>Download PDF</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const shareMatch = window.location.pathname.match(/^\/q\/(.+)$/);
+  if (shareMatch) return <PublicQuotation token={decodeURIComponent(shareMatch[1])} />;
+  if (!isConfigured) return <SetupScreen />;
+  return <TeamApp />;
+}
+
+function TeamApp() {
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authErr, setAuthErr] = useState('');
+  const [tab, setTab] = useState('dashboard');
+  const [data, setData] = useState({ projects: [], folders: [], subfolders: [], files: [], boms: [], payments: [], accounts: [], rates: STARTER_RATES, profiles: [] });
+  const [loading, setLoading] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  const isAdmin = Boolean(profile?.is_admin);
+  const perms = isAdmin
+    ? { tabs: { dashboard: true, savedProjects: true, quotation: true, design: true, bom: true, payments: true, rateLibrary: true }, actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true } }
+    : (profile?.permissions || DEFAULT_PERMISSIONS);
+  const canTab = (t) => t === 'team' ? isAdmin : Boolean(perms.tabs?.[t]);
+  const can = (a) => Boolean(perms.actions?.[a]);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: d }) => { setSession(d.session); setAuthLoading(false); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  useEffect(() => { if (session?.user) loadProfileAndData(session.user); }, [session?.user?.id]);
+
+  async function loadProfileAndData(user) {
+    setLoading(true); setError('');
+    // First-ever user becomes admin (safe RPC in schema.sql).
+    await supabase.rpc('claim_admin_if_first').catch(() => {});
+    const { data: prof, error: pe } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+    if (pe) setError('Profile not found. Ask Admin to check Team setup. ' + pe.message);
+    setProfile(prof || null);
+    await loadData();
+    setLoading(false);
+  }
+
+  async function loadData() {
+    const tables = ['projects', 'client_folders', 'subfolders', 'folder_files', 'boms', 'payments', 'payment_accounts', 'rate_library', 'profiles'];
+    const results = await Promise.all(tables.map((t) => supabase.from(t).select('*').order('created_at', { ascending: false })));
+    const [projects, folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
+    setData({
+      projects, folders, subfolders, files, boms, payments, accounts,
+      rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : STARTER_RATES,
+      profiles,
+    });
+    const firstErr = results.find((r) => r.error);
+    if (firstErr) setError(firstErr.error.message);
+  }
+
+  async function login(e) {
+    e.preventDefault(); setAuthErr('');
+    const { error: err } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (err) setAuthErr(err.message);
+  }
+
+  if (authLoading) return <div className="login-wrap"><p>Loading Jogur Interior App…</p></div>;
+  if (!session) return (
+    <div className="login-wrap"><form className="login-card" onSubmit={login}>
+      <div className="logo"><div className="logo-mark">JI</div><div><b>Jogur Interior</b><small>Interior Design & Construction</small></div></div>
+      <h1>Welcome</h1><p className="muted">Login with the email and password given by Admin.</p>
+      {authErr && <div className="error">{authErr}</div>}
+      <label>Email</label><input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+      <div style={{ height: 12 }} />
+      <label>Password</label><input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+      <div style={{ height: 18 }} />
+      <button className="btn primary" style={{ width: '100%', padding: 14 }}>Login</button>
+      <p className="muted" style={{ textAlign: 'center' }}>Your interiors, exactly as promised.<br />+91 96066 57028</p>
+    </form></div>
+  );
+  if (profile && profile.is_active === false) return (
+    <div className="login-wrap"><div className="login-card"><h1>Access stopped</h1>
+      <p className="muted">Your login is deactivated. Please contact Admin.</p>
+      <button className="btn" onClick={() => supabase.auth.signOut()}>Logout</button></div></div>
+  );
+
+  const visibleTabs = TABS.filter(([t]) => canTab(t));
+  const activeTab = canTab(tab) ? tab : (visibleTabs[0]?.[0] || 'dashboard');
+  const ctx = { data, setData, loadData, profile, isAdmin, perms, can, canTab, setTab, setNotice, setError };
+
+  return (
+    <div className="layout">
+      <aside className="sidebar">
+        <div className="logo"><div className="logo-mark">JI</div><div><b>Jogur Interior</b><small>Team App</small></div></div>
+        {visibleTabs.map(([t, label, icon]) => (
+          <button key={t} className={'nav-item' + (activeTab === t ? ' active' : '')} onClick={() => setTab(t)}><span>{icon}</span>{label}</button>
+        ))}
+        <div className="user-chip">
+          <b>{profile?.full_name || session.user.email}</b>
+          <div className="muted">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</div>
+          <button className="btn" style={{ marginTop: 10, width: '100%' }} onClick={() => supabase.auth.signOut()}>Logout</button>
+        </div>
+      </aside>
+      <main className="main">
+        {notice && <div className="success">{notice}<button className="btn" style={{ float: 'right', padding: '2px 10px' }} onClick={() => setNotice('')}>OK</button></div>}
+        {error && <div className="error">{error}<button className="btn" style={{ float: 'right', padding: '2px 10px' }} onClick={() => setError('')}>OK</button></div>}
+        {loading ? <p>Loading your projects…</p> : <>
+          {activeTab === 'dashboard' && <Dashboard {...ctx} />}
+          {activeTab === 'savedProjects' && <SavedProjects {...ctx} />}
+          {activeTab === 'quotation' && <Quotation {...ctx} />}
+          {activeTab === 'design' && <Folders kind="design" {...ctx} />}
+          {activeTab === 'bom' && <Folders kind="bom" {...ctx} />}
+          {activeTab === 'payments' && <Payments {...ctx} />}
+          {activeTab === 'rateLibrary' && <RateLibrary {...ctx} />}
+          {activeTab === 'team' && isAdmin && <Team {...ctx} />}
+        </>}
+      </main>
+      <nav className="bottom-nav">
+        {visibleTabs.map(([t, label, icon]) => (
+          <button key={t} className={activeTab === t ? 'active' : ''} onClick={() => setTab(t)}><span>{icon}</span>{label.replace('Saved ', '').replace('My Rate ', 'Rate ')}</button>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function paymentSummary(data, projectId, approvedFallback) {
+  const account = data.accounts.find((a) => a.project_id === projectId);
+  const approved = account?.approved_amount != null ? Number(account.approved_amount) : Number(approvedFallback) || 0;
+  const paid = data.payments.filter((p) => p.project_id === projectId).reduce((s, p) => s + Number(p.amount || 0), 0);
+  const balance = approved - paid;
+  const pct = approved > 0 ? Math.min(100, Math.round((paid / approved) * 100)) : 0;
+  const status = paid <= 0 ? 'Not started' : balance <= 0 ? 'Fully paid' : pct <= 15 ? 'Advance paid' : 'Part paid';
+  return { approved, paid, balance, pct, status };
+}
+
+function Dashboard({ data, profile, canTab, setTab }) {
+  const totals = data.projects.map((p) => Number(p.grand_total) || projectTotals(p.data).grand);
+  const totalValue = totals.reduce((a, b) => a + b, 0);
+  const received = data.payments.reduce((s, p) => s + Number(p.amount || 0), 0);
+  const thisMonth = data.projects.filter((p) => new Date(p.created_at).getMonth() === new Date().getMonth()).length;
+  return (<>
+    <div className="banner"><small>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</small>
+      <h1>{greeting()}, {profile?.full_name?.split(' ')[0] || 'Niranjan'}.</h1>
+      <p>Quotations, design files, BOM and payments — synced on laptop and mobile.</p>
+      <span className="chip">Jogur Interior</span><span className="chip">{data.projects.length} projects</span></div>
+    <div className="grid">
+      <div className="card"><span className="muted">Total projects</span><div className="big">{data.projects.length}</div></div>
+      <div className="card"><span className="muted">Total quotation value</span><div className="big">{inr(totalValue)}</div></div>
+      {canTab('payments') && <div className="card"><span className="muted">Total received</span><div className="big">{inr(received)}</div></div>}
+      {canTab('payments') && <div className="card"><span className="muted">Balance pending</span><div className="big">{inr(Math.max(0, totalValue - received))}</div></div>}
+      <div className="card"><span className="muted">Projects this month</span><div className="big">{thisMonth}</div></div>
+      <div className="card"><span className="muted">Average quotation</span><div className="big">{inr(data.projects.length ? totalValue / data.projects.length : 0)}</div></div>
+    </div>
+    <div className="row" style={{ margin: '18px 0' }}>
+      {canTab('quotation') && <button className="btn primary" onClick={() => setTab('quotation')}>+ Add Quotation / New Project</button>}
+      {canTab('payments') && <button className="btn" onClick={() => setTab('payments')}>Payments</button>}
+      {canTab('rateLibrary') && <button className="btn" onClick={() => setTab('rateLibrary')}>My Rate Library</button>}
+    </div>
+    <h2>Recent projects</h2>
+    {data.projects.length === 0 ? <div className="card"><p className="muted">No projects yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
+      <div className="grid">{data.projects.slice(0, 6).map((p) => (
+        <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
+          <p className="muted">{p.project_type} · {p.quotation_no}<br />{fmtDate(p.updated_at)}</p>
+          <p className="big" style={{ fontSize: 22 }}>{inr(p.grand_total)}</p>
+          {canTab('quotation') && <button className="btn" onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>Open</button>}
+        </div>))}</div>}
+  </>);
+}
+
+function SavedProjects({ data, loadData, can, setTab, setNotice, setError }) {
+  const [q, setQ] = useState('');
+  const list = data.projects.filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()));
+  async function copyProject(p) {
+    const copy = { ...p.data, client_name: (p.client_name || 'Client') + ' (Copy)', quotation_no: p.quotation_no + '-COPY' };
+    const { error } = await supabase.from('projects').insert({ client_name: copy.client_name, project_type: copy.project_type, quotation_no: copy.quotation_no, grand_total: projectTotals(copy).grand, data: copy });
+    if (error) setError(error.message); else { setNotice('Project copied.'); loadData(); }
+  }
+  async function deleteProject(p) {
+    if (!confirm(`Delete project for ${p.client_name}? Client folder and files will stay.`)) return;
+    const { error } = await supabase.from('projects').delete().eq('id', p.id);
+    if (error) setError(error.message); else { setNotice('Project deleted. Folder and files kept.'); loadData(); }
+  }
+  return (<>
+    <div className="banner"><small>SAVED PROJECTS</small><h1>Project portfolio</h1><p>{data.projects.length} projects · {inr(data.projects.reduce((s, p) => s + Number(p.grand_total || 0), 0))} total value</p></div>
+    <input placeholder="Search by client name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 14 }} />
+    <div className="grid">{list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); return (
+      <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
+        <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
+        <p><b>{inr(p.grand_total)}</b> · Paid {inr(pay.paid)} · Balance {inr(pay.balance)}</p>
+        <div className="row">
+          <button className="btn primary" onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>Open</button>
+          {can('editQuotation') && <button className="btn" onClick={() => copyProject(p)}>Copy</button>}
+          {can('delete') && <button className="btn danger" onClick={() => deleteProject(p)}>Delete</button>}
+        </div></div>); })}
+    </div>
+    {list.length === 0 && <div className="card"><p className="muted">No projects found.</p></div>}
+  </>);
+}
+
+function Quotation({ data, loadData, can, setNotice, setError, setTab }) {
+  const [openId, setOpenId] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [q, setQ] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [shareUrl, setShareUrl] = useState('');
+  const readOnly = !can('editQuotation');
+  const rates = data.rates;
+
+  useEffect(() => {
+    const wanted = sessionStorage.getItem('openProjectId');
+    if (wanted) { sessionStorage.removeItem('openProjectId'); const p = data.projects.find((x) => x.id === wanted); if (p) openProject(p); }
+  }, []);
+
+  function openProject(p) { setOpenId(p.id); setDraft(JSON.parse(JSON.stringify(p.data))); setShareUrl(''); }
+  function newProject() { setOpenId('new'); setDraft(blankProject(rates)); setShareUrl(''); }
+
+  async function save() {
+    if (readOnly) return;
+    if (!draft.client_name.trim()) { setError('Please enter client name before saving.'); return; }
+    setSaving(true);
+    const grand = projectTotals(draft).grand;
+    const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: draft, updated_at: new Date().toISOString() };
+    let projectId = openId;
+    let result;
+    if (openId === 'new') { result = await supabase.from('projects').insert(row).select().single(); projectId = result.data?.id; }
+    else result = await supabase.from('projects').update(row).eq('id', openId).select().single();
+    if (result.error) { setError(result.error.message); setSaving(false); return; }
+    // Auto-create / rename client folder (same folder in Design + BOM).
+    const existing = data.folders.find((f) => f.project_id === projectId);
+    if (existing) await supabase.from('client_folders').update({ name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no }).eq('id', existing.id);
+    else await supabase.from('client_folders').insert({ project_id: projectId, name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no });
+    setOpenId(projectId); setSaving(false); setNotice('Quotation saved. Client folder is ready in Design and BOM.');
+    loadData();
+  }
+
+  async function createClientLink() {
+    if (!can('createClientLink')) { setError('You do not have Create client link permission.'); return; }
+    if (openId === 'new') { setError('Save the quotation first, then create client link.'); return; }
+    const token = uid() + uid();
+    const { error } = await supabase.from('share_links').insert({ token, project_id: openId, snapshot: draft });
+    if (error) { setError(error.message); return; }
+    setShareUrl(`${window.location.origin}/q/${token}`);
+    setNotice('Client link created. Copy it or send on WhatsApp.');
+  }
+
+  if (!draft) {
+    const list = data.projects.filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()));
+    return (<>
+      <div className="spread"><h1>Quotation</h1>
+        {!readOnly && <button className="btn primary" style={{ padding: '14px 20px', fontSize: 17 }} onClick={newProject}>+ Add Quotation / New Project</button>}</div>
+      <input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: '12px 0 16px' }} />
+      {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
+        <div className="grid">{list.map((p) => (
+          <button className="card folder-card" key={p.id} onClick={() => openProject(p)}>
+            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}</h3>
+            <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
+            <p><b>{inr(p.grand_total)}</b></p>
+          </button>))}</div>}
+    </>);
+  }
+
+  const t = projectTotals(draft);
+  const pay = openId !== 'new' ? paymentSummary(data, openId, t.grand) : null;
+  const set = (patch) => setDraft({ ...draft, ...patch });
+  const setRoom = (ri, room) => { const rooms = [...draft.rooms]; rooms[ri] = room; set({ rooms }); };
+  const setItem = (ri, ii, patch) => {
+    const room = { ...draft.rooms[ri], items: [...draft.rooms[ri].items] };
+    room.items[ii] = { ...room.items[ii], ...patch };
+    setRoom(ri, room);
+  };
+
+  function applyPackage(pkg, tier) {
+    set({ package: pkg, tier, project_type: pkg === 'Blank' ? draft.project_type : pkg, rooms: pkg === 'Blank' ? [] : roomsFromPackage(pkg, tier, rates) });
+  }
+  function updateRates() {
+    if (!confirm('Update rates in this quotation? Only this open quotation will change. Completed projects will not change.')) return;
+    let skipped = 0;
+    const rooms = draft.rooms.map((room) => ({
+      ...room,
+      items: room.items.map((it) => {
+        const r = rates.find((x) => x.item === (it.libraryItem || it.name));
+        if (!r) { skipped++; return it; }
+        return { ...it, rate: Number(r[draft.tier.toLowerCase()]) || it.rate };
+      }),
+    }));
+    set({ rooms });
+    setNotice(`Rates updated in this quotation.${skipped ? ` ${skipped} custom item(s) not changed.` : ''} Tap Save to keep.`);
+  }
+
+  return (<>
+    <div className="spread"><button className="btn" onClick={() => { setDraft(null); setOpenId(null); }}>← Back to client folders</button>
+      <div className="row">
+        {can('download') && <button className="btn gold" onClick={() => downloadQuotationPdf(draft)}>Download PDF</button>}
+        {can('createClientLink') && <button className="btn" onClick={createClientLink}>Create client link</button>}
+        {!readOnly && <button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Quotation'}</button>}
+      </div></div>
+    {readOnly && <div className="success">View only — you can see this quotation. Edit and client link need Admin permission.</div>}
+    {shareUrl && <div className="card" style={{ margin: '14px 0' }}><h3>Client link ready</h3>
+      <input readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn primary" onClick={() => navigator.clipboard?.writeText(shareUrl)}>Copy link</button>
+        <a className="btn gold" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent('Hello, your Jogur Interior quotation is ready: ' + shareUrl)}`}>Send on WhatsApp</a>
+      </div><p className="muted">Anyone with this link can open this quotation. Do not share it publicly.</p></div>}
+    {pay && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
+      <span>Payments — Paid <b>{inr(pay.paid)}</b> · Balance <b>{inr(pay.balance)}</b></span>
+      <button className="btn" onClick={() => setTab('payments')}>Open Payments</button></div></div>}
+
+    <div className="card" style={{ margin: '14px 0' }}><h3>Client Details</h3>
+      <div className="form-grid">
+        <div><label>Client name</label><input disabled={readOnly} value={draft.client_name} onChange={(e) => set({ client_name: e.target.value })} /></div>
+        <div><label>Client phone</label><input disabled={readOnly} value={draft.client_phone} onChange={(e) => set({ client_phone: e.target.value })} /></div>
+        <div><label>Project type</label><input disabled={readOnly} value={draft.project_type} onChange={(e) => set({ project_type: e.target.value })} /></div>
+        <div><label>Location</label><input disabled={readOnly} value={draft.location} onChange={(e) => set({ location: e.target.value })} /></div>
+        <div><label>Quotation No.</label><input disabled={readOnly} value={draft.quotation_no} onChange={(e) => set({ quotation_no: e.target.value })} /></div>
+      </div>
+      <div className="row" style={{ marginTop: 16 }}>
+        {['2BHK', '3BHK', 'Blank'].map((pkg) => <button key={pkg} disabled={readOnly} className={'btn' + (draft.package === pkg ? ' primary' : '')} onClick={() => applyPackage(pkg, draft.tier)}>{pkg}</button>)}
+        {['Standard', 'Premium', 'Luxury'].map((tier) => <button key={tier} disabled={readOnly} className={'btn' + (draft.tier === tier ? ' gold' : '')} onClick={() => applyPackage(draft.package, tier)}>{tier}</button>)}
+        {!readOnly && <button className="btn" onClick={updateRates}>↻ Update rates</button>}
+      </div>
+      <p className="muted">Changing package/tier reloads preset items. Size example: 10 x 6 → Qty 60 automatically.</p>
+    </div>
+
+    {!readOnly && <button className="btn primary" style={{ marginBottom: 14 }} onClick={() => set({ rooms: [...draft.rooms, { id: uid(), name: 'New Room', items: [] }] })}>+ Add Room</button>}
+    {draft.rooms.map((room, ri) => (
+      <div className="card" key={room.id} style={{ marginBottom: 14 }}>
+        <div className="spread">
+          <input disabled={readOnly} value={room.name} style={{ maxWidth: 320, fontWeight: 800, fontSize: 18 }} onChange={(e) => setRoom(ri, { ...room, name: e.target.value })} />
+          <span><b>{inr(t.roomTotals[room.id])}</b>{!readOnly && <button className="btn danger" style={{ marginLeft: 10 }} onClick={() => set({ rooms: draft.rooms.filter((_, i) => i !== ri) })}>Remove Room</button>}</span>
+        </div>
+        <div style={{ overflowX: 'auto' }}><table>
+          <thead><tr><th style={{ minWidth: 170 }}>Item</th><th style={{ minWidth: 110 }}>Size L x W (ft)</th><th style={{ minWidth: 190 }}>Specification</th><th>Unit</th><th style={{ minWidth: 90 }}>Qty</th><th style={{ minWidth: 110 }}>Rate ₹</th><th>Amount</th><th></th></tr></thead>
+          <tbody>{room.items.map((it, ii) => (
+            <tr key={it.id}>
+              <td><input disabled={readOnly} value={it.name} onChange={(e) => setItem(ri, ii, { name: e.target.value })} /></td>
+              <td><input disabled={readOnly} placeholder="10 x 6" value={it.size} onChange={(e) => { const qv = qtyFromSize(e.target.value); setItem(ri, ii, qv === null ? { size: e.target.value } : { size: e.target.value, qty: qv }); }} /></td>
+              <td><input disabled={readOnly} value={it.specification} onChange={(e) => setItem(ri, ii, { specification: e.target.value })} /></td>
+              <td><input disabled={readOnly} value={it.unit} style={{ width: 90 }} onChange={(e) => setItem(ri, ii, { unit: e.target.value })} /></td>
+              <td><input disabled={readOnly} type="number" value={it.qty} onChange={(e) => setItem(ri, ii, { qty: Number(e.target.value) })} /></td>
+              <td><input disabled={readOnly} type="number" value={it.rate} onChange={(e) => setItem(ri, ii, { rate: Number(e.target.value) })} /></td>
+              <td><b>{inr((Number(it.qty) || 0) * (Number(it.rate) || 0))}</b></td>
+              <td>{!readOnly && <button className="btn danger" onClick={() => setRoom(ri, { ...room, items: room.items.filter((_, i) => i !== ii) })}>✕</button>}</td>
+            </tr>))}</tbody></table></div>
+        {!readOnly && <div className="row" style={{ marginTop: 10 }}>
+          <select id={`add-${room.id}`} defaultValue="" style={{ maxWidth: 320 }}>
+            <option value="">Add item from rate library…</option>
+            {rates.map((r) => <option key={r.id} value={r.item}>{r.room} — {r.item}</option>)}
+          </select>
+          <button className="btn" onClick={() => {
+            const sel = document.getElementById(`add-${room.id}`); const r = rates.find((x) => x.item === sel.value);
+            if (!r) return;
+            setRoom(ri, { ...room, items: [...room.items, { id: uid(), name: r.item, size: '', specification: r.specification, unit: r.unit, qty: r.unit === 'Lump sum' ? 1 : 0, rate: Number(r[draft.tier.toLowerCase()]) || 0, libraryItem: r.item }] });
+            sel.value = '';
+          }}>+ Add Item</button>
+          <button className="btn" onClick={() => setRoom(ri, { ...room, items: [...room.items, { id: uid(), name: 'Custom item', size: '', specification: '', unit: 'Sq.ft', qty: 0, rate: 0 }] })}>+ Custom Item</button>
+        </div>}
+      </div>
+    ))}
+    {!readOnly && <button className="btn primary" onClick={() => set({ rooms: [...draft.rooms, { id: uid(), name: 'New Room', items: [] }] })}>+ Add Room</button>}
+
+    <div className="card" style={{ marginTop: 16 }}><h3>Summary</h3>
+      <div className="form-grid">
+        <div><label>Design / professional fees ₹</label><input disabled={readOnly} type="number" value={draft.design_fee} onChange={(e) => set({ design_fee: Number(e.target.value) })} /></div>
+        <div><label>Discount %</label><input disabled={readOnly} type="number" value={draft.discount_pct} onChange={(e) => set({ discount_pct: Number(e.target.value) })} /></div>
+        <div><label>GST %</label><input disabled={readOnly} type="number" value={draft.gst_pct} onChange={(e) => set({ gst_pct: Number(e.target.value) })} /></div>
+      </div>
+      <p>Subtotal <b>{inr(t.subtotal)}</b> · Discount <b>-{inr(t.discount)}</b> · GST <b>{inr(t.gst)}</b></p>
+      <p className="big">Grand Total {inr(t.grand)}</p>
+      <h3>Payment Stages</h3>
+      {draft.payment_stages.map((s, i) => (
+        <div className="row" key={i} style={{ marginBottom: 8 }}>
+          <input disabled={readOnly} value={s.label} style={{ flex: 2 }} onChange={(e) => { const a = [...draft.payment_stages]; a[i] = { ...a[i], label: e.target.value }; set({ payment_stages: a }); }} />
+          <input disabled={readOnly} type="number" value={s.pct} style={{ flex: 0.5 }} onChange={(e) => { const a = [...draft.payment_stages]; a[i] = { ...a[i], pct: Number(e.target.value) }; set({ payment_stages: a }); }} />
+          <b style={{ minWidth: 120 }}>{inr((t.grand * (Number(s.pct) || 0)) / 100)}</b>
+        </div>))}
+      <h3>Project Timeline</h3>
+      {draft.timeline.map((s, i) => (
+        <div className="row" key={i} style={{ marginBottom: 8 }}>
+          <input disabled={readOnly} value={s.label} style={{ flex: 2 }} onChange={(e) => { const a = [...draft.timeline]; a[i] = { ...a[i], label: e.target.value }; set({ timeline: a }); }} />
+          <input disabled={readOnly} value={s.when} style={{ flex: 1 }} onChange={(e) => { const a = [...draft.timeline]; a[i] = { ...a[i], when: e.target.value }; set({ timeline: a }); }} />
+        </div>))}
+      {!readOnly && <button className="btn primary" disabled={saving} onClick={save} style={{ marginTop: 12, padding: '14px 22px' }}>{saving ? 'Saving…' : 'Save Quotation'}</button>}
+    </div>
+  </>);
+}
+
+function Folders({ kind, data, loadData, can, setNotice, setError }) {
+  const [folderId, setFolderId] = useState(null);
+  const [subId, setSubId] = useState(null);
+  const [q, setQ] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const isDesign = kind === 'design';
+  const folder = data.folders.find((f) => f.id === folderId);
+  const sub = data.subfolders.find((s) => s.id === subId);
+  const filesHere = data.files.filter((f) => f.folder_id === folderId && f.kind === kind && (subId ? f.subfolder_id === subId : !f.subfolder_id));
+  const subsHere = data.subfolders.filter((s) => s.folder_id === folderId && s.kind === kind);
+
+  async function newFolder() {
+    const name = prompt('Client / project folder name:');
+    if (!name?.trim()) return;
+    const { error } = await supabase.from('client_folders').insert({ name: name.trim() });
+    if (error) setError(error.message); else { setNotice('Folder created.'); loadData(); }
+  }
+  async function newSubfolder() {
+    const name = prompt(isDesign ? 'New folder name (example: 3D, 2D, Site Photos):' : 'New folder name (example: Plywood, Hardware):');
+    if (!name?.trim()) return;
+    const { error } = await supabase.from('subfolders').insert({ folder_id: folderId, kind, name: name.trim() });
+    if (error) setError(error.message); else { setNotice('Folder created inside client folder.'); loadData(); }
+  }
+  async function renameSub(s) {
+    const name = prompt('Rename folder:', s.name);
+    if (!name?.trim()) return;
+    const { error } = await supabase.from('subfolders').update({ name: name.trim() }).eq('id', s.id);
+    if (error) setError(error.message); else loadData();
+  }
+  async function deleteSub(s) {
+    const keep = confirm(`Delete folder "${s.name}"?\n\nOK = keep its files in main client folder\nCancel = choose delete files also next`);
+    if (keep) {
+      await supabase.from('folder_files').update({ subfolder_id: null }).eq('subfolder_id', s.id);
+    } else {
+      if (!confirm('Delete the files inside also? This cannot be undone.')) return;
+      const inside = data.files.filter((f) => f.subfolder_id === s.id);
+      if (inside.length) await supabase.storage.from(BUCKET).remove(inside.map((f) => f.storage_path));
+      await supabase.from('folder_files').delete().eq('subfolder_id', s.id);
+    }
+    const { error } = await supabase.from('subfolders').delete().eq('id', s.id);
+    if (error) setError(error.message); else { setSubId(null); setNotice('Folder deleted.'); loadData(); }
+  }
+  async function upload(e) {
+    const chosen = [...e.target.files];
+    e.target.value = '';
+    if (!chosen.length) return;
+    setUploading(true);
+    for (const file of chosen) {
+      const safe = file.name.replace(/[^\w.\- ]/g, '_');
+      const path = `${folderId}/${kind}/${subId || 'main'}/${Date.now()}-${safe}`;
+      const up = await supabase.storage.from(BUCKET).upload(path, file);
+      if (up.error) { setError(`${file.name}: ${up.error.message}`); continue; }
+      const ins = await supabase.from('folder_files').insert({
+        folder_id: folderId, subfolder_id: subId, kind, name: file.name, storage_path: path,
+        size_bytes: file.size, file_type: detectFileType(file.name),
+      });
+      if (ins.error) setError(ins.error.message);
+    }
+    setUploading(false); setNotice('Files uploaded. Team can now see them on mobile and laptop.'); loadData();
+  }
+  async function downloadFile(f) {
+    const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.storage_path, 3600);
+    if (error) setError(error.message); else window.open(signed.signedUrl, '_blank');
+  }
+  async function deleteFile(f) {
+    if (!confirm(`Delete file ${f.name}?`)) return;
+    await supabase.storage.from(BUCKET).remove([f.storage_path]);
+    const { error } = await supabase.from('folder_files').delete().eq('id', f.id);
+    if (error) setError(error.message); else { setNotice('File deleted.'); loadData(); }
+  }
+
+  if (!folder) {
+    const list = data.folders.filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
+    return (<>
+      <div className="spread"><h1>{isDesign ? 'Design' : 'BOM'}</h1>
+        {can('upload') && <button className="btn primary" onClick={newFolder}>+ New Folder</button>}</div>
+      <p className="muted">Client folders are created automatically when you save a quotation. Same folders in Design and BOM.</p>
+      <input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: '10px 0 16px' }} />
+      {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Save a quotation or tap + New Folder.</p></div> :
+        <div className="grid">{list.map((f) => {
+          const dc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'design').length;
+          const bc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'bom').length;
+          return (<button className="card folder-card" key={f.id} onClick={() => { setFolderId(f.id); setSubId(null); }}>
+            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{f.name}</h3>
+            <p className="muted">{f.project_type || ''} {f.quotation_no || ''}</p>
+            <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p>
+          </button>);
+        })}</div>}
+    </>);
+  }
+
+  return (<>
+    <button className="btn" onClick={() => subId ? setSubId(null) : setFolderId(null)}>← Back</button>
+    <h1>{folder.name} {sub ? `› ${sub.name}` : ''}</h1>
+    <p className="muted">{isDesign ? 'Design files: 3D, 2D PDF, DWG, DXF, photos, ZIP — file type is detected automatically.' : 'BOM: upload Excel sheets here. Materials list is below.'}</p>
+    <div className="row" style={{ margin: '14px 0' }}>
+      {can('upload') && <label className="btn primary" style={{ color: '#fff', margin: 0 }}>
+        {uploading ? 'Uploading…' : isDesign ? '⬆ Upload design files' : '⬆ Upload Excel sheet'}
+        <input type="file" multiple hidden disabled={uploading} accept={isDesign ? undefined : '.xlsx,.xls,.csv,.pdf'}
+          onChange={upload} /></label>}
+      {can('upload') && !subId && <button className="btn gold" onClick={newSubfolder}>+ Create New Folder</button>}
+    </div>
+
+    {!subId && subsHere.length > 0 && <>
+      <h2>Folders</h2>
+      <div className="grid">{subsHere.map((s) => {
+        const count = data.files.filter((f) => f.subfolder_id === s.id).length;
+        return (<div className="card" key={s.id}>
+          <button className="folder-card" style={{ background: 'none', border: 0, padding: 0 }} onClick={() => setSubId(s.id)}>
+            <div className="folder-icon">📂</div><h3>{s.name}</h3><p className="muted">{count} file(s)</p></button>
+          <div className="row">
+            {can('upload') && <button className="btn" onClick={() => renameSub(s)}>Rename</button>}
+            {can('delete') && <button className="btn danger" onClick={() => deleteSub(s)}>Delete</button>}
+          </div></div>);
+      })}</div>
+    </>}
+
+    <h2 style={{ marginTop: 22 }}>{sub ? `Files in ${sub.name}` : 'Files'}</h2>
+    {filesHere.length === 0 ? <div className="card"><p className="muted">No files here yet.</p></div> :
+      <div className="grid">{filesHere.map((f) => (
+        <div className="card" key={f.id}>
+          <span className="pill pink">{f.file_type || detectFileType(f.name)}</span>
+          <h3 style={{ wordBreak: 'break-word', marginTop: 10 }}>{f.name}</h3>
+          <p className="muted">{fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}</p>
+          <div className="row">
+            {can('download') && <button className="btn primary" onClick={() => downloadFile(f)}>Download / Open</button>}
+            {can('delete') && <button className="btn danger" onClick={() => deleteFile(f)}>Delete</button>}
+          </div></div>))}</div>}
+
+    {!isDesign && !subId && <BomTable folder={folder} data={data} loadData={loadData} can={can} setNotice={setNotice} setError={setError} />}
+  </>);
+}
+
+function BomTable({ folder, data, loadData, can, setNotice, setError }) {
+  const existing = data.boms.find((b) => b.folder_id === folder.id);
+  const [rows, setRows] = useState(existing?.rows || []);
+  useEffect(() => { setRows(existing?.rows || []); }, [existing?.id]);
+  const total = rows.reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0);
+  const readOnly = !can('upload');
+
+  async function save(next = rows) {
+    const payload = { folder_id: folder.id, rows: next, updated_at: new Date().toISOString() };
+    const res = existing
+      ? await supabase.from('boms').update(payload).eq('id', existing.id)
+      : await supabase.from('boms').insert(payload);
+    if (res.error) setError(res.error.message); else { setNotice('BOM materials saved.'); loadData(); }
+  }
+  const setRow = (i, patch) => { const a = [...rows]; a[i] = { ...a[i], ...patch }; setRows(a); };
+
+  return (<div className="card" style={{ marginTop: 24 }}>
+    <div className="spread"><h2>Required Materials List</h2><b>Total {inr(total)}</b></div>
+    {!readOnly && <div className="row" style={{ marginBottom: 12 }}>
+      <select id="quick-material" defaultValue="" style={{ maxWidth: 300 }}>
+        <option value="">Quick add material…</option>
+        {QUICK_MATERIALS.map(([m]) => <option key={m} value={m}>{m}</option>)}
+      </select>
+      <button className="btn" onClick={() => {
+        const sel = document.getElementById('quick-material');
+        const found = QUICK_MATERIALS.find(([m]) => m === sel.value);
+        if (found) setRows([...rows, { id: uid(), material: found[0], specification: '', size: '', unit: found[1], qty: 0, rate: 0 }]);
+        sel.value = '';
+      }}>+ Add Material</button>
+      <button className="btn" onClick={() => setRows([...rows, { id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 0, rate: 0 }])}>+ Blank Row</button>
+    </div>}
+    <div style={{ overflowX: 'auto' }}><table>
+      <thead><tr><th style={{ minWidth: 170 }}>Material</th><th>Specification</th><th>Size</th><th>Unit</th><th>Qty</th><th>Rate ₹</th><th>Amount</th><th></th></tr></thead>
+      <tbody>{rows.map((r, i) => (
+        <tr key={r.id || i}>
+          <td><input disabled={readOnly} value={r.material} onChange={(e) => setRow(i, { material: e.target.value })} /></td>
+          <td><input disabled={readOnly} value={r.specification} onChange={(e) => setRow(i, { specification: e.target.value })} /></td>
+          <td><input disabled={readOnly} value={r.size} onChange={(e) => setRow(i, { size: e.target.value })} /></td>
+          <td><select disabled={readOnly} value={r.unit} onChange={(e) => setRow(i, { unit: e.target.value })}>
+            {['Nos', 'Sheets', 'Sq.ft', 'R.ft', 'Litre', 'Kg', 'Set'].map((u) => <option key={u}>{u}</option>)}</select></td>
+          <td><input disabled={readOnly} type="number" value={r.qty} style={{ width: 90 }} onChange={(e) => setRow(i, { qty: Number(e.target.value) })} /></td>
+          <td><input disabled={readOnly} type="number" value={r.rate} style={{ width: 110 }} onChange={(e) => setRow(i, { rate: Number(e.target.value) })} /></td>
+          <td><b>{inr((Number(r.qty) || 0) * (Number(r.rate) || 0))}</b></td>
+          <td>{!readOnly && <button className="btn danger" onClick={() => setRows(rows.filter((_, x) => x !== i))}>✕</button>}</td>
+        </tr>))}</tbody></table></div>
+    <div className="row" style={{ marginTop: 14 }}>
+      {!readOnly && <button className="btn primary" onClick={() => save()}>Save BOM</button>}
+      {can('download') && <button className="btn gold" onClick={() => downloadBomPdf(folder.name, rows)}>Download BOM PDF</button>}
+      <button className="btn" onClick={() => {
+        const text = `BOM — ${folder.name}\n` + rows.map((r) => `${r.material} — ${r.qty} ${r.unit} x ${inr(r.rate)} = ${inr((Number(r.qty) || 0) * (Number(r.rate) || 0))}`).join('\n') + `\nTotal: ${inr(total)}`;
+        navigator.clipboard?.writeText(text); setNotice('BOM list copied. Paste it in WhatsApp.');
+      }}>Copy list for WhatsApp</button>
+    </div>
+  </div>);
+}
+
+function Payments({ data, loadData, can, setNotice, setError }) {
+  const [openId, setOpenId] = useState(null);
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState('All');
+  const [form, setForm] = useState({ date: today(), amount: '', method: 'UPI', stage: 'Booking advance', reference: '' });
+  const project = data.projects.find((p) => p.id === openId);
+  const summaries = data.projects.map((p) => ({ p, ...paymentSummary(data, p.id, p.grand_total) }));
+  const totalApproved = summaries.reduce((s, x) => s + x.approved, 0);
+  const totalReceived = summaries.reduce((s, x) => s + x.paid, 0);
+
+  async function addPayment() {
+    if (!Number(form.amount)) { setError('Enter payment amount.'); return; }
+    const { error } = await supabase.from('payments').insert({
+      project_id: openId, payment_date: form.date, amount: Number(form.amount),
+      method: form.method, stage: form.stage, reference: form.reference,
+    });
+    if (error) setError(error.message);
+    else { setForm({ ...form, amount: '', reference: '' }); setNotice('Payment added.'); loadData(); }
+  }
+  async function deletePayment(pay) {
+    if (!confirm('Delete this payment entry?')) return;
+    const { error } = await supabase.from('payments').delete().eq('id', pay.id);
+    if (error) setError(error.message); else loadData();
+  }
+  async function setApproved(value) {
+    const existing = data.accounts.find((a) => a.project_id === openId);
+    const res = existing
+      ? await supabase.from('payment_accounts').update({ approved_amount: Number(value) }).eq('id', existing.id)
+      : await supabase.from('payment_accounts').insert({ project_id: openId, approved_amount: Number(value) });
+    if (res.error) setError(res.error.message); else { setNotice('Approved amount saved.'); loadData(); }
+  }
+
+  if (project) {
+    const s = paymentSummary(data, project.id, project.grand_total);
+    const entries = data.payments.filter((p) => p.project_id === project.id)
+      .sort((a, b) => new Date(b.payment_date) - new Date(a.payment_date));
+    const stages = project.data?.payment_stages || [];
+    let running = s.paid;
+    return (<>
+      <button className="btn" onClick={() => setOpenId(null)}>← Back to Payments</button>
+      <h1>{project.client_name}</h1>
+      <div className="grid">
+        <div className="card"><span className="muted">Approved amount</span><div className="big">{inr(s.approved)}</div>
+          {can('editPayments') && <div className="row"><input type="number" id="approved-amt" defaultValue={s.approved} />
+            <button className="btn" onClick={() => setApproved(document.getElementById('approved-amt').value)}>Save</button></div>}
+          <p className="muted">Change this only if client approved at a negotiated amount.</p></div>
+        <div className="card"><span className="muted">Total paid</span><div className="big">{inr(s.paid)}</div></div>
+        <div className="card"><span className="muted">Balance to pay</span><div className="big">{inr(s.balance)}</div>
+          <div className="progress"><div style={{ width: s.pct + '%' }} /></div><p>{s.pct}% paid · <span className="pill green">{s.status}</span></p></div>
+      </div>
+      <div className="card" style={{ marginTop: 16 }}><h3>Stage Plan</h3>
+        {stages.map((st, i) => {
+          const due = (s.approved * (Number(st.pct) || 0)) / 100;
+          const covered = Math.max(0, Math.min(due, running)); running -= covered;
+          const label = covered >= due && due > 0 ? 'Paid' : covered > 0 ? 'Part paid' : 'Pending';
+          return <p key={i}>{st.label} ({st.pct}%) — <b>{inr(due)}</b> <span className={'pill ' + (label === 'Paid' ? 'green' : label === 'Part paid' ? 'orange' : 'pink')}>{label}</span></p>;
+        })}
+      </div>
+      {can('editPayments') && <div className="card" style={{ marginTop: 16 }}><h3>Add Payment</h3>
+        <div className="form-grid">
+          <div><label>Date</label><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
+          <div><label>Amount ₹</label><input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
+          <div><label>Method</label><select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
+            {['Cash', 'UPI', 'Bank transfer', 'Cheque', 'Card'].map((m) => <option key={m}>{m}</option>)}</select></div>
+          <div><label>Stage / note</label><select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })}>
+            {['Booking advance', 'Production', 'Before dispatch', 'Handover', 'Other'].map((m) => <option key={m}>{m}</option>)}</select></div>
+          <div><label>Reference / UTR (optional)</label><input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></div>
+        </div>
+        <button className="btn primary" style={{ marginTop: 14 }} onClick={addPayment}>+ Add Payment</button>
+      </div>}
+      <h2>Payment Entries</h2>
+      {entries.length === 0 ? <div className="card"><p className="muted">No payments added yet.</p></div> :
+        <div className="card"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Stage</th><th>Reference</th><th></th></tr></thead>
+          <tbody>{entries.map((pay) => <tr key={pay.id}><td>{fmtDate(pay.payment_date)}</td><td><b>{inr(pay.amount)}</b></td>
+            <td>{pay.method}</td><td>{pay.stage}</td><td>{pay.reference}</td>
+            <td>{can('editPayments') && <button className="btn danger" onClick={() => deletePayment(pay)}>Delete</button>}</td></tr>)}</tbody></table></div>}
+    </>);
+  }
+
+  const list = summaries.filter(({ p, balance, status }) =>
+    (p.client_name || '').toLowerCase().includes(q.toLowerCase()) &&
+    (filter === 'All' || (filter === 'Balance pending' && balance > 0) || (filter === 'Fully paid' && status === 'Fully paid')));
+  return (<>
+    <div className="banner"><small>PAYMENTS</small><h1>Client payments</h1><p>Approved, paid and balance for every project.</p></div>
+    <div className="grid">
+      <div className="card"><span className="muted">Total approved</span><div className="big">{inr(totalApproved)}</div></div>
+      <div className="card"><span className="muted">Total received</span><div className="big">{inr(totalReceived)}</div></div>
+      <div className="card"><span className="muted">Total balance pending</span><div className="big">{inr(totalApproved - totalReceived)}</div></div>
+    </div>
+    <div className="row" style={{ margin: '16px 0' }}>
+      <input placeholder="Search client…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 340 }} />
+      {['All', 'Balance pending', 'Fully paid'].map((f) => <button key={f} className={'btn' + (filter === f ? ' primary' : '')} onClick={() => setFilter(f)}>{f}</button>)}
+    </div>
+    <div className="grid">{list.map(({ p, approved, paid, balance, pct, status }) => (
+      <button className="card folder-card" key={p.id} onClick={() => setOpenId(p.id)}>
+        <h3 style={{ fontSize: 20 }}>{p.client_name}</h3>
+        <p className="muted">{p.project_type} · {p.quotation_no}</p>
+        <p>Approved <b>{inr(approved)}</b><br />Paid <b>{inr(paid)}</b> · Balance <b>{inr(balance)}</b></p>
+        <div className="progress"><div style={{ width: pct + '%' }} /></div>
+        <p>{pct}% paid · <span className="pill green">{status}</span></p>
+      </button>))}</div>
+    {list.length === 0 && <div className="card"><p className="muted">No payment projects found. Save a quotation first.</p></div>}
+  </>);
+}
+
+function RateLibrary({ data, loadData, can, setNotice, setError }) {
+  const [rows, setRows] = useState(data.rates);
+  useEffect(() => { setRows(data.rates); }, [data.rates]);
+  const readOnly = !can('editRates');
+  const setRow = (i, patch) => { const a = [...rows]; a[i] = { ...a[i], ...patch }; setRows(a); };
+
+  async function save() {
+    for (const [i, r] of rows.entries()) {
+      const payload = {
+        room: r.room, item: r.item, specification: r.specification, unit: r.unit,
+        standard: Number(r.standard) || 0, premium: Number(r.premium) || 0, luxury: Number(r.luxury) || 0, sort_order: i,
+      };
+      const res = String(r.id).startsWith('rate-') || String(r.id).startsWith('new-')
+        ? await supabase.from('rate_library').insert(payload)
+        : await supabase.from('rate_library').update(payload).eq('id', r.id);
+      if (res.error) { setError(res.error.message); return; }
+    }
+    setNotice('Rates saved. New quotations will use these rates. Saved quotations change only with Update rates.');
+    loadData();
+  }
+  async function removeRow(r, i) {
+    if (!confirm(`Delete ${r.item} from rate library?`)) return;
+    if (!String(r.id).startsWith('rate-') && !String(r.id).startsWith('new-')) {
+      const { error } = await supabase.from('rate_library').delete().eq('id', r.id);
+      if (error) { setError(error.message); return; }
+    }
+    setRows(rows.filter((_, x) => x !== i));
+  }
+
+  return (<>
+    <div className="spread"><h1>My Rate Library</h1>
+      {!readOnly && <div className="row">
+        <button className="btn" onClick={() => setRows([...rows, { id: 'new-' + uid(), room: 'Living Room', item: 'New item', specification: '', unit: 'Sq.ft', standard: 0, premium: 0, luxury: 0 }])}>+ Add Item</button>
+        <button className="btn primary" onClick={save}>Save rates</button></div>}</div>
+    <p className="muted">Internal only — clients never see this. Starter rates are placeholders; change them to your actual rates and tap Save rates.</p>
+    <div className="card" style={{ overflowX: 'auto' }}><table>
+      <thead><tr><th style={{ minWidth: 130 }}>Room</th><th style={{ minWidth: 170 }}>Item</th><th style={{ minWidth: 200 }}>Specification</th><th>Unit</th><th>Standard ₹</th><th>Premium ₹</th><th>Luxury ₹</th><th></th></tr></thead>
+      <tbody>{rows.map((r, i) => (
+        <tr key={r.id}>
+          <td><input disabled={readOnly} value={r.room} onChange={(e) => setRow(i, { room: e.target.value })} /></td>
+          <td><input disabled={readOnly} value={r.item} onChange={(e) => setRow(i, { item: e.target.value })} /></td>
+          <td><input disabled={readOnly} value={r.specification || ''} onChange={(e) => setRow(i, { specification: e.target.value })} /></td>
+          <td><input disabled={readOnly} value={r.unit} style={{ width: 90 }} onChange={(e) => setRow(i, { unit: e.target.value })} /></td>
+          {['standard', 'premium', 'luxury'].map((k) => (
+            <td key={k}><input disabled={readOnly} type="number" value={r[k]} style={{ width: 110 }} onChange={(e) => setRow(i, { [k]: Number(e.target.value) })} /></td>))}
+          <td>{!readOnly && <button className="btn danger" onClick={() => removeRow(r, i)}>✕</button>}</td>
+        </tr>))}</tbody></table></div>
+    {!readOnly && <button className="btn primary" style={{ marginTop: 14, padding: '14px 22px' }} onClick={save}>Save rates</button>}
+  </>);
+}
+
+const TAB_LABELS = { dashboard: 'Dashboard', savedProjects: 'Saved Projects', quotation: 'Quotation', design: 'Design', bom: 'BOM', payments: 'Payments', rateLibrary: 'My Rate Library' };
+const ACTION_LABELS = { viewQuotation: 'View quotation', editQuotation: 'Edit quotation', createClientLink: 'Create client link', download: 'Download PDF/files', upload: 'Upload files', delete: 'Delete', editPayments: 'Add/Edit payments', editRates: 'Edit rates' };
+
+function Team({ data, loadData, setNotice, setError }) {
+  const [editing, setEditing] = useState(null);
+  async function saveProfile(p) {
+    const { error } = await supabase.from('profiles').update({
+      full_name: p.full_name, role: p.role, is_admin: p.is_admin, is_active: p.is_active, permissions: p.permissions,
+    }).eq('id', p.id);
+    if (error) setError(error.message);
+    else { setNotice('Team user saved.'); setEditing(null); loadData(); }
+  }
+  return (<>
+    <h1>Team</h1>
+    <div className="card" style={{ marginBottom: 16 }}>
+      <h3>Add a team member</h3>
+      <ol style={{ lineHeight: 1.9 }}>
+        <li>Open <b>Supabase Dashboard → Authentication → Users → Add user</b></li>
+        <li>Enter team member email + password, tick <b>Auto Confirm User</b></li>
+        <li>Come back here and refresh — the user will appear below</li>
+        <li>Tap <b>Edit permissions</b> and tick only what they should access</li>
+        <li>Give them the app link, their email and password</li>
+      </ol>
+      <p className="muted">There is no public signup. Only Admin can add users.</p>
+    </div>
+    <div className="grid">{data.profiles.map((p) => (
+      <div className="card" key={p.id}>
+        <h3>{p.full_name || p.email}</h3>
+        <p className="muted">{p.email}<br />{p.is_admin ? 'Admin — full access' : p.role} · {p.is_active === false ? 'Inactive' : 'Active'}</p>
+        <button className="btn primary" onClick={() => setEditing(JSON.parse(JSON.stringify(p)))}>Edit permissions</button>
+      </div>))}</div>
+
+    {editing && <div className="card" style={{ marginTop: 18 }}>
+      <h2>Edit: {editing.email}</h2>
+      <div className="form-grid">
+        <div><label>Full name</label><input value={editing.full_name || ''} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></div>
+        <div><label>Role</label><select value={editing.role || 'Custom'} onChange={(e) => {
+          const role = e.target.value;
+          setEditing({ ...editing, role, permissions: ROLE_PRESETS[role] || editing.permissions });
+        }}>{Object.keys(ROLE_PRESETS).map((r) => <option key={r}>{r}</option>)}</select></div>
+      </div>
+      <h3>Tabs they can see</h3>
+      <div className="checks">{Object.entries(TAB_LABELS).map(([k, label]) => (
+        <label className="check" key={k}><input type="checkbox" checked={Boolean(editing.permissions?.tabs?.[k])}
+          onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, tabs: { ...editing.permissions.tabs, [k]: e.target.checked } } })} />{label}</label>))}</div>
+      <h3>Actions they can do</h3>
+      <div className="checks">{Object.entries(ACTION_LABELS).map(([k, label]) => (
+        <label className="check" key={k}><input type="checkbox" checked={Boolean(editing.permissions?.actions?.[k])}
+          onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, actions: { ...editing.permissions.actions, [k]: e.target.checked } } })} />{label}</label>))}</div>
+      <div className="checks" style={{ marginTop: 14 }}>
+        <label className="check"><input type="checkbox" checked={Boolean(editing.is_admin)} onChange={(e) => setEditing({ ...editing, is_admin: e.target.checked })} />Admin (full access)</label>
+        <label className="check"><input type="checkbox" checked={editing.is_active !== false} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />Active (can login)</label>
+      </div>
+      <div className="row" style={{ marginTop: 16 }}>
+        <button className="btn primary" onClick={() => saveProfile(editing)}>Save User</button>
+        <button className="btn" onClick={() => setEditing(null)}>Cancel</button>
+      </div>
+    </div>}
+  </>);
+}
