@@ -283,7 +283,7 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
         <div className="row">
           <button className="btn primary" onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>Open</button>
           {can('editQuotation') && <button className="btn" onClick={() => copyProject(p)}>Copy</button>}
-          {can('editQuotation') && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive'}</button>}
+          {isAdmin && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive'}</button>}
           {can('delete') && <button className="btn danger" onClick={() => deleteProject(p)}>Delete</button>}
         </div></div>); })}
     </div>
@@ -352,7 +352,7 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
             <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
             <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
             <p><b>{inr(p.grand_total)}</b></p></button>
-            {can('editQuotation') && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive project'}</button>}
+            {isAdmin && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive project'}</button>}
           </div>))}</div>}
     </>);
   }
@@ -585,7 +585,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
             <p className="muted">{f.project_type || ''} {f.quotation_no || ''}</p>
             <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p></button>
             <div className="row">
-              {proj && can('editQuotation') && <button className="btn" onClick={() => setArchived(proj, !isArchived(proj), setNotice, setError, loadData)}>{isArchived(proj) ? 'Unarchive' : '📦 Archive project'}</button>}
+              {proj && isAdmin && <button className="btn" onClick={() => setArchived(proj, !isArchived(proj), setNotice, setError, loadData)}>{isArchived(proj) ? 'Unarchive' : '📦 Archive project'}</button>}
               {can('delete') && <button className="btn danger" onClick={() => deleteFolder(f)}>Delete folder</button>}
             </div>
           </div>);
@@ -603,7 +603,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
         <input type="file" multiple hidden disabled={uploading} accept={isDesign ? undefined : '.xlsx,.xls,.csv,.pdf'}
           onChange={upload} /></label>}
       {can('upload') && !subId && <button className="btn gold" onClick={newSubfolder}>+ Create New Folder</button>}
-      {!subId && folderProject(folder) && can('editQuotation') && <button className="btn" onClick={async () => { if (await setArchived(folderProject(folder), !isArchived(folderProject(folder)), setNotice, setError, loadData)) setFolderId(null); }}>{isArchived(folderProject(folder)) ? 'Unarchive project' : '📦 Archive project'}</button>}
+      {!subId && folderProject(folder) && isAdmin && <button className="btn" onClick={async () => { if (await setArchived(folderProject(folder), !isArchived(folderProject(folder)), setNotice, setError, loadData)) setFolderId(null); }}>{isArchived(folderProject(folder)) ? 'Unarchive project' : '📦 Archive project'}</button>}
       {!subId && can('delete') && <button className="btn danger" onClick={() => deleteFolder(folder)}>Delete folder</button>}
     </div>
 
