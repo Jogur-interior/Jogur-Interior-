@@ -461,7 +461,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
   const canEdit = can('editQuotation');
-  const [view, setView] = useState('All Tasks');
+  const [view, setView] = useState('All Open');
   const myName = profile?.full_name || profile?.email || '';
   const overdue = proj?.data?.end_date && new Date(proj.data.end_date) < new Date(new Date().toDateString());
   const taskVisible = (t) => {
