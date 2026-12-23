@@ -414,7 +414,7 @@ function ProjectPicker({ title, projects, onOpen }) {
 
 function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
-  const [projectId, setProjectId] = useState(() => sessionStorage.getItem('selectedProjectId') || '');
+  const [projectId, setProjectId] = useState(null);
   const proj = projects.find((x) => x.id === projectId) || projects[0];
   const tasks = proj?.data?.tasks?.length ? proj.data.tasks : [];
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
@@ -439,14 +439,11 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
 
   if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={setProjectId} />;
   return (<>
-    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setProjectId(null)}>← Back to Projects</button>
+    <button className="btn" style={{ marginBottom: 14 }} onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: pct + '%' }} /></div></div>
     <div className="row" style={{ marginBottom: 16 }}>
-      <select value={proj.id} onChange={(e) => { setProjectId(e.target.value); sessionStorage.setItem('selectedProjectId', e.target.value); }} style={{ maxWidth: 340 }}>
-        {projects.map((x) => <option key={x.id} value={x.id}>{x.client_name || 'Client'} · {x.quotation_no || ''}</option>)}
-      </select>
       {canEdit && tasks.length === 0 && <button className="btn primary" onClick={() => saveTasks(defaultTasks(), 'All tasks added for this project.')}>+ Add all tasks</button>}
       {canEdit && tasks.length > 0 && <button className="btn" onClick={() => { if (confirm('Reset tasks to the standard list? Current task status will be lost.')) saveTasks(defaultTasks(), 'Tasks reset.'); }}>Reset task list</button>}
     </div>
@@ -494,7 +491,7 @@ const PHASES = [
 
 function Phases({ data, loadData, can, setNotice, setError, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
-  const [projectId, setProjectId] = useState(() => sessionStorage.getItem('selectedProjectId') || '');
+  const [projectId, setProjectId] = useState(null);
   const proj = projects.find((x) => x.id === projectId) || projects[0];
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
@@ -509,14 +506,11 @@ function Phases({ data, loadData, can, setNotice, setError, setTab }) {
   const totalDone = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const totalPct = tasks.length ? Math.round((totalDone / tasks.length) * 100) : 0;
   return (<>
-    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setProjectId(null)}>← Back to Projects</button>
+    <button className="btn" style={{ marginBottom: 14 }} onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
     <div className="banner"><small>PHASES</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{totalPct}% project completed · {totalDone} of {tasks.length} tasks done</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: totalPct + '%' }} /></div></div>
     <div className="row" style={{ marginBottom: 16 }}>
-      <select value={proj.id} onChange={(e) => { setProjectId(e.target.value); sessionStorage.setItem('selectedProjectId', e.target.value); }} style={{ maxWidth: 340 }}>
-        {projects.map((x) => <option key={x.id} value={x.id}>{x.client_name || 'Client'} · {x.quotation_no || ''}</option>)}
-      </select>
       <button className="btn gold" onClick={() => setTab('tasks')}>Open Tasks</button>
     </div>
     {tasks.length === 0 && <div className="card" style={{ marginBottom: 16 }}><p className="muted">Tasks not added yet for this project. Open Tasks tab and tap + Add all tasks — phase % will then calculate automatically.</p></div>}
