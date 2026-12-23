@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, isConfigured, BUCKET } from './lib/supabaseClient';
 import { inr, uid, today, fmtDate, fmtSize, qtyFromSize, detectFileType, greeting } from './lib/utils';
 import { STARTER_RATES, blankProject, roomsFromPackage, projectTotals, QUICK_MATERIALS, ROLE_PRESETS, DEFAULT_PERMISSIONS } from './lib/data';
@@ -94,6 +94,8 @@ function TeamApp() {
   const [theme, setTheme] = useState(() => localStorage.getItem('ji-theme') || 'dark');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  const notifRef = useRef(null);
+  useEffect(() => { if (!showNotifications) return; const close = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); }; document.addEventListener('mousedown', close); document.addEventListener('touchstart', close); return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [showNotifications]);
   useEffect(() => { if (!notice && !error) return; const id = setTimeout(() => { setNotice(''); setError(''); }, 7000); return () => clearTimeout(id); }, [notice, error]);
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('ji-theme', theme); }, [theme]);
 
@@ -201,7 +203,7 @@ function TeamApp() {
       <main className="main">
         <div className="topbar">
           <b style={{ fontSize: 18 }}>{TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard'}</b>
-          <div style={{ position: 'relative' }}>
+          <div style={{ position: 'relative' }} ref={notifRef}>
             <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{notifications.length > 0 && <span className="bell-badge">{notifications.length}</span>}</button>
             {showNotifications && <div className="notif-panel">
               <h3 style={{ margin: '0 0 10px' }}>Notifications</h3>
