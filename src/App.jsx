@@ -326,8 +326,9 @@ function Dashboard({ data, profile, canTab, setTab }) {
   const closedTasks = allTasks.filter((t) => t.done || t.status === 'Completed');
   const myTasks = openTasks.filter((t) => isMe(t.owner) || !t.owner).slice(0, 10);
 
-  const phaseRows = data.projects.flatMap((p) => PHASES.map((ph) => {
-    const tasks = (p.data?.tasks || []).filter((t) => ph.groups.includes(t.group));
+  const phaseRows = data.projects.flatMap((p) => PHASES.map(([phaseName, groups]) => {
+    const ph = { name: phaseName, groups };
+    const tasks = (p.data?.tasks || []).filter((t) => groups.includes(t.group));
     const done = tasks.filter((t) => t.done).length;
     const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
     const meta = p.data?.phases?.[ph.name] || {};
