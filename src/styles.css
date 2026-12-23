@@ -120,3 +120,5 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .cal-cell.today{color:#ff7a1a;font-weight:800}
 .cal-cell.selected{background:#ff7a1a;color:#fff;font-weight:800}
 .cal-today{display:block;margin:12px auto 0;background:none;border:0;color:#ff7a1a;font-weight:800;font-size:16px}
+
+.status-pill{display:inline-block;color:#141414;font-weight:800;border-radius:9px;padding:7px 11px;font-size:13px}
