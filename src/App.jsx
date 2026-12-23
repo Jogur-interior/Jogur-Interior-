@@ -10,7 +10,14 @@ const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On 
 const projStatus = (proj) => proj?.data?.status || 'To be taken';
 const projProgress = (proj) => Math.min(100, Math.max(0, Number(proj?.data?.progress) || 0));
 async function updateProjectField(proj, patch, setNotice, setError, loadData) {
-  const { error } = await supabase.from('projects').update({ data: { ...proj.data, ...patch }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+  const actor = window.__actor || 'Team member';
+  const notes = [];
+  if (patch.start_date && patch.start_date !== proj.data?.start_date) notes.push(`📅 ${actor} updated Start Date of ${proj.client_name || 'project'} to ${fmtDate(patch.start_date)}`);
+  if (patch.end_date && patch.end_date !== proj.data?.end_date) notes.push(`📅 ${actor} updated End Date of ${proj.client_name || 'project'} to ${fmtDate(patch.end_date)}`);
+  if (patch.status && patch.status !== proj.data?.status) notes.push(`🔄 ${actor} changed Status of ${proj.client_name || 'project'} to ${patch.status}`);
+  if (patch.owner && patch.owner !== proj.data?.owner) notes.push(`👤 ${actor} changed Owner of ${proj.client_name || 'project'} to ${patch.owner}`);
+  const activity = [...(proj.data?.activity || []), ...notes.map((text) => ({ id: uid(), text, when: new Date().toISOString() }))].slice(-50);
+  const { error } = await supabase.from('projects').update({ data: { ...proj.data, ...patch, activity }, updated_at: new Date().toISOString() }).eq('id', proj.id);
   if (error) setError(error.message); else loadData();
 }
 function StatusSelect({ proj, canEdit, setNotice, setError, loadData }) {
@@ -199,9 +206,10 @@ function TeamApp() {
       <button className="btn" onClick={() => supabase.auth.signOut()}>Logout</button></div></div>
   );
 
+  window.__actor = profile?.full_name || session?.user?.email || 'Team member';
   const nameOf = (id) => data.profiles.find((x) => x.id === id)?.full_name || data.profiles.find((x) => x.id === id)?.email || 'Team member';
   const notifications = [
-    ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `${nameOf(f.uploaded_by)} uploaded ${f.name} in Documents`, when: f.created_at })),
+    ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `📎 ${nameOf(f.uploaded_by)} uploaded file ${f.name} in Documents`, when: f.created_at })),
     ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `Project ${x.client_name || 'Client'} (${x.quotation_no || ''}) updated`, when: x.updated_at || x.created_at })),
     ...(canTab('payments') ? data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })) : []),
   ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20)
@@ -1024,7 +1032,14 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
       });
       if (ins.error) setError(ins.error.message);
     }
-    setUploading(false); setNotice('Files uploaded. Team can now see them on mobile and laptop.'); loadData();
+    setUploading(false);
+    const linked = folderProject(folder);
+    if (linked) {
+      const actor = window.__actor || 'Team member';
+      const activity = [...(linked.data?.activity || []), { id: uid(), text: `📎 ${actor} uploaded file in Documents of ${linked.client_name || folder.name}`, when: new Date().toISOString() }].slice(-50);
+      await supabase.from('projects').update({ data: { ...linked.data, activity } }).eq('id', linked.id);
+    }
+    setNotice('Files uploaded. Team can now see them on mobile and laptop.'); loadData();
   }
   async function openFile(f) {
     const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.storage_path, 3600);
