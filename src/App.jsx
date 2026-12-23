@@ -94,7 +94,7 @@ function TeamApp() {
   const [theme, setTheme] = useState(() => localStorage.getItem('ji-theme') || 'dark');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
-  useEffect(() => { if (!notice && !error) return; const id = setTimeout(() => { setNotice(''); setError(''); }, 4000); return () => clearTimeout(id); }, [notice, error]);
+  useEffect(() => { if (!notice && !error) return; const id = setTimeout(() => { setNotice(''); setError(''); }, 7000); return () => clearTimeout(id); }, [notice, error]);
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('ji-theme', theme); }, [theme]);
 
   const isAdmin = Boolean(profile?.is_admin);
