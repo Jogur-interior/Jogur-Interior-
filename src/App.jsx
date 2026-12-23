@@ -392,7 +392,6 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
         {can('createClientLink') && <button className="btn" onClick={createClientLink}>Create client link</button>}
         {!readOnly && <button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Quotation'}</button>}
       </div></div>
-    {readOnly && <div className="success">View only — you can see this quotation. Edit and client link need Admin permission.</div>}
     {shareUrl && <div className="card" style={{ margin: '14px 0' }}><h3>Client link ready</h3>
       <input readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
       <div className="row" style={{ marginTop: 10 }}>
