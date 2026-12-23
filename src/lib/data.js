@@ -18,14 +18,18 @@ export const STARTER_RATES = [
   ['Whole Home', 'False ceiling', 'Gypsum false ceiling with cove', 'Sq.ft', 75, 95, 130],
   ['Whole Home', 'Painting', 'Premium emulsion painting', 'Sq.ft', 24, 32, 45],
   ['Whole Home', 'Electrical & lighting', 'Points, wiring and light fittings', 'Lump sum', 45000, 65000, 95000],
+  ['Accessories', 'Curtains & blinds', 'Curtains / blinds with fittings', 'Sq.ft', 250, 350, 500],
+  ['Accessories', 'Wallpaper', 'Designer wallpaper with installation', 'Sq.ft', 120, 180, 280],
+  ['Accessories', 'Decorative lights', 'Decorative light fittings', 'Nos', 2500, 4000, 7000],
+  ['Accessories', 'Mirrors & decor', 'Mirrors and wall decor', 'Lump sum', 15000, 25000, 45000],
   ['Whole Home', 'Deep cleaning', 'Full home deep cleaning before handover', 'Lump sum', 8000, 12000, 18000],
 ].map(([room, item, specification, unit, standard, premium, luxury], i) => ({
   id: 'rate-' + i, room, item, specification, unit, standard, premium, luxury, sort_order: i,
 }));
 
 const PRESET_ITEMS = {
-  '2BHK': ['Shoe unit', 'TV unit', 'TV wall panelling', 'Kitchen base units', 'Kitchen wall units', 'Countertop', 'Wardrobe', 'Bed back panelling', 'Dressing unit', 'False ceiling', 'Painting', 'Electrical & lighting'],
-  '3BHK': ['Shoe unit', 'Entryway partition', 'TV unit', 'TV wall panelling', 'Crockery unit', 'Kitchen base units', 'Kitchen wall units', 'Countertop', 'Wardrobe', 'Bed back panelling', 'Dressing unit', 'Study unit', 'Pooja unit', 'False ceiling', 'Painting', 'Electrical & lighting', 'Deep cleaning'],
+  '2BHK': ['Shoe unit', 'TV unit', 'TV wall panelling', 'Kitchen base units', 'Kitchen wall units', 'Countertop', 'Wardrobe', 'Bed back panelling', 'Dressing unit', 'False ceiling', 'Painting', 'Electrical & lighting', 'Curtains & blinds', 'Decorative lights'],
+  '3BHK': ['Shoe unit', 'Entryway partition', 'TV unit', 'TV wall panelling', 'Crockery unit', 'Kitchen base units', 'Kitchen wall units', 'Countertop', 'Wardrobe', 'Bed back panelling', 'Dressing unit', 'Study unit', 'Pooja unit', 'False ceiling', 'Painting', 'Electrical & lighting', 'Deep cleaning', 'Curtains & blinds', 'Wallpaper', 'Decorative lights', 'Mirrors & decor'],
 };
 
 export function roomsFromPackage(pkg, tier, rates) {
