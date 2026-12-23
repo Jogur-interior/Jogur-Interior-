@@ -32,7 +32,7 @@ function ProjectMeta({ proj }) {
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Saved Projects', '▤'], ['quotation', 'Quotation', '✎'],
   ['design', 'Design', '◧'], ['bom', 'BOM', '▥'], ['payments', 'Payments', '₹'],
-  ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
+  ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['issues', 'Issues', '⚠'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
 
 function SetupScreen() {
@@ -132,7 +132,7 @@ function TeamApp() {
   const perms = isAdmin
     ? { tabs: { dashboard: true, savedProjects: true, quotation: true, design: true, bom: true, payments: true, rateLibrary: true }, actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true } }
     : (profile?.permissions || DEFAULT_PERMISSIONS);
-  const canTab = (t) => t === 'team' ? isAdmin : (t === 'tasks' || t === 'phases') ? Boolean(perms.tabs?.savedProjects) : Boolean(perms.tabs?.[t]);
+  const canTab = (t) => t === 'team' ? isAdmin : (t === 'tasks' || t === 'phases' || t === 'issues') ? Boolean(perms.tabs?.savedProjects) : Boolean(perms.tabs?.[t]);
   const can = (a) => Boolean(perms.actions?.[a]);
 
   useEffect(() => {
@@ -270,6 +270,7 @@ function TeamApp() {
           {activeTab === 'rateLibrary' && <RateLibrary {...ctx} />}
           {activeTab === 'tasks' && <Tasks key={'tasks-' + tabNonce} {...ctx} />}
           {activeTab === 'phases' && <Phases key={'phases-' + tabNonce} {...ctx} />}
+          {activeTab === 'issues' && <Issues key={'issues-' + tabNonce} {...ctx} />}
           {activeTab === 'team' && isAdmin && <Team {...ctx} />}
         </>}
       </main>
@@ -624,6 +625,79 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile }) {
         </div>);
       })}
       <datalist id="phase-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
+    </div>
+  </>);
+}
+
+
+function Issues({ data, loadData, can, setNotice, setError, profile }) {
+  const projects = data.projects.filter((x) => !isArchived(x));
+  const [projectId, setProjectId] = useState(null);
+  const proj = projects.find((x) => x.id === projectId);
+  const issues = proj?.data?.issues || [];
+  const canEdit = can('editQuotation');
+  const [view, setView] = useState('All Issues');
+  const myName = profile?.full_name || profile?.email || '';
+  const isMine = (x) => x && (x === myName || x === profile?.email);
+
+  async function saveIssues(next, msg) {
+    const { error } = await supabase.from('projects').update({ data: { ...proj.data, issues: next }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+    if (error) setError(error.message); else { if (msg) setNotice(msg); loadData(); }
+  }
+  const patch = (id, p) => saveIssues(issues.map((x) => x.id === id ? { ...x, ...p } : x));
+  function addIssue() {
+    const name = prompt('Issue name:');
+    if (!name?.trim()) return;
+    saveIssues([...issues, { id: uid(), no: issues.length + 1, name: name.trim(), reporter: myName, created: new Date().toISOString(), status: 'To be taken', tags: '', assignee: '', due: '' }], 'Issue added.');
+  }
+  const visible = issues.filter((x) => {
+    const done = x.status === 'Completed' || x.status === 'Cancelled';
+    const overdue = x.due && !done && new Date(x.due) < new Date(new Date().toDateString());
+    switch (view) {
+      case 'All Open': return !done;
+      case 'All Closed': return done;
+      case 'My Open': return isMine(x.assignee) && !done;
+      case 'My Closed': return isMine(x.assignee) && done;
+      case 'Unassigned': return !x.assignee;
+      case 'Overdue & Open': return overdue;
+      case 'Created Today': return x.created && new Date(x.created).toDateString() === new Date().toDateString();
+      case 'Issues Created By Me': return isMine(x.reporter);
+      default: return true;
+    }
+  });
+
+  if (!proj) return <ProjectPicker title="Issues" projects={projects} onOpen={setProjectId} />;
+  return (<>
+    <div className="row" style={{ marginBottom: 14 }}>
+      <ViewMenu label="All Issues" value={view} onChange={setView}
+        views={['All Issues', 'All Open', 'All Closed', 'My Open', 'My Closed', 'Unassigned', 'Overdue & Open', 'Created Today', 'Issues Created By Me']} />
+      <button className="btn" onClick={() => setProjectId(null)}>← Back to Projects</button>
+    </div>
+    <div className="banner"><small>ISSUES</small><h1>{proj.client_name || 'Client'}</h1>
+      <p>{issues.filter((x) => x.status !== 'Completed' && x.status !== 'Cancelled').length} open · {issues.length} total issues</p></div>
+    <div className="proj-table">
+      <div className="issue-row proj-head"><span>ID</span><span>Issue Name</span><span>Reporter</span><span>Created</span><span>Status</span><span>Tags</span><span>Assignee</span><span>Due Date</span><span></span></div>
+      {visible.map((x) => (<div className="issue-row" key={x.id}>
+        <span className="muted">#{x.no}</span>
+        <span><b style={{ textDecoration: x.status === 'Completed' ? 'line-through' : 'none' }}>{x.name}</b></span>
+        <span>👤 {x.reporter || '—'}</span>
+        <span>{fmtDate(x.created)}</span>
+        <select className="status-select" disabled={!canEdit} value={x.status || 'To be taken'}
+          style={{ background: STATUS_COLORS[x.status] || '#b8c4ce' }} onChange={(e) => patch(x.id, { status: e.target.value })}>
+          {PROJECT_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+        </select>
+        <input className="owner-input" placeholder="Tag" disabled={!canEdit} defaultValue={x.tags || ''} key={x.id + (x.tags || '')}
+          onBlur={(e) => { if (e.target.value !== (x.tags || '')) patch(x.id, { tags: e.target.value }); }} />
+        <input className="owner-input" list="issue-owners" placeholder="👤 Unassigned" disabled={!canEdit}
+          defaultValue={x.assignee || ''} key={x.id + (x.assignee || '')}
+          onBlur={(e) => { if (e.target.value !== (x.assignee || '')) patch(x.id, { assignee: e.target.value }); }} />
+        <span><DatePicker disabled={!canEdit} value={x.due || ''} onChange={(v) => patch(x.id, { due: v })} />
+          {x.due && x.status !== 'Completed' && new Date(x.due) < new Date(new Date().toDateString()) &&
+            <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block' }}>Overdue</small>}</span>
+        {can('delete') ? <button className="dots" title="Delete issue" onClick={() => { if (confirm(`Delete issue "${x.name}"?`)) saveIssues(issues.filter((y) => y.id !== x.id), 'Issue deleted.'); }}>✕</button> : <span />}
+      </div>))}
+      {canEdit && <div className="issue-row"><span /><button className="add-task" onClick={addIssue}>+ Add Issue</button><span /><span /><span /><span /><span /><span /><span /></div>}
+      <datalist id="issue-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
     </div>
   </>);
 }
