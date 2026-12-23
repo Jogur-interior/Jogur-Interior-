@@ -97,7 +97,8 @@ export function downloadQuotationPdf(p) {
     doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setTextColor(...DARK);
     doc.text(label, 19, y); doc.text(rs(val), 191, y, { align: 'right' }); y += 7.5;
   };
-  line('Execution subtotal', t.subtotal);
+  (p.rooms || []).forEach((room) => { need(12); line(`${room.name} overall amount`, t.roomTotals[room.id] || 0); });
+  line('Execution subtotal', t.subtotal, true);
   if (Number(p.design_fee)) line('Professional / design fees', p.design_fee);
   if (t.discount) line(`Special discount (${p.discount_pct}%)`, -t.discount);
   line(`GST (${p.gst_pct}%)`, t.gst);
