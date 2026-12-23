@@ -2,72 +2,149 @@ import { jsPDF } from 'jspdf';
 import { projectTotals } from './data';
 
 const rs = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-IN');
+const GOLD = [201, 162, 75], DARK = [22, 20, 18], CREAM = [250, 246, 238], MUTED = [120, 112, 100];
 
 export function downloadQuotationPdf(p) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const t = projectTotals(p);
-  let y = 0;
-  const page = () => { doc.addPage(); y = 18; };
-  const need = (h) => { if (y + h > 282) page(); };
+  let y = 0, pageNo = 1;
+  const footer = () => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text('JOGUR INTERIOR  •  Interior Design & Construction  •  +91 96066 57028', 105, 290, { align: 'center' });
+    doc.text(String(pageNo), 196, 290, { align: 'right' });
+  };
+  const page = () => { doc.addPage(); pageNo++; doc.setFillColor(...CREAM); doc.rect(0, 0, 210, 297, 'F'); y = 20; footer(); };
+  const need = (h) => { if (y + h > 278) page(); };
+  const goldRule = (x1, x2, yy) => { doc.setDrawColor(...GOLD); doc.setLineWidth(0.6); doc.line(x1, yy, x2, yy); };
 
-  // Cover
-  doc.setFillColor(20, 20, 20); doc.rect(0, 0, 210, 297, 'F');
-  doc.setTextColor(201, 162, 75); doc.setFontSize(13); doc.text('JOGUR INTERIOR', 105, 70, { align: 'center' });
-  doc.setTextColor(255, 255, 255); doc.setFontSize(28); doc.text('Project Quotation', 105, 92, { align: 'center' });
-  doc.setFontSize(13); doc.setTextColor(220, 220, 220);
-  doc.text('Prepared exclusively for', 105, 112, { align: 'center' });
-  doc.setFontSize(20); doc.setTextColor(255, 255, 255);
-  doc.text(p.client_name || 'Client', 105, 124, { align: 'center' });
-  doc.setFontSize(12);
-  doc.text(`${p.project_type || ''}  ${p.location || ''}`, 105, 138, { align: 'center' });
-  doc.text(`Quotation No: ${p.quotation_no || ''}`, 105, 148, { align: 'center' });
-  doc.text(new Date().toLocaleDateString('en-IN'), 105, 158, { align: 'center' });
-  doc.setTextColor(201, 162, 75);
-  doc.text('Call / WhatsApp: +91 96066 57028', 105, 250, { align: 'center' });
-  doc.text('@jogur_interior', 105, 260, { align: 'center' });
+  // ---------- Luxury cover ----------
+  doc.setFillColor(...DARK); doc.rect(0, 0, 210, 297, 'F');
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.rect(10, 10, 190, 277);
+  doc.setLineWidth(0.25); doc.rect(13, 13, 184, 271);
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.7); doc.circle(105, 52, 15);
+  doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(...GOLD);
+  doc.text('JI', 105, 59, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(15); doc.setTextColor(255, 255, 255);
+  doc.text('J O G U R   I N T E R I O R', 105, 82, { align: 'center' });
+  doc.setFontSize(9); doc.setTextColor(...GOLD);
+  doc.text('I N T E R I O R   D E S I G N   &   C O N S T R U C T I O N', 105, 90, { align: 'center' });
+  goldRule(75, 135, 98);
+  doc.setFont('times', 'italic'); doc.setFontSize(15); doc.setTextColor(230, 222, 205);
+  doc.text('Your dream home, designed to be lived in.', 105, 118, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(34); doc.setTextColor(255, 255, 255);
+  doc.text('Project Quotation', 105, 138, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GOLD);
+  doc.text('P R E P A R E D   E X C L U S I V E L Y   F O R', 105, 154, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(255, 255, 255);
+  doc.text(p.client_name || 'Client', 105, 166, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(220, 214, 200);
+  doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 105, 176, { align: 'center' });
+  // Investment card
+  doc.setFillColor(34, 31, 27); doc.roundedRect(45, 190, 120, 34, 3, 3, 'F');
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.4); doc.roundedRect(45, 190, 120, 34, 3, 3);
+  doc.setFontSize(9); doc.setTextColor(...GOLD); doc.text('T O T A L   I N V E S T M E N T', 105, 201, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(255, 255, 255);
+  doc.text(rs(t.grand), 105, 215, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(200, 194, 180);
+  doc.text(`Quotation No: ${p.quotation_no || ''}    •    ${new Date().toLocaleDateString('en-IN')}`, 105, 238, { align: 'center' });
+  doc.setTextColor(...GOLD); doc.setFontSize(11);
+  doc.text('Call / WhatsApp: +91 96066 57028', 105, 262, { align: 'center' });
+  doc.text('@jogur_interior', 105, 270, { align: 'center' });
 
+  // ---------- Rooms ----------
   page();
-  doc.setTextColor(20, 20, 20); doc.setFontSize(16); doc.text('Room-wise Quotation', 14, y); y += 8;
+  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(...DARK);
+  doc.text('Room-wise Quotation', 14, y); y += 4; goldRule(14, 70, y); y += 8;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...MUTED);
+  doc.text('Every space, thoughtfully designed and transparently priced.', 14, y); y += 10;
+
   (p.rooms || []).forEach((room) => {
-    need(16);
-    doc.setFillColor(245, 240, 230); doc.rect(14, y - 5, 182, 8, 'F');
-    doc.setFontSize(12); doc.setTextColor(20, 20, 20);
-    doc.text(room.name, 16, y); doc.text(rs(t.roomTotals[room.id]), 194, y, { align: 'right' }); y += 7;
-    doc.setFontSize(9); doc.setTextColor(90, 90, 90);
-    doc.text('Item', 16, y); doc.text('Size', 78, y); doc.text('Qty', 112, y); doc.text('Rate', 140, y); doc.text('Amount', 194, y, { align: 'right' }); y += 5;
-    doc.setTextColor(30, 30, 30);
-    (room.items || []).forEach((it) => {
-      need(10);
-      doc.text(String(it.name || '').slice(0, 34), 16, y);
-      doc.text(String(it.size || ''), 78, y);
+    const items = (room.items || []).filter((it) => (Number(it.qty) || 0) * (Number(it.rate) || 0) > 0);
+    if (!items.length) return;
+    need(24);
+    doc.setFillColor(...DARK); doc.roundedRect(14, y - 6, 182, 11, 2, 2, 'F');
+    doc.setFont('times', 'bold'); doc.setFontSize(14); doc.setTextColor(...GOLD);
+    doc.text(room.name, 19, y + 1.5);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
+    doc.text(rs(t.roomTotals[room.id]), 191, y + 1.5, { align: 'right' }); y += 11;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text('ITEM', 19, y); doc.text('SIZE', 84, y); doc.text('QTY', 112, y); doc.text('RATE', 140, y); doc.text('AMOUNT', 191, y, { align: 'right' }); y += 3;
+    goldRule(14, 196, y); y += 6;
+    items.forEach((it, i) => {
+      need(12);
+      if (i % 2 === 0) { doc.setFillColor(243, 236, 222); doc.rect(14, y - 4.5, 182, 11, 'F'); }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...DARK);
+      doc.text(String(it.name || '').slice(0, 32), 19, y);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5);
+      doc.text(String(it.size || '—'), 84, y);
       doc.text(`${it.qty || 0} ${it.unit || ''}`, 112, y);
       doc.text(rs(it.rate), 140, y);
-      doc.text(rs((Number(it.qty) || 0) * (Number(it.rate) || 0)), 194, y, { align: 'right' });
-      y += 4;
-      if (it.specification) { doc.setTextColor(120, 120, 120); doc.text(String(it.specification).slice(0, 90), 16, y); doc.setTextColor(30, 30, 30); y += 5; }
-      y += 1;
+      doc.setFont('helvetica', 'bold');
+      doc.text(rs((Number(it.qty) || 0) * (Number(it.rate) || 0)), 191, y, { align: 'right' });
+      y += 4.5;
+      if (it.specification) { doc.setFont('helvetica', 'italic'); doc.setFontSize(8.5); doc.setTextColor(...MUTED); doc.text(String(it.specification).slice(0, 92), 19, y); y += 4; }
+      y += 3;
     });
-    y += 4;
+    y += 6;
   });
 
-  need(70);
-  doc.setFontSize(16); doc.text('Summary', 14, y); y += 9; doc.setFontSize(11);
-  const line = (label, val, bold) => { doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.text(label, 14, y); doc.text(rs(val), 194, y, { align: 'right' }); y += 7; };
+  // ---------- Summary ----------
+  need(95);
+  doc.setFont('times', 'bold'); doc.setFontSize(22); doc.setTextColor(...DARK);
+  doc.text('Investment Summary', 14, y); y += 4; goldRule(14, 64, y); y += 10;
+  doc.setFontSize(11);
+  const line = (label, val, bold) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setTextColor(...DARK);
+    doc.text(label, 19, y); doc.text(rs(val), 191, y, { align: 'right' }); y += 7.5;
+  };
   line('Execution subtotal', t.subtotal);
   if (Number(p.design_fee)) line('Professional / design fees', p.design_fee);
-  if (t.discount) line(`Discount (${p.discount_pct}%)`, -t.discount);
+  if (t.discount) line(`Special discount (${p.discount_pct}%)`, -t.discount);
   line(`GST (${p.gst_pct}%)`, t.gst);
-  line('Grand Total', t.grand, true);
+  y += 2;
+  doc.setFillColor(...DARK); doc.roundedRect(14, y - 7, 182, 18, 3, 3, 'F');
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.4); doc.roundedRect(14, y - 7, 182, 18, 3, 3);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GOLD);
+  doc.text('G R A N D   T O T A L', 19, y + 4);
+  doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(255, 255, 255);
+  doc.text(rs(t.grand), 191, y + 4.5, { align: 'right' }); y += 22;
+
+  // Payment stages
+  need(50);
+  doc.setFont('times', 'bold'); doc.setFontSize(18); doc.setTextColor(...DARK);
+  doc.text('Payment Stages', 14, y); y += 9;
+  (p.payment_stages || []).forEach((s, i) => {
+    need(11);
+    doc.setFillColor(...GOLD); doc.circle(19, y - 1.5, 3.6, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255, 255, 255);
+    doc.text(String(i + 1), 19, y - 0.3, { align: 'center' });
+    doc.setFontSize(11); doc.setTextColor(...DARK);
+    doc.text(`${s.label}  (${s.pct}%)`, 27, y);
+    doc.text(rs((t.grand * (Number(s.pct) || 0)) / 100), 191, y, { align: 'right' }); y += 9;
+  });
   y += 4;
-  doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.text('Payment Stages', 14, y); y += 8; doc.setFontSize(11);
-  (p.payment_stages || []).forEach((s) => line(`${s.label} (${s.pct}%)`, (t.grand * (Number(s.pct) || 0)) / 100));
-  y += 4;
-  doc.setFontSize(14); doc.setFont('helvetica', 'bold'); doc.text('Project Timeline', 14, y); y += 8; doc.setFontSize(11); doc.setFont('helvetica', 'normal');
-  (p.timeline || []).forEach((s) => { need(8); doc.text(s.label, 14, y); doc.text(s.when, 194, y, { align: 'right' }); y += 7; });
-  y += 6; need(24);
-  doc.setFontSize(10); doc.setTextColor(90, 90, 90);
-  doc.text('Terms: Quotation valid for 15 days. Work starts after advance payment and design finalisation.', 14, y); y += 6;
-  doc.text('Jogur Interior, Bengaluru | +91 96066 57028 | @jogur_interior', 14, y);
+
+  // Timeline
+  need(50);
+  doc.setFont('times', 'bold'); doc.setFontSize(18); doc.setTextColor(...DARK);
+  doc.text('Project Timeline', 14, y); y += 9;
+  doc.setFontSize(11);
+  (p.timeline || []).forEach((s) => {
+    need(9);
+    doc.setFillColor(...GOLD); doc.circle(17, y - 1.5, 1.4, 'F');
+    doc.setFont('helvetica', 'normal'); doc.setTextColor(...DARK); doc.text(s.label, 22, y);
+    doc.setFont('helvetica', 'bold'); doc.text(s.when, 191, y, { align: 'right' }); y += 8;
+  });
+  y += 4; need(42);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...MUTED);
+  doc.text('Terms: Quotation valid for 15 days. Work starts after advance payment and design finalisation.', 14, y); y += 10;
+  // Thank-you panel
+  doc.setFillColor(...DARK); doc.roundedRect(14, y, 182, 30, 3, 3, 'F');
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.4); doc.roundedRect(14, y, 182, 30, 3, 3);
+  doc.setFont('times', 'italic'); doc.setFontSize(15); doc.setTextColor(...GOLD);
+  doc.text('Thank you for trusting Jogur Interior.', 105, y + 12, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
+  doc.text('Jogur Interior, Bengaluru  •  +91 96066 57028  •  @jogur_interior', 105, y + 21, { align: 'center' });
 
   doc.save(`Jogur-Interior-Quotation-${(p.client_name || 'Client').replace(/\s+/g, '-')}.pdf`);
 }
