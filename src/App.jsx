@@ -946,6 +946,14 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     ))}
     {!readOnly && <button className="btn primary" onClick={() => set({ rooms: [...draft.rooms, { id: uid(), name: 'New Room', items: [] }] })}>+ Add Room</button>}
 
+    <div className="card" style={{ marginTop: 16 }}><h3>Room-wise Overall Amount</h3>
+      {draft.rooms.map((room) => (
+        <div className="spread" key={room.id} style={{ padding: '9px 2px', borderBottom: '1px solid var(--border)' }}>
+          <span>{room.name} overall amount</span><b>{inr(t.roomTotals[room.id] || 0)}</b>
+        </div>))}
+      <div className="spread" style={{ paddingTop: 12 }}><span><b>All rooms subtotal</b></span><b>{inr(t.subtotal)}</b></div>
+    </div>
+
     <div className="card" style={{ marginTop: 16 }}><h3>Summary</h3>
       <div className="form-grid">
         <div><label>Design / professional fees ₹</label><input disabled={readOnly} type="number" value={draft.design_fee} onChange={(e) => set({ design_fee: Number(e.target.value) })} /></div>
