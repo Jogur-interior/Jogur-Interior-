@@ -203,7 +203,7 @@ function TeamApp() {
   const notifications = [
     ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `${nameOf(f.uploaded_by)} uploaded ${f.name} in Documents`, when: f.created_at })),
     ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `Project ${x.client_name || 'Client'} (${x.quotation_no || ''}) updated`, when: x.updated_at || x.created_at })),
-    ...data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })),
+    ...(canTab('payments') ? data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })) : []),
   ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20)
     .filter((n) => !notifState.deleted.includes(n.id + n.when))
     .map((n) => ({ ...n, key: n.id + n.when, read: notifState.read.includes(n.id + n.when) }));
@@ -702,7 +702,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
   </>);
 }
 
-function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdmin }) {
+function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setError, isAdmin }) {
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const visible = data.projects.filter((p) => isAdmin && showArchived ? isArchived(p) : !isArchived(p));
@@ -726,7 +726,7 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
       <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
       {list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); const pct = projProgress(p); return (
       <div className="proj-row clickable" key={p.id} onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>
-        <span><b>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b><br /><small className="muted">{p.project_type} · {p.quotation_no} · Balance {inr(pay.balance)}</small></span>
+        <span><b>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b><br /><small className="muted">{p.project_type} · {p.quotation_no}{canTab('payments') ? ` · Balance ${inr(pay.balance)}` : ''}</small></span>
         <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
         <span onClick={(e) => e.stopPropagation()}><input className="owner-input" list="owner-names" placeholder="👤 Select owner" disabled={!can('editQuotation')}
           defaultValue={p.data?.owner || ''} key={p.id + (p.data?.owner || '')}
@@ -752,7 +752,7 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
   </>);
 }
 
-function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }) {
+function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, isAdmin }) {
   const [openId, setOpenId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [q, setQ] = useState('');
@@ -862,7 +862,7 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
         <button className="btn primary" onClick={() => navigator.clipboard?.writeText(shareUrl)}>Copy link</button>
         <a className="btn gold" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent('Hello, your Jogur Interior quotation is ready: ' + shareUrl)}`}>Send on WhatsApp</a>
       </div><p className="muted">Anyone with this link can open this quotation. Do not share it publicly.</p></div>}
-    {pay && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
+    {pay && canTab('payments') && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
       <span>Payments — Paid <b>{inr(pay.paid)}</b> · Balance <b>{inr(pay.balance)}</b></span>
       <button className="btn" onClick={() => setTab('payments')}>Open Payments</button></div></div>}
 
