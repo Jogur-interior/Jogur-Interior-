@@ -111,7 +111,9 @@ function TeamApp() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authErr, setAuthErr] = useState('');
-  const [tab, setTab] = useState('dashboard');
+  const [tab, setTabState] = useState('dashboard');
+  const [tabNonce, setTabNonce] = useState(0);
+  const setTab = (t) => { setTabNonce((n) => n + 1); setTabState(t); };
   const [data, setData] = useState({ projects: [], folders: [], subfolders: [], files: [], boms: [], payments: [], accounts: [], rates: STARTER_RATES, profiles: [] });
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
@@ -252,8 +254,8 @@ function TeamApp() {
           {activeTab === 'bom' && <Folders kind="bom" {...ctx} />}
           {activeTab === 'payments' && <Payments {...ctx} />}
           {activeTab === 'rateLibrary' && <RateLibrary {...ctx} />}
-          {activeTab === 'tasks' && <Tasks {...ctx} />}
-          {activeTab === 'phases' && <Phases {...ctx} />}
+          {activeTab === 'tasks' && <Tasks key={'tasks-' + tabNonce} {...ctx} />}
+          {activeTab === 'phases' && <Phases key={'phases-' + tabNonce} {...ctx} />}
           {activeTab === 'team' && isAdmin && <Team {...ctx} />}
         </>}
       </main>
