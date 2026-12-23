@@ -676,14 +676,16 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
       <div className="row" style={{ margin: '12px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
         {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
-        <div className="grid">{list.map((p) => (
-          <div className="card folder-card clickable" key={p.id} onClick={() => openProject(p)}>
-            <div className="spread"><div className="folder-icon">📁</div>
-              <CardMenu items={[isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive project', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) }]} /></div>
-            <h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
-            <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
-            <ProjectMeta proj={p} />
-            <div className="row" style={{ marginTop: 8 }}><StatusSelect proj={p} canEdit={!readOnly} setNotice={setNotice} setError={setError} loadData={loadData} /><b>{inr(p.grand_total)}</b></div>
+        <div className="proj-table">
+          <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
+          {list.map((p) => (<div className="proj-row clickable" key={p.id} onClick={() => openProject(p)}>
+            <span><b>📁 {p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b><br /><small className="muted">{p.project_type} · {p.quotation_no} · {inr(p.grand_total)}</small></span>
+            <span><span className="proj-progress"><span style={{ width: projProgress(p) + '%' }} /></span> {projProgress(p)}%</span>
+            <span>👤 {p.data?.owner || '—'}</span>
+            <span><StatusSelect proj={p} canEdit={!readOnly} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
+            <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
+            <span>{p.data?.end_date ? fmtDate(p.data.end_date) : '—'}</span>
+            <CardMenu items={[isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive project', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) }]} />
           </div>))}</div>}
     </>);
   }
@@ -918,20 +920,23 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
       <div className="row" style={{ margin: '10px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
         {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Save a quotation or tap + New Folder.</p></div> :
-        <div className="grid">{list.map((f) => {
+        <div className="proj-table">
+          <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
+          {list.map((f) => {
           const dc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'design').length;
           const bc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'bom').length;
           const proj = folderProject(f);
-          return (<div className="card folder-card clickable" key={f.id} onClick={() => { setFolderId(f.id); setSubId(null); }}>
-            <div className="spread"><div className="folder-icon">📁</div>
-              <CardMenu items={[
-                proj && isAdmin && { label: isArchived(proj) ? 'Unarchive' : '📦 Archive project', onClick: () => setArchived(proj, !isArchived(proj), setNotice, setError, loadData) },
-                can('delete') && { label: 'Delete folder', danger: true, onClick: () => deleteFolder(f) },
-              ]} /></div>
-            <h3 style={{ fontSize: 20 }}>{f.name}{folderArchived(f) ? ' (Archived)' : ''}</h3>
-            <p className="muted">{f.project_type || ''} {f.quotation_no || ''}</p>
-            <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p>
-            {proj && <><ProjectMeta proj={proj} /><div style={{ marginTop: 8 }}><StatusSelect proj={proj} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></div></>}
+          return (<div className="proj-row clickable" key={f.id} onClick={() => { setFolderId(f.id); setSubId(null); }}>
+            <span><b>📁 {f.name}{folderArchived(f) ? ' (Archived)' : ''}</b><br /><small className="muted">{f.project_type || ''} {f.quotation_no || ''} · Design files: {dc} · BOM files: {bc}</small></span>
+            <span>{proj ? <><span className="proj-progress"><span style={{ width: projProgress(proj) + '%' }} /></span> {projProgress(proj)}%</> : '—'}</span>
+            <span>👤 {proj?.data?.owner || '—'}</span>
+            <span>{proj ? <StatusSelect proj={proj} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /> : '—'}</span>
+            <span>{proj?.data?.start_date ? fmtDate(proj.data.start_date) : '—'}</span>
+            <span>{proj?.data?.end_date ? fmtDate(proj.data.end_date) : '—'}</span>
+            <CardMenu items={[
+              proj && isAdmin && { label: isArchived(proj) ? 'Unarchive' : '📦 Archive project', onClick: () => setArchived(proj, !isArchived(proj), setNotice, setError, loadData) },
+              can('delete') && { label: 'Delete folder', danger: true, onClick: () => deleteFolder(f) },
+            ]} />
           </div>);
         })}</div>}
     </>);
