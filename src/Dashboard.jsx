@@ -98,7 +98,8 @@ export function Dashboard({ data, profile, canTab, setTab }) {
       const bomRows = data.boms.flatMap((b) => b.rows || []);
       const bomTotal = bomRows.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0);
       const bomThisWeek = data.boms.filter((b) => Date.now() - new Date(b.updated_at || b.created_at) < 7 * 864e5).length;
-      const awaiting = openIssues.length + openTasks.filter((t) => t.status === 'In Review').length;
+      const pendingBoms = data.projects.filter((x) => x.data?.bom_approval?.status === 'pending');
+      const awaiting = openIssues.length + pendingBoms.length + openTasks.filter((t) => t.status === 'In Review').length;
       const delivered = data.projects.filter((x) => ['Completed', 'Invoiced'].includes(projStatus(x))).length;
       const underWay = data.projects.filter((x) => ['In Progress', 'On Track', 'Delayed', 'In Review'].includes(projStatus(x))).length;
       const notStarted = Math.max(0, data.projects.length - delivered - underWay);
@@ -146,9 +147,11 @@ export function Dashboard({ data, profile, canTab, setTab }) {
               <small className="muted">APPROVALS</small><h2 style={{ margin: 2 }}>Waiting on you</h2>
               <div className="big">{awaiting} <small style={{ fontSize: 14 }}>requests to decide</small></div>
               <div style={{ height: 6, borderRadius: 99, background: '#e53935' }} />
+              {pendingBoms.map((x) => <div key={x.id} style={{ padding: '10px 2px', borderBottom: '1px solid var(--border)' }}>
+                <b>BOM approval — {x.client_name}</b><br /><small className="muted">● BOM · requested by {x.data.bom_approval.by}</small></div>)}
               {openIssues.slice(0, 3).map((i) => <div key={i.id} style={{ padding: '10px 2px', borderBottom: '1px solid var(--border)' }}>
                 <b>{i.name}</b><br /><small className="muted">● Issue · {i.project.client_name} · {i.reporter || ''}</small></div>)}
-              {openIssues.length === 0 && <p className="muted">Nothing waiting. All clear ✅</p>}
+              {awaiting === 0 && <p className="muted">Nothing waiting. All clear ✅</p>}
             </div>
             <div className="card">
               <h3>📁 My projects <span className="chip">{data.projects.filter((x) => isMe(x.data?.owner)).length}</span></h3>
