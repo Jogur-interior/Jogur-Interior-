@@ -32,7 +32,7 @@ function ProjectMeta({ proj }) {
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Saved Projects', '▤'], ['quotation', 'Quotation', '✎'],
   ['design', 'Design', '◧'], ['bom', 'BOM', '▥'], ['payments', 'Payments', '₹'],
-  ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
+  ['tasks', 'Tasks', '✓'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
 
 function SetupScreen() {
@@ -128,7 +128,7 @@ function TeamApp() {
   const perms = isAdmin
     ? { tabs: { dashboard: true, savedProjects: true, quotation: true, design: true, bom: true, payments: true, rateLibrary: true }, actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true } }
     : (profile?.permissions || DEFAULT_PERMISSIONS);
-  const canTab = (t) => t === 'team' ? isAdmin : Boolean(perms.tabs?.[t]);
+  const canTab = (t) => t === 'team' ? isAdmin : t === 'tasks' ? Boolean(perms.tabs?.savedProjects) : Boolean(perms.tabs?.[t]);
   const can = (a) => Boolean(perms.actions?.[a]);
 
   useEffect(() => {
@@ -252,6 +252,7 @@ function TeamApp() {
           {activeTab === 'bom' && <Folders kind="bom" {...ctx} />}
           {activeTab === 'payments' && <Payments {...ctx} />}
           {activeTab === 'rateLibrary' && <RateLibrary {...ctx} />}
+          {activeTab === 'tasks' && <Tasks {...ctx} />}
           {activeTab === 'team' && isAdmin && <Team {...ctx} />}
         </>}
       </main>
@@ -333,6 +334,88 @@ function CardMenu({ items }) {
     {open && <div className="card-menu-list">{visible.map((it, i) => (
       <button key={i} className={it.danger ? 'danger-text' : ''} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>))}</div>}
   </div>);
+}
+
+
+const TASK_TEMPLATE = [
+  ['Quotations & Payment Details', ['Quotation Prepared', 'Quotation Shared with Client', 'Advance Payment Received']],
+  ['Design', ['Initial Design Consultation With Client', 'Concept Design Development (2D/3D)', 'Material Selection', 'Design Review With Technical Design', 'Site Masking', 'Design Signoff with Client & Presentation', 'Design Package Released For Technical Design', 'Quotation Review as per the Final Design']],
+  ['Sales Handover', ['Sales Handover Package']],
+  ['Technical Design', ['Infuria Design Development', 'Production Files Review with Team Head', 'Technical Package Review Meeting with Ops team', 'Technical to Procurement Handover Package', 'Technical to Production Handover Package', 'Technical to Execution Handover Package']],
+  ['Procurement', ['Inventory Verification & Allocation', 'Request for Quotation', 'PO Issued', 'Modulars BOM Material Status', 'Non-Modular BOM Material Status', 'Hardware & Accessories BOM Material Status']],
+  ['Production', ['Production Files Review & Scheduling', 'Production Status', 'Quality Check', 'Sorting & Packing', 'Production To Execution Package Handover']],
+  ['Modular', ['Modular Dispatch', 'Modular Installation (Progress report)', 'Snag List Report & Clearance', 'Quality Check', 'Deep Cleaning & Wind-up', 'Final Review with Tech & Design team (on-Site)']],
+  ['Non Modular', ['Execution Planning & Scheduling', 'Site Inspection', 'Site Preparation', 'Non-Modular Dispatch', 'Non-Modular Installation (Progress report)', 'Snag List Report & Clearance']],
+  ['Handover and Closure', ['Final Project Handover to Client', 'Project Feedback & Testimony', 'Project Closure']],
+];
+const defaultTasks = () => TASK_TEMPLATE.flatMap(([group, names]) => names.map((name) => ({ id: uid(), group, name, owner: '', status: 'To be taken', done: false })));
+
+function Tasks({ data, loadData, can, setNotice, setError, isAdmin }) {
+  const projects = data.projects.filter((x) => !isArchived(x));
+  const [projectId, setProjectId] = useState('');
+  const proj = projects.find((x) => x.id === projectId) || projects[0];
+  const tasks = proj?.data?.tasks?.length ? proj.data.tasks : [];
+  const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
+  const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
+  const canEdit = can('editQuotation');
+
+  async function saveTasks(next, msg) {
+    const done = next.filter((t) => t.done || t.status === 'Completed').length;
+    const progress = next.length ? Math.round((done / next.length) * 100) : 0;
+    const { error } = await supabase.from('projects').update({
+      data: { ...proj.data, tasks: next, progress, status: progress === 100 ? 'Completed' : (proj.data.status === 'Completed' ? 'In Progress' : proj.data.status) },
+      updated_at: new Date().toISOString(),
+    }).eq('id', proj.id);
+    if (error) setError(error.message); else { if (msg) setNotice(msg); loadData(); }
+  }
+  const patchTask = (id, patch) => saveTasks(tasks.map((t) => t.id === id ? { ...t, ...patch } : t));
+  function addTask(group) {
+    const name = prompt(`New task in ${group}:`);
+    if (!name?.trim()) return;
+    saveTasks([...tasks, { id: uid(), group, name: name.trim(), owner: '', status: 'To be taken', done: false }], 'Task added.');
+  }
+
+  if (!proj) return (<><h1>Tasks</h1><div className="card"><p className="muted">No projects yet. Create a quotation first, then tasks will show here.</p></div></>);
+  return (<>
+    <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
+      <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
+      <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: pct + '%' }} /></div></div>
+    <div className="row" style={{ marginBottom: 16 }}>
+      <select value={proj.id} onChange={(e) => setProjectId(e.target.value)} style={{ maxWidth: 340 }}>
+        {projects.map((x) => <option key={x.id} value={x.id}>{x.client_name || 'Client'} · {x.quotation_no || ''}</option>)}
+      </select>
+      {canEdit && tasks.length === 0 && <button className="btn primary" onClick={() => saveTasks(defaultTasks(), 'All tasks added for this project.')}>+ Add all tasks</button>}
+      {canEdit && tasks.length > 0 && <button className="btn" onClick={() => { if (confirm('Reset tasks to the standard list? Current task status will be lost.')) saveTasks(defaultTasks(), 'Tasks reset.'); }}>Reset task list</button>}
+    </div>
+    {tasks.length === 0 ? <div className="card"><p className="muted">No tasks for this project yet. Tap <b>+ Add all tasks</b> — Design, Technical, Procurement, Production, Modular, Non Modular and Handover tasks will come automatically.</p></div> :
+    <div className="proj-table">
+      <div className="task-row proj-head"><span></span><span>Task Name</span><span>Owner</span><span>Status</span><span></span></div>
+      {TASK_TEMPLATE.map(([group]) => {
+        const groupTasks = tasks.filter((t) => t.group === group);
+        if (!groupTasks.length) return null;
+        return (<div key={group}>
+          <div className="task-group">{group} <span className="muted">({groupTasks.filter((t) => t.done || t.status === 'Completed').length}/{groupTasks.length})</span></div>
+          {groupTasks.map((t) => { const done = t.done || t.status === 'Completed'; return (
+            <div className="task-row" key={t.id}>
+              <input type="checkbox" disabled={!canEdit} checked={done} style={{ width: 20, height: 20 }}
+                onChange={(e) => patchTask(t.id, { done: e.target.checked, status: e.target.checked ? 'Completed' : 'To be taken' })} />
+              <span style={{ textDecoration: done ? 'line-through' : 'none', opacity: done ? .65 : 1 }}>{t.name}</span>
+              <span><input className="owner-input" list="task-owners" placeholder="👤 Unassigned" disabled={!canEdit}
+                defaultValue={t.owner || ''} key={t.id + (t.owner || '')}
+                onBlur={(e) => { if (e.target.value !== (t.owner || '')) patchTask(t.id, { owner: e.target.value }); }} /></span>
+              <select className="status-select" disabled={!canEdit} value={t.status || 'To be taken'}
+                style={{ background: STATUS_COLORS[t.status] || '#b8c4ce' }}
+                onChange={(e) => patchTask(t.id, { status: e.target.value, done: e.target.value === 'Completed' })}>
+                {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+              {can('delete') ? <button className="dots" title="Delete task" onClick={() => { if (confirm(`Delete task "${t.name}"?`)) saveTasks(tasks.filter((x) => x.id !== t.id), 'Task deleted.'); }}>✕</button> : <span />}
+            </div>); })}
+          {canEdit && <div className="task-row"><span /><button className="add-task" onClick={() => addTask(group)}>+ Add Task</button><span /><span /><span /></div>}
+        </div>);
+      })}
+      <datalist id="task-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
+    </div>}
+  </>);
 }
 
 function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdmin }) {
