@@ -86,3 +86,5 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .proj-progress>span{display:block;height:100%;background:linear-gradient(90deg,var(--pink),var(--gold))}
 .status-select{width:auto;min-width:132px;color:#141414;font-weight:800;border:0;border-radius:9px;padding:8px 10px;font-size:13.5px;cursor:pointer}
 .status-select:disabled{opacity:1;cursor:default}
+
+.owner-input{padding:8px 10px;font-size:13.5px;border-radius:9px}
