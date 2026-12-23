@@ -1,3 +1,4 @@
+import * as XLSX from 'xlsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase, isConfigured, BUCKET } from './lib/supabaseClient';
 import { inr, uid, today, fmtDate, fmtSize, qtyFromSize, detectFileType, greeting } from './lib/utils';
@@ -1147,6 +1148,38 @@ function BomTable({ folder, data, loadData, can, setNotice, setError }) {
     if (res.error) setError(res.error.message); else { setNotice('BOM materials saved.'); loadData(); }
   }
   const setRow = (i, patch) => { const a = [...rows]; a[i] = { ...a[i], ...patch }; setRows(a); };
+  function exportExcel() {
+    const dataOut = rows.map((r) => ({ Material: r.material, Specification: r.specification, Size: r.size, Unit: r.unit, Qty: Number(r.qty) || 0, 'Rate': Number(r.rate) || 0, Amount: (Number(r.qty) || 0) * (Number(r.rate) || 0) }));
+    const ws = XLSX.utils.json_to_sheet(dataOut);
+    ws['!cols'] = [{ wch: 28 }, { wch: 24 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'BOM');
+    XLSX.writeFile(wb, `BOM-${folder.name.replace(/[^\w ]/g, '')}.xlsx`);
+    setNotice('BOM Excel downloaded.');
+  }
+  async function importExcel(e) {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const wb = XLSX.read(await file.arrayBuffer());
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      const pick = (r, names) => { for (const n of names) { const k = Object.keys(r).find((x) => x.trim().toLowerCase() === n); if (k) return r[k]; } return ''; };
+      const imported = raw.map((r) => ({
+        id: uid(),
+        material: String(pick(r, ['material', 'item', 'name']) || ''),
+        specification: String(pick(r, ['specification', 'spec', 'description']) || ''),
+        size: String(pick(r, ['size']) || ''),
+        unit: String(pick(r, ['unit']) || 'Nos'),
+        qty: Number(pick(r, ['qty', 'quantity'])) || 0,
+        rate: Number(pick(r, ['rate', 'rate ₹', 'price'])) || 0,
+      })).filter((r) => r.material.trim());
+      if (!imported.length) { setError('No materials found in that Excel. First row must be: Material, Specification, Size, Unit, Qty, Rate'); return; }
+      const next = rows.length && confirm(`Import ${imported.length} materials?\n\nOK = add below current list\nCancel = replace current list`) ? [...rows, ...imported] : imported;
+      setRows(next); await save(next);
+      setNotice(`${imported.length} materials imported from Excel and saved.`);
+    } catch (err) { setError('Could not read that Excel file: ' + err.message); }
+  }
 
   return (<div className="card" style={{ marginTop: 24 }}>
     <div className="spread"><h2>Required Materials List</h2><b>Total {inr(total)}</b></div>
@@ -1162,6 +1195,8 @@ function BomTable({ folder, data, loadData, can, setNotice, setError }) {
         sel.value = '';
       }}>+ Add Material</button>
       <button className="btn" onClick={() => setRows([...rows, { id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 0, rate: 0 }])}>+ Blank Row</button>
+      <label className="btn gold" style={{ margin: 0 }}>⬆ Import Excel<input type="file" hidden accept=".xlsx,.xls,.csv" onChange={importExcel} /></label>
+      <button className="btn" onClick={exportExcel}>⬇ Export Excel</button>
     </div>}
     <div style={{ overflowX: 'auto' }}><table>
       <thead><tr><th style={{ minWidth: 170 }}>Material</th><th>Specification</th><th>Size</th><th>Unit</th><th>Qty</th><th>Rate ₹</th><th>Amount</th><th></th></tr></thead>
@@ -1298,6 +1333,38 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
   useEffect(() => { setRows(data.rates); }, [data.rates]);
   const readOnly = !can('editRates');
   const setRow = (i, patch) => { const a = [...rows]; a[i] = { ...a[i], ...patch }; setRows(a); };
+  function exportExcel() {
+    const dataOut = rows.map((r) => ({ Material: r.material, Specification: r.specification, Size: r.size, Unit: r.unit, Qty: Number(r.qty) || 0, 'Rate': Number(r.rate) || 0, Amount: (Number(r.qty) || 0) * (Number(r.rate) || 0) }));
+    const ws = XLSX.utils.json_to_sheet(dataOut);
+    ws['!cols'] = [{ wch: 28 }, { wch: 24 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'BOM');
+    XLSX.writeFile(wb, `BOM-${folder.name.replace(/[^\w ]/g, '')}.xlsx`);
+    setNotice('BOM Excel downloaded.');
+  }
+  async function importExcel(e) {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      const wb = XLSX.read(await file.arrayBuffer());
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const raw = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+      const pick = (r, names) => { for (const n of names) { const k = Object.keys(r).find((x) => x.trim().toLowerCase() === n); if (k) return r[k]; } return ''; };
+      const imported = raw.map((r) => ({
+        id: uid(),
+        material: String(pick(r, ['material', 'item', 'name']) || ''),
+        specification: String(pick(r, ['specification', 'spec', 'description']) || ''),
+        size: String(pick(r, ['size']) || ''),
+        unit: String(pick(r, ['unit']) || 'Nos'),
+        qty: Number(pick(r, ['qty', 'quantity'])) || 0,
+        rate: Number(pick(r, ['rate', 'rate ₹', 'price'])) || 0,
+      })).filter((r) => r.material.trim());
+      if (!imported.length) { setError('No materials found in that Excel. First row must be: Material, Specification, Size, Unit, Qty, Rate'); return; }
+      const next = rows.length && confirm(`Import ${imported.length} materials?\n\nOK = add below current list\nCancel = replace current list`) ? [...rows, ...imported] : imported;
+      setRows(next); await save(next);
+      setNotice(`${imported.length} materials imported from Excel and saved.`);
+    } catch (err) { setError('Could not read that Excel file: ' + err.message); }
+  }
 
   async function save() {
     for (const [i, r] of rows.entries()) {
