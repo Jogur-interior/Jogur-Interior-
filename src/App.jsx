@@ -173,7 +173,7 @@ function TeamApp() {
     const [projects, folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
     setData({
       projects, folders, subfolders, files, boms, payments, accounts,
-      rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : STARTER_RATES,
+      rates: rates.length ? [...rates, ...STARTER_RATES.filter((x) => !rates.some((y) => y.item === x.item))].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : STARTER_RATES,
       profiles,
     });
     const firstErr = results.find((r) => r.error);
