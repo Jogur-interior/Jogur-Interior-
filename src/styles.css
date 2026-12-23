@@ -104,3 +104,19 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 
 .proj-row{grid-template-columns:minmax(170px,2fr) 96px 140px 150px 155px 175px 38px}
 @media(max-width:900px){.proj-row{min-width:900px}}
+
+.datepicker{position:relative;display:inline-block}
+.date-btn{background:var(--card2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:9px 12px;font-size:13.5px;white-space:nowrap}
+.date-btn:hover{border-color:var(--gold)}
+.calendar{z-index:300;width:292px;background:#232323;border:1px solid var(--border);border-radius:14px;padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);color:#eee}
+.cal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.cal-head button{background:none;border:0;color:#bbb;font-size:20px;padding:2px 7px}
+.cal-head button:hover{color:var(--gold)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.cal-days{font-size:10.5px;color:#999;font-weight:700;margin-bottom:6px}
+.cal-cell{background:none;border:0;color:#eee;padding:8px 0;border-radius:50%;font-size:14px}
+.cal-cell:hover{background:#3a3a3a}
+.cal-cell.dim{color:#666}
+.cal-cell.today{color:#ff7a1a;font-weight:800}
+.cal-cell.selected{background:#ff7a1a;color:#fff;font-weight:800}
+.cal-today{display:block;margin:12px auto 0;background:none;border:0;color:#ff7a1a;font-weight:800;font-size:16px}
