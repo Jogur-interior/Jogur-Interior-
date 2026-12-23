@@ -101,3 +101,6 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .proj-table{overflow:visible}
 @media(max-width:900px){.proj-table{overflow-x:auto}.proj-row{min-width:860px}.task-row{min-width:700px}.phase-row{min-width:980px}}
 .card-menu-list{z-index:200}
+
+.proj-row{grid-template-columns:minmax(170px,2fr) 96px 140px 150px 155px 175px 38px}
+@media(max-width:900px){.proj-row{min-width:900px}}
