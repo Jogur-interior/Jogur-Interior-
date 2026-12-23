@@ -324,6 +324,7 @@ function Dashboard({ data, profile, canTab, setTab }) {
 
 function CardMenu({ items }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
   const ref = useRef(null);
   useEffect(() => { if (!open) return; const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
     document.addEventListener('mousedown', close); document.addEventListener('touchstart', close);
@@ -331,8 +332,8 @@ function CardMenu({ items }) {
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
   return (<div className="card-menu" ref={ref} onClick={(e) => e.stopPropagation()}>
-    <button className="dots" aria-label="More options" onClick={() => setOpen(!open)}>⋮</button>
-    {open && <div className="card-menu-list">{visible.map((it, i) => (
+    <button className="dots" aria-label="More options" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) }); setOpen(!open); }}>⋮</button>
+    {open && <div className="card-menu-list" style={pos ? { position: 'fixed', top: pos.top, right: pos.right } : undefined}>{visible.map((it, i) => (
       <button key={i} className={it.danger ? 'danger-text' : ''} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>))}</div>}
   </div>);
 }
