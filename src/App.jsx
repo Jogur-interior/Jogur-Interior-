@@ -317,7 +317,7 @@ function Dashboard({ data, profile, canTab, setTab }) {
         <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
           <p className="muted">{p.project_type} · {p.quotation_no}<br />{fmtDate(p.updated_at)}</p>
           <p className="big" style={{ fontSize: 22 }}>{inr(p.grand_total)}</p>
-          {canTab('quotation') && <button className="btn" onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>Open</button>}
+          {canTab('quotation') && <button className="btn" onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>Open</button>}
         </div>))}</div>}
   </>);
 }
@@ -354,7 +354,7 @@ const defaultTasks = () => TASK_TEMPLATE.flatMap(([group, names]) => names.map((
 
 function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(() => sessionStorage.getItem('selectedProjectId') || '');
   const proj = projects.find((x) => x.id === projectId) || projects[0];
   const tasks = proj?.data?.tasks?.length ? proj.data.tasks : [];
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
@@ -377,14 +377,14 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
     saveTasks([...tasks, { id: uid(), group, name: name.trim(), owner: '', status: 'To be taken', done: false }], 'Task added.');
   }
 
-  if (!proj) return (<><h1>Tasks</h1><div className="card"><p className="muted">No projects yet. Create a quotation first, then tasks will show here.</p></div></>);
+  if (!proj) return (<><button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button><h1>Tasks</h1><div className="card"><p className="muted">No projects yet. Create a quotation first, then tasks will show here.</p></div></>);
   return (<>
     <button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: pct + '%' }} /></div></div>
     <div className="row" style={{ marginBottom: 16 }}>
-      <select value={proj.id} onChange={(e) => setProjectId(e.target.value)} style={{ maxWidth: 340 }}>
+      <select value={proj.id} onChange={(e) => { setProjectId(e.target.value); sessionStorage.setItem('selectedProjectId', e.target.value); }} style={{ maxWidth: 340 }}>
         {projects.map((x) => <option key={x.id} value={x.id}>{x.client_name || 'Client'} · {x.quotation_no || ''}</option>)}
       </select>
       {canEdit && tasks.length === 0 && <button className="btn primary" onClick={() => saveTasks(defaultTasks(), 'All tasks added for this project.')}>+ Add all tasks</button>}
@@ -434,7 +434,7 @@ const PHASES = [
 
 function Phases({ data, loadData, can, setNotice, setError, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(() => sessionStorage.getItem('selectedProjectId') || '');
   const proj = projects.find((x) => x.id === projectId) || projects[0];
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
@@ -455,7 +455,7 @@ function Phases({ data, loadData, can, setNotice, setError, setTab }) {
       <p>{totalPct}% project completed · {totalDone} of {tasks.length} tasks done</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: totalPct + '%' }} /></div></div>
     <div className="row" style={{ marginBottom: 16 }}>
-      <select value={proj.id} onChange={(e) => setProjectId(e.target.value)} style={{ maxWidth: 340 }}>
+      <select value={proj.id} onChange={(e) => { setProjectId(e.target.value); sessionStorage.setItem('selectedProjectId', e.target.value); }} style={{ maxWidth: 340 }}>
         {projects.map((x) => <option key={x.id} value={x.id}>{x.client_name || 'Client'} · {x.quotation_no || ''}</option>)}
       </select>
       <button className="btn gold" onClick={() => setTab('tasks')}>Open Tasks</button>
@@ -514,18 +514,24 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
     {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : '📦 Archived projects (Admin only)'}</button>}</div>
     <datalist id="owner-names">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
     <div className="proj-table">
-      <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Amount</span><span>Start Date</span><span>End Date</span><span></span></div>
+      <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
       {list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); const pct = projProgress(p); return (
-      <div className="proj-row clickable" key={p.id} onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>
+      <div className="proj-row clickable" key={p.id} onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>
         <span><b>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b><br /><small className="muted">{p.project_type} · {p.quotation_no} · Balance {inr(pay.balance)}</small></span>
         <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
         <span onClick={(e) => e.stopPropagation()}><input className="owner-input" list="owner-names" placeholder="👤 Select owner" disabled={!can('editQuotation')}
           defaultValue={p.data?.owner || ''} key={p.id + (p.data?.owner || '')}
           onBlur={(e) => { if (e.target.value !== (p.data?.owner || '')) updateProjectField(p, { owner: e.target.value }, setNotice, setError, loadData); }} /></span>
         <span><StatusSelect proj={p} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
-        <span><b>{inr(p.grand_total)}</b></span>
-        <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
-        <span>{p.data?.end_date ? fmtDate(p.data.end_date) : '—'}</span>
+        <span onClick={(e) => e.stopPropagation()}><input type="date" disabled={!can('editQuotation')} value={p.data?.start_date || ''}
+          onChange={(e) => updateProjectField(p, { start_date: e.target.value }, setNotice, setError, loadData)} /></span>
+        <span onClick={(e) => e.stopPropagation()}><input type="date" disabled={!can('editQuotation')} value={p.data?.end_date || ''}
+          onChange={(e) => updateProjectField(p, { end_date: e.target.value }, setNotice, setError, loadData)} />
+          {p.data?.end_date && projProgress(p) < 100 && new Date(p.data.end_date) < new Date(new Date().toDateString()) &&
+            <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block', marginTop: 4 }}>Delayed by {Math.round((new Date(new Date().toDateString()) - new Date(p.data.end_date)) / 86400000)} day(s)</small>}
+          {p.data?.end_date && projProgress(p) < 100 && new Date(p.data.end_date) >= new Date(new Date().toDateString()) &&
+            <small className="muted" style={{ display: 'block', marginTop: 4 }}>{Math.round((new Date(p.data.end_date) - new Date(new Date().toDateString())) / 86400000)} day(s) left</small>}
+        </span>
         <CardMenu items={[
           can('editQuotation') && { label: 'Copy project', onClick: () => copyProject(p) },
           isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) },
@@ -552,7 +558,7 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
     if (wanted) { sessionStorage.removeItem('openProjectId'); const p = data.projects.find((x) => x.id === wanted); if (p) openProject(p); }
   }, []);
 
-  function openProject(p) { setOpenId(p.id); setDraft(JSON.parse(JSON.stringify(p.data))); setShareUrl(''); }
+  function openProject(p) { sessionStorage.setItem('selectedProjectId', p.id); setOpenId(p.id); setDraft(JSON.parse(JSON.stringify(p.data))); setShareUrl(''); }
   function newProject() { setOpenId('new'); setDraft(blankProject(rates)); setShareUrl(''); }
 
   async function save() {
