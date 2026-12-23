@@ -31,7 +31,7 @@ function ProjectMeta({ proj }) {
 
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Saved Projects', '▤'], ['quotation', 'Quotation', '✎'],
-  ['design', 'Design', '◧'], ['bom', 'BOM', '▥'], ['payments', 'Payments', '₹'],
+  ['documents', 'Documents', '🗂'], ['payments', 'Payments', '₹'],
   ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['issues', 'Issues', '⚠'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
 
@@ -132,7 +132,7 @@ function TeamApp() {
   const perms = isAdmin
     ? { tabs: { dashboard: true, savedProjects: true, quotation: true, design: true, bom: true, payments: true, rateLibrary: true }, actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true } }
     : (profile?.permissions || DEFAULT_PERMISSIONS);
-  const canTab = (t) => t === 'team' ? isAdmin : (t === 'tasks' || t === 'phases' || t === 'issues') ? Boolean(perms.tabs?.savedProjects) : Boolean(perms.tabs?.[t]);
+  const canTab = (t) => t === 'team' ? isAdmin : (t === 'tasks' || t === 'phases' || t === 'issues') ? Boolean(perms.tabs?.savedProjects) : t === 'documents' ? Boolean(perms.tabs?.design || perms.tabs?.bom) : Boolean(perms.tabs?.[t]);
   const can = (a) => Boolean(perms.actions?.[a]);
 
   useEffect(() => {
@@ -200,7 +200,7 @@ function TeamApp() {
 
   const nameOf = (id) => data.profiles.find((x) => x.id === id)?.full_name || data.profiles.find((x) => x.id === id)?.email || 'Team member';
   const notifications = [
-    ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `${nameOf(f.uploaded_by)} uploaded ${f.name} in ${f.kind === 'design' ? 'Design' : 'BOM'}`, when: f.created_at })),
+    ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `${nameOf(f.uploaded_by)} uploaded ${f.name} in Documents`, when: f.created_at })),
     ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `Project ${x.client_name || 'Client'} (${x.quotation_no || ''}) updated`, when: x.updated_at || x.created_at })),
     ...data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })),
   ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20)
@@ -264,8 +264,7 @@ function TeamApp() {
           {activeTab === 'dashboard' && <Dashboard {...ctx} />}
           {activeTab === 'savedProjects' && <SavedProjects {...ctx} />}
           {activeTab === 'quotation' && <Quotation {...ctx} />}
-          {activeTab === 'design' && <Folders kind="design" {...ctx} />}
-          {activeTab === 'bom' && <Folders kind="bom" {...ctx} />}
+          {activeTab === 'documents' && <Folders kind="documents" {...ctx} />}
           {activeTab === 'payments' && <Payments {...ctx} />}
           {activeTab === 'rateLibrary' && <RateLibrary {...ctx} />}
           {activeTab === 'tasks' && <Tasks key={'tasks-' + tabNonce} {...ctx} />}
@@ -960,11 +959,12 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   const [showArchived, setShowArchived] = useState(false);
   const folderProject = (f) => data.projects.find((p) => p.id === f.project_id);
   const folderArchived = (f) => isArchived(folderProject(f));
-  const isDesign = kind === 'design';
+  const isDesign = true;
+  const DOC_FOLDERS = ['Sales to Designs', 'Design to Technical Designs', 'Technical Designs to Production', 'Technical Designs to Procurement', 'Technical Designs to Execution', 'Production to Execution', 'Execution to Client Handover'];
   const folder = data.folders.find((f) => f.id === folderId);
   const sub = data.subfolders.find((s) => s.id === subId);
-  const filesHere = data.files.filter((f) => f.folder_id === folderId && f.kind === kind && (subId ? f.subfolder_id === subId : !f.subfolder_id));
-  const subsHere = data.subfolders.filter((s) => s.folder_id === folderId && s.kind === kind);
+  const filesHere = data.files.filter((f) => f.folder_id === folderId && (subId ? f.subfolder_id === subId : !f.subfolder_id));
+  const subsHere = data.subfolders.filter((s) => s.folder_id === folderId);
 
   async function newFolder() {
     const name = prompt('Client / project folder name:');
@@ -975,7 +975,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   async function newSubfolder() {
     const name = prompt(isDesign ? 'New folder name (example: 3D, 2D, Site Photos):' : 'New folder name (example: Plywood, Hardware):');
     if (!name?.trim()) return;
-    const { error } = await supabase.from('subfolders').insert({ folder_id: folderId, kind, name: name.trim() });
+    const { error } = await supabase.from('subfolders').insert({ folder_id: folderId, kind: 'design', name: name.trim() });
     if (error) setError(error.message); else { setNotice('Folder created inside client folder.'); loadData(); }
   }
   async function renameSub(s) {
@@ -998,14 +998,14 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     if (error) setError(error.message); else { setSubId(null); setNotice('Folder deleted.'); loadData(); }
   }
   async function deleteFolder(f) {
-    if (!confirm(`Delete folder "${f.name}" from Design and BOM?\n\nAll files and folders inside will be deleted. Quotation project will stay. This cannot be undone.`)) return;
+    if (!confirm(`Delete folder "${f.name}" from Documents?\n\nAll files and folders inside will be deleted. Quotation project will stay. This cannot be undone.`)) return;
     const inside = data.files.filter((x) => x.folder_id === f.id);
     if (inside.length) await supabase.storage.from(BUCKET).remove(inside.map((x) => x.storage_path));
     await supabase.from('folder_files').delete().eq('folder_id', f.id);
     await supabase.from('subfolders').delete().eq('folder_id', f.id);
     await supabase.from('boms').delete().eq('folder_id', f.id);
     const { error } = await supabase.from('client_folders').delete().eq('id', f.id);
-    if (error) setError(error.message); else { setFolderId(null); setNotice('Folder deleted from Design and BOM.'); loadData(); }
+    if (error) setError(error.message); else { setFolderId(null); setNotice('Folder deleted from Documents.'); loadData(); }
   }
   async function upload(e) {
     const chosen = [...e.target.files];
@@ -1014,11 +1014,11 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     setUploading(true);
     for (const file of chosen) {
       const safe = file.name.replace(/[^\w.\- ]/g, '_');
-      const path = `${folderId}/${kind}/${subId || 'main'}/${Date.now()}-${safe}`;
+      const path = `${folderId}/documents/${subId || 'main'}/${Date.now()}-${safe}`;
       const up = await supabase.storage.from(BUCKET).upload(path, file);
       if (up.error) { setError(`${file.name}: ${up.error.message}`); continue; }
       const ins = await supabase.from('folder_files').insert({
-        folder_id: folderId, subfolder_id: subId, kind, name: file.name, storage_path: path,
+        folder_id: folderId, subfolder_id: subId, kind: 'design', name: file.name, storage_path: path,
         size_bytes: file.size, file_type: detectFileType(file.name),
       });
       if (ins.error) setError(ins.error.message);
@@ -1045,9 +1045,9 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   if (!folder) {
     const list = data.folders.filter((f) => (isAdmin && showArchived ? folderArchived(f) : !folderArchived(f))).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
     return (<>
-      <div className="spread"><h1>{isDesign ? 'Design' : 'BOM'}</h1>
+      <div className="spread"><h1>Documents</h1>
         {can('upload') && <button className="btn primary" onClick={newFolder}>+ New Folder</button>}</div>
-      <p className="muted">Client folders are created automatically when you save a quotation. Same folders in Design and BOM.</p>
+      <p className="muted">Client folders are created automatically when you save a quotation. Inside each project: Sales to Designs, Design to Technical, Production, Procurement, Execution and Client Handover folders.</p>
       <div className="row" style={{ margin: '10px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
         {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Save a quotation or tap + New Folder.</p></div> :
@@ -1058,7 +1058,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
           const bc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'bom').length;
           const proj = folderProject(f);
           return (<div className="proj-row clickable" key={f.id} onClick={() => { setFolderId(f.id); setSubId(null); }}>
-            <span><b>📁 {f.name}{folderArchived(f) ? ' (Archived)' : ''}</b><br /><small className="muted">{f.project_type || ''} {f.quotation_no || ''} · Design files: {dc} · BOM files: {bc}</small></span>
+            <span><b>📁 {f.name}{folderArchived(f) ? ' (Archived)' : ''}</b><br /><small className="muted">{f.project_type || ''} {f.quotation_no || ''} · Files: {dc + bc}</small></span>
             <span>{proj ? <><span className="proj-progress"><span style={{ width: projProgress(proj) + '%' }} /></span> {projProgress(proj)}%</> : '—'}</span>
             <span>👤 {proj?.data?.owner || '—'}</span>
             <span>{proj ? <StatusSelect proj={proj} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /> : '—'}</span>
@@ -1076,29 +1076,43 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   return (<>
     <button className="btn" onClick={() => subId ? setSubId(null) : setFolderId(null)}>← Back</button>
     <h1>{folder.name} {sub ? `› ${sub.name}` : ''}</h1>
-    <p className="muted">{isDesign ? 'Design files: 3D, 2D PDF, DWG, DXF, photos, ZIP — file type is detected automatically.' : 'BOM: upload Excel sheets here. Materials list is below.'}</p>
+    <p className="muted">Upload 3D, 2D PDF, DWG, DXF, Excel, photos, ZIP — file type is detected automatically. Open a handover folder and upload inside it.</p>
     <div className="row" style={{ margin: '14px 0' }}>
       {can('upload') && <label className="btn primary" style={{ color: '#fff', margin: 0 }}>
-        {uploading ? 'Uploading…' : isDesign ? '⬆ Upload design files' : '⬆ Upload Excel sheet'}
-        <input type="file" multiple hidden disabled={uploading} accept={isDesign ? undefined : '.xlsx,.xls,.csv,.pdf'}
+        {uploading ? 'Uploading…' : '⬆ Upload files'}
+        <input type="file" multiple hidden disabled={uploading} 
           onChange={upload} /></label>}
       {can('upload') && !subId && <button className="btn gold" onClick={newSubfolder}>+ Create New Folder</button>}
       {!subId && folderProject(folder) && isAdmin && <button className="btn" onClick={async () => { if (await setArchived(folderProject(folder), !isArchived(folderProject(folder)), setNotice, setError, loadData)) setFolderId(null); }}>{isArchived(folderProject(folder)) ? 'Unarchive project' : '📦 Archive project'}</button>}
       {!subId && can('delete') && <button className="btn danger" onClick={() => deleteFolder(folder)}>Delete folder</button>}
     </div>
 
-    {!subId && subsHere.length > 0 && <>
+    {!subId && <>
       <h2>Folders</h2>
-      <div className="grid">{subsHere.map((s) => {
-        const count = data.files.filter((f) => f.subfolder_id === s.id).length;
-        return (<div className="card" key={s.id}>
-          <button className="folder-card" style={{ background: 'none', border: 0, padding: 0 }} onClick={() => setSubId(s.id)}>
-            <div className="folder-icon">📂</div><h3>{s.name}</h3><p className="muted">{count} file(s)</p></button>
-          <div className="row">
-            {can('upload') && <button className="btn" onClick={() => renameSub(s)}>Rename</button>}
-            {can('delete') && <button className="btn danger" onClick={() => deleteSub(s)}>Delete</button>}
-          </div></div>);
-      })}</div>
+      <div className="proj-table">
+        <div className="doc-row proj-head"><span>Name</span><span>Files</span><span></span></div>
+        {DOC_FOLDERS.map((name) => {
+          const existingSub = subsHere.find((x) => x.name === name);
+          const count = existingSub ? data.files.filter((f) => f.subfolder_id === existingSub.id).length : 0;
+          return (<div className="doc-row clickable" key={name} onClick={async () => {
+            if (existingSub) { setSubId(existingSub.id); return; }
+            const { data: created, error } = await supabase.from('subfolders').insert({ folder_id: folderId, kind: 'design', name }).select().single();
+            if (error) setError(error.message); else { await loadData(); setSubId(created.id); }
+          }}>
+            <span><b>📁 {name}</b></span><span className="muted">{count} file(s)</span><span style={{ fontSize: 20 }}>›</span>
+          </div>);
+        })}
+        {subsHere.filter((x) => !DOC_FOLDERS.includes(x.name)).map((s) => {
+          const count = data.files.filter((f) => f.subfolder_id === s.id).length;
+          return (<div className="doc-row clickable" key={s.id} onClick={() => setSubId(s.id)}>
+            <span><b>📁 {s.name}</b></span><span className="muted">{count} file(s)</span>
+            <span className="row" onClick={(e) => e.stopPropagation()}>
+              {can('upload') && <button className="btn" onClick={() => renameSub(s)}>Rename</button>}
+              {can('delete') && <button className="btn danger" onClick={() => deleteSub(s)}>Delete</button>}
+            </span>
+          </div>);
+        })}
+      </div>
     </>}
 
     <h2 style={{ marginTop: 22 }}>{sub ? `Files in ${sub.name}` : 'Files'}</h2>
@@ -1114,7 +1128,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
             {can('delete') && <button className="btn danger" onClick={() => deleteFile(f)}>Delete</button>}
           </div></div>))}</div>}
 
-    {!isDesign && !subId && <BomTable folder={folder} data={data} loadData={loadData} can={can} setNotice={setNotice} setError={setError} />}
+    {!subId && <BomTable folder={folder} data={data} loadData={loadData} can={can} setNotice={setNotice} setError={setError} />}
   </>);
 }
 
