@@ -354,13 +354,16 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
     <div className="banner"><small>SAVED PROJECTS</small><h1>Project portfolio</h1><p>{data.projects.length} projects · {inr(data.projects.reduce((s, p) => s + Number(p.grand_total || 0), 0))} total value</p></div>
     <div className="row" style={{ marginBottom: 14 }}><input placeholder="Search by client name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
     {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : '📦 Archived projects (Admin only)'}</button>}</div>
+    <datalist id="owner-names">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
     <div className="proj-table">
       <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Amount</span><span>Start Date</span><span>End Date</span><span></span></div>
       {list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); const pct = projProgress(p); return (
       <div className="proj-row clickable" key={p.id} onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>
         <span><b>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b><br /><small className="muted">{p.project_type} · {p.quotation_no} · Balance {inr(pay.balance)}</small></span>
         <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
-        <span>👤 {p.data?.owner || '—'}</span>
+        <span onClick={(e) => e.stopPropagation()}><input className="owner-input" list="owner-names" placeholder="👤 Select owner" disabled={!can('editQuotation')}
+          defaultValue={p.data?.owner || ''} key={p.id + (p.data?.owner || '')}
+          onBlur={(e) => { if (e.target.value !== (p.data?.owner || '')) updateProjectField(p, { owner: e.target.value }, setNotice, setError, loadData); }} /></span>
         <span><StatusSelect proj={p} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
         <span><b>{inr(p.grand_total)}</b></span>
         <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
@@ -495,11 +498,8 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
         <div><label>Project type</label><input disabled={readOnly} value={draft.project_type} onChange={(e) => set({ project_type: e.target.value })} /></div>
         <div><label>Location</label><input disabled={readOnly} value={draft.location} onChange={(e) => set({ location: e.target.value })} /></div>
         <div><label>Quotation No.</label><input disabled={readOnly} value={draft.quotation_no} onChange={(e) => set({ quotation_no: e.target.value })} /></div>
-        <div><label>Owner</label><select disabled={readOnly} value={draft.owner || ''} onChange={(e) => set({ owner: e.target.value })}>
-          <option value="">Select owner…</option>
-          {data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
-          {draft.owner && !data.profiles.some((x) => (x.full_name || x.email) === draft.owner) && <option value={draft.owner}>{draft.owner}</option>}
-        </select></div>
+        <div><label>Owner (worker in charge)</label><input disabled={readOnly} list="owner-names-q" placeholder="Type or select worker name" value={draft.owner || ''} onChange={(e) => set({ owner: e.target.value })} />
+          <datalist id="owner-names-q">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist></div>
         <div><label>Status</label><select disabled={readOnly} value={draft.status || 'To be taken'} onChange={(e) => set({ status: e.target.value })}>
           {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
         <div><label>Project completed %</label><input disabled={readOnly} type="number" min="0" max="100" value={draft.progress ?? 0} onChange={(e) => set({ progress: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></div>
