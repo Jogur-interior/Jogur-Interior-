@@ -38,10 +38,27 @@ section{padding:84px 0}h2{font-size:clamp(32px,5vw,50px);font-weight:500;line-he
 footer{background:#0b0908;color:#b8ab94;padding:52px 0;font-family:Arial,sans-serif;line-height:1.8}
 .wa{position:fixed;right:18px;bottom:18px;background:#25d366;color:#fff;font-family:Arial,sans-serif;font-weight:800;padding:15px 20px;border-radius:99px;box-shadow:0 14px 34px rgba(0,0,0,.3);z-index:20}
 @media(max-width:760px){.links{display:none}section{padding:58px 0}.hero{padding:84px 0 72px}}
+
+.reveal{opacity:0;transform:translateY(28px);transition:all .8s ease}.reveal.show{opacity:1;transform:none}
+.calc{background:#fff;border:1px solid #e2d5ba;border-radius:24px;padding:34px;box-shadow:0 18px 44px rgba(60,45,15,.1)}
+.calc label{font-family:Arial,sans-serif;font-weight:700;font-size:14px;display:block;margin:18px 0 8px}
+.calc select,.calc input[type=range]{width:100%}.calc select{padding:13px;border-radius:12px;border:1px solid #d8cbb0;font-size:16px}
+.rooms{display:flex;gap:10px;flex-wrap:wrap}.rooms button{border:1px solid #d8cbb0;background:#faf6ee;border-radius:99px;padding:10px 16px;font-family:Arial,sans-serif;cursor:pointer}
+.rooms button.on{background:#171310;color:#e8c877;border-color:#c9a24b}
+.estimate{font-size:clamp(34px,6vw,54px);color:#8a6a24;margin:10px 0}
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin:26px 0}.filters button{border:1px solid #d8cbb0;background:#fff;border-radius:99px;padding:10px 18px;font-family:Arial,sans-serif;cursor:pointer}
+.filters button.on{background:#171310;color:#e8c877}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px}
+.gallery figure{border-radius:18px;overflow:hidden;position:relative}.gallery img{width:100%;height:260px;object-fit:cover;display:block;transition:transform .6s}
+.gallery figure:hover img{transform:scale(1.07)}.gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:34px 18px 16px;color:#fff;font-family:Arial,sans-serif;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+.ba{position:relative;border-radius:24px;overflow:hidden;max-width:900px;margin:34px auto 0}
+.ba img{width:100%;height:480px;object-fit:cover;display:block}.ba .after{position:absolute;inset:0;overflow:hidden}
+.ba .after img{width:900px;max-width:none}.ba input{position:absolute;left:5%;right:5%;bottom:24px;width:90%}
+.ba span{position:absolute;top:16px;background:rgba(0,0,0,.65);color:#fff;font-family:Arial,sans-serif;padding:7px 13px;border-radius:99px}
 </style></head><body>
 <header><div class="wrap nav">
 <a class="brand" href="#"><img src="data:image/jpeg;base64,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" alt="Jogur Interior"><span><b>JOGUR INTERIOR</b><small>INTERIOR DESIGN &amp; CONSTRUCTION</small></span></a>
-<nav class="links"><a href="#work">What we build</a><a href="#promise">Why us</a><a href="#process">Process</a><a href="#pricing">Pricing</a><a href="#faq">FAQs</a></nav>
+<nav class="links"><a href="#work">What we build</a><a href="#estimator">Estimator</a><a href="#gallery">Gallery</a><a href="#promise">Why us</a><a href="#process">Process</a><a href="#pricing">Pricing</a><a href="#faq">FAQs</a></nav>
 <a class="btn" href="https://wa.me/919606657028?text=Hi%20Jogur%20Interior%2C%20I%20want%20a%20quotation%20for%20my%20home">Get a quotation</a>
 </div></header>
 
@@ -67,6 +84,49 @@ footer{background:#0b0908;color:#b8ab94;padding:52px 0;font-family:Arial,sans-se
 <div class="card"><img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1200&q=80" alt="Living room"><div><h3>Living, pooja &amp; bedrooms</h3><p>TV units, wall panelling, crockery units, pooja rooms, beds, study units and false ceilings — designed in one style across your whole home.</p></div></div>
 </div></div></section>
 
+
+<section id="estimator"><div class="wrap reveal">
+<div class="kicker">Interactive estimator</div><h2>Estimate your home <em>in 10 seconds</em></h2>
+<p class="lead">Move the sliders and pick your rooms. This is a rough estimate only — your exact itemised quotation comes after we understand your home.</p>
+<div class="calc">
+<label>Home type</label>
+<select id="homeType"><option value="2">2 BHK</option><option value="3" selected>3 BHK</option><option value="4">4 BHK / Villa</option></select>
+<label>Finish level: <span id="tierName">Premium</span></label>
+<input type="range" id="tier" min="1" max="3" step="1" value="2">
+<label>Rooms to include</label>
+<div class="rooms" id="roomPick">
+<button class="on" data-cost="180000">Kitchen</button><button class="on" data-cost="120000">Wardrobes</button>
+<button class="on" data-cost="90000">Living / TV unit</button><button data-cost="45000">Pooja unit</button>
+<button data-cost="60000">False ceiling</button><button data-cost="50000">Painting</button>
+</div>
+<label>Estimated investment</label><div class="estimate" id="estimate">₹0</div>
+<p style="font-family:Arial,sans-serif;color:#5c5342">Rough range, excluding GST. Final quotation is itemised room by room.</p>
+<a class="btn" id="waEstimate" href="https://wa.me/919606657028" target="_blank" style="margin-top:18px">Send this estimate on WhatsApp</a>
+</div></div></section>
+
+<section id="gallery" style="padding-top:0"><div class="wrap reveal">
+<div class="kicker">Design gallery</div><h2>Styles we can build <em>for your home</em></h2>
+<div class="filters" id="filters">
+<button class="on" data-f="all">All</button><button data-f="kitchen">Kitchens</button>
+<button data-f="living">Living</button><button data-f="bedroom">Bedrooms</button>
+</div>
+<div class="gallery" id="galleryGrid">
+<figure data-cat="kitchen"><img src="https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1000&q=80"><figcaption>Modular kitchen</figcaption></figure>
+<figure data-cat="living"><img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1000&q=80"><figcaption>Living room</figcaption></figure>
+<figure data-cat="bedroom"><img src="https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1000&q=80"><figcaption>Master bedroom</figcaption></figure>
+<figure data-cat="kitchen"><img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=80"><figcaption>Kitchen &amp; dining</figcaption></figure>
+<figure data-cat="living"><img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1000&q=80"><figcaption>Luxury living</figcaption></figure>
+<figure data-cat="bedroom"><img src="https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=1000&q=80"><figcaption>Wardrobe &amp; dresser</figcaption></figure>
+</div>
+
+<h2 style="margin-top:70px;text-align:center">Drag to see the <em>transformation</em></h2>
+<div class="ba">
+<img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=80">
+<div class="after" id="baAfter" style="width:50%"><img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1400&q=80"></div>
+<span style="left:16px">After</span><span style="right:16px">Before</span>
+<input type="range" id="baRange" min="0" max="100" value="50">
+</div>
+</div></section>
 <section class="dark" id="promise"><div class="wrap">
 <div class="kicker">The Jogur Interior promise</div>
 <h2>Why homeowners <em>choose us</em></h2>
@@ -117,4 +177,27 @@ Call / WhatsApp: <a href="tel:+919606657028">+91 96066 57028</a> · Instagram: <
 © 2026 Jogur Interior
 </div></footer>
 <a class="wa" href="https://wa.me/919606657028">WhatsApp us</a>
+
+<script>
+const inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+function calc(){
+ const home=+document.getElementById('homeType').value;
+ const tier=+document.getElementById('tier').value;
+ document.getElementById('tierName').textContent=['','Standard','Premium','Luxury'][tier];
+ let base=0;document.querySelectorAll('#roomPick button.on').forEach(b=>base+=+b.dataset.cost);
+ const total=base*(home/3)*[0,.8,1,1.35][tier];
+ document.getElementById('estimate').textContent=inr(total*.9)+' – '+inr(total*1.1);
+ const msg=`Hi Jogur Interior, I used your website estimator. Home: ${home} BHK, Finish: ${document.getElementById('tierName').textContent}, Estimate: ${document.getElementById('estimate').textContent}. Please share my itemised quotation.`;
+ document.getElementById('waEstimate').href='https://wa.me/919606657028?text='+encodeURIComponent(msg);
+}
+document.querySelectorAll('#roomPick button').forEach(b=>b.onclick=()=>{b.classList.toggle('on');calc()});
+document.getElementById('homeType').onchange=calc;document.getElementById('tier').oninput=calc;calc();
+document.querySelectorAll('#filters button').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('#filters button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+ document.querySelectorAll('#galleryGrid figure').forEach(f=>f.style.display=(b.dataset.f==='all'||f.dataset.cat===b.dataset.f)?'':'none');
+});
+document.getElementById('baRange').oninput=e=>document.getElementById('baAfter').style.width=e.target.value+'%';
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('show')}),{threshold:.12});
+document.querySelectorAll('section .wrap').forEach(el=>{el.classList.add('reveal');io.observe(el)});
+</script>
 </body></html>
