@@ -391,6 +391,16 @@ function DatePicker({ value, onChange, disabled }) {
   </span>);
 }
 
+
+const waClient = (proj, text) => {
+  const phone = String(proj?.data?.client_phone || '').replace(/\D/g, '');
+  const full = phone.length === 10 ? '91' + phone : phone;
+  if (!full) { alert('Client phone number is not added in this project. Open quotation, add Client phone, save.'); return; }
+  window.open(`https://wa.me/${full}?text=${encodeURIComponent(text)}`, '_blank');
+};
+const projectUpdateText = (proj) => `Namaste ${proj.client_name || ''},\n\nUpdate from Jogur Interior on your project (${proj.project_type || ''}):\n• Status: ${projStatus(proj)}\n• Work completed: ${projProgress(proj)}%${proj.data?.end_date ? `\n• Expected completion: ${fmtDate(proj.data.end_date)}` : ''}\n\nThank you for trusting Jogur Interior.\n— Niranjan, Jogur Interior\n+91 96066 57028`;
+const paymentReminderText = (proj, balance) => `Namaste ${proj.client_name || ''},\n\nGentle payment reminder from Jogur Interior for your project (${proj.quotation_no || ''}).\n• Balance pending: ${inr(balance)}${proj.data?.end_date ? `\n• Project completion date: ${fmtDate(proj.data.end_date)}` : ''}\n\nPlease let us know if you need the payment details. Thank you.\n— Niranjan, Jogur Interior\n+91 96066 57028`;
+
 function CardMenu({ items }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
@@ -750,6 +760,8 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
             <small className="muted" style={{ display: 'block', marginTop: 4 }}>{Math.round((new Date(p.data.end_date) - new Date(new Date().toDateString())) / 86400000)} day(s) left</small>}
         </span>
         <CardMenu items={[
+          { label: '💬 WhatsApp project update', onClick: () => waClient(p, projectUpdateText(p)) },
+          canTab('payments') && pay.balance > 0 && { label: '💬 WhatsApp payment reminder', onClick: () => waClient(p, paymentReminderText(p, pay.balance)) },
           can('editQuotation') && { label: 'Copy project', onClick: () => copyProject(p) },
           isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) },
           can('delete') && { label: 'Delete', danger: true, onClick: () => deleteProject(p) },
