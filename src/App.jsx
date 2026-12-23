@@ -415,16 +415,25 @@ const defaultTasks = () => TASK_TEMPLATE.flatMap(([group, names]) => names.map((
 
 function ProjectPicker({ title, projects, onOpen }) {
   return (<>
-    <div className="banner"><small>{title}</small><h1>Select project</h1><p>Click a project to open its {title.toLowerCase()}.</p></div>
+    <div className="banner"><small>{title}</small><h1>Select project</h1><p>Click a project line to open its {title.toLowerCase()}.</p></div>
     {projects.length === 0 ? <div className="card"><p className="muted">No projects yet. Create a quotation first.</p></div> :
-    <div className="grid">{projects.map((x) => { const t = x.data?.tasks || [];
-      const done = t.filter((y) => y.done || y.status === 'Completed').length;
-      return (<div className="card folder-card clickable" key={x.id} onClick={() => onOpen(x.id)}>
-        <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{x.client_name || 'Client'}</h3>
-        <p className="muted">{x.project_type} · {x.quotation_no}</p>
-        <ProjectMeta proj={x} />
-        <p className="muted" style={{ marginTop: 8 }}>{t.length ? `${done} of ${t.length} tasks completed` : 'Tasks not added yet'}</p>
-      </div>); })}</div>}
+    <div className="proj-table">
+      <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
+      {projects.map((x) => { const t = x.data?.tasks || [];
+        const done = t.filter((y) => y.done || y.status === 'Completed').length;
+        const pct = projProgress(x); const st = projStatus(x);
+        return (<div className="proj-row clickable" key={x.id} onClick={() => onOpen(x.id)}>
+          <span><b>📁 {x.client_name || 'Client'}</b><br /><small className="muted">{x.project_type} · {x.quotation_no} · {t.length ? `${done} of ${t.length} tasks completed` : 'Tasks not added yet'}</small></span>
+          <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
+          <span>👤 {x.data?.owner || '—'}</span>
+          <span><span className="status-pill" style={{ background: STATUS_COLORS[st] || '#b8c4ce' }}>{st}</span></span>
+          <span>{x.data?.start_date ? fmtDate(x.data.start_date) : '—'}</span>
+          <span>{x.data?.end_date ? fmtDate(x.data.end_date) : '—'}
+            {x.data?.end_date && pct < 100 && new Date(x.data.end_date) < new Date(new Date().toDateString()) &&
+              <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block' }}>Delayed by {Math.round((new Date(new Date().toDateString()) - new Date(x.data.end_date)) / 86400000)} day(s)</small>}</span>
+          <span style={{ fontSize: 20 }}>›</span>
+        </div>); })}
+    </div>}
   </>);
 }
 
