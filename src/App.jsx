@@ -91,6 +91,10 @@ function TeamApp() {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [theme, setTheme] = useState(() => localStorage.getItem('ji-theme') || 'dark');
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfile, setShowProfile] = useState(false);
+  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('ji-theme', theme); }, [theme]);
 
   const isAdmin = Boolean(profile?.is_admin);
   const perms = isAdmin
@@ -162,6 +166,12 @@ function TeamApp() {
       <button className="btn" onClick={() => supabase.auth.signOut()}>Logout</button></div></div>
   );
 
+  const nameOf = (id) => data.profiles.find((x) => x.id === id)?.full_name || data.profiles.find((x) => x.id === id)?.email || 'Team member';
+  const notifications = [
+    ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `${nameOf(f.uploaded_by)} uploaded ${f.name} in ${f.kind === 'design' ? 'Design' : 'BOM'}`, when: f.created_at })),
+    ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `Project ${x.client_name || 'Client'} (${x.quotation_no || ''}) updated`, when: x.updated_at || x.created_at })),
+    ...data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })),
+  ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20);
   const visibleTabs = TABS.filter(([t]) => canTab(t));
   const activeTab = canTab(tab) ? tab : (visibleTabs[0]?.[0] || 'dashboard');
   const ctx = { data, setData, loadData, profile, isAdmin, perms, can, canTab, setTab, setNotice, setError };
@@ -173,13 +183,36 @@ function TeamApp() {
         {visibleTabs.map(([t, label, icon]) => (
           <button key={t} className={'nav-item' + (activeTab === t ? ' active' : '')} onClick={() => setTab(t)}><span>{icon}</span>{label}</button>
         ))}
-        <div className="user-chip">
-          <b>{profile?.full_name || session.user.email}</b>
-          <div className="muted">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</div>
-          <button className="btn" style={{ marginTop: 10, width: '100%' }} onClick={() => supabase.auth.signOut()}>Logout</button>
+        <div style={{ marginTop: 'auto' }}>
+          <div className="theme-toggle">
+            <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>☀ Light</button>
+            <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
+          </div>
+          <button className="nav-item" onClick={() => setShowProfile(!showProfile)}><span>👤</span>Profile</button>
+          <button className="nav-item" onClick={() => supabase.auth.signOut()}><span>↩</span>Logout</button>
+          <div className="user-chip">
+            <div className="avatar">{(profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>
+            <div style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile?.full_name || session.user.email}</b>
+            <div className="muted">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</div></div>
+          </div>
         </div>
       </aside>
       <main className="main">
+        <div className="topbar">
+          <b style={{ fontSize: 18 }}>{TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard'}</b>
+          <div style={{ position: 'relative' }}>
+            <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{notifications.length > 0 && <span className="bell-badge">{notifications.length}</span>}</button>
+            {showNotifications && <div className="notif-panel">
+              <h3 style={{ margin: '0 0 10px' }}>Notifications</h3>
+              {notifications.length === 0 ? <p className="muted">No notifications yet.</p> : notifications.map((n) => (
+                <div className="notif-item" key={n.id}><span>{n.icon}</span><div><div>{n.text}</div><small className="muted">{fmtDate(n.when)}</small></div></div>))}
+            </div>}
+          </div>
+        </div>
+        {showProfile && <div className="card" style={{ marginBottom: 16 }}><h3>My Profile</h3>
+          <p><b>Name:</b> {profile?.full_name || '—'}<br /><b>Email:</b> {session.user.email}<br /><b>Team / Role:</b> {isAdmin ? 'Admin' : (profile?.role || 'Team')}</p>
+          <div className="row"><button className="btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light mode' : '🌙 Dark mode'}</button>
+          <button className="btn danger" onClick={() => supabase.auth.signOut()}>Logout</button></div></div>}
         {notice && <div className="success">{notice}<button className="btn" style={{ float: 'right', padding: '2px 10px' }} onClick={() => setNotice('')}>OK</button></div>}
         {error && <div className="error">{error}<button className="btn" style={{ float: 'right', padding: '2px 10px' }} onClick={() => setError('')}>OK</button></div>}
         {loading ? <p>Loading your projects…</p> : <>
