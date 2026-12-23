@@ -322,6 +322,50 @@ function Dashboard({ data, profile, canTab, setTab }) {
   </>);
 }
 
+
+function DatePicker({ value, onChange, disabled }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const ref = useRef(null);
+  const selected = value ? new Date(value + 'T00:00:00') : null;
+  const [view, setView] = useState(() => selected || new Date());
+  useEffect(() => { if (selected) setView(selected); }, [value]);
+  useEffect(() => { if (!open) return; const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('touchstart', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [open]);
+  const year = view.getFullYear(), month = view.getMonth();
+  const first = new Date(year, month, 1);
+  const startDay = first.getDay();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cells = [];
+  for (let i = 0; i < startDay; i++) cells.push(new Date(year, month, i - startDay + 1));
+  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
+  while (cells.length % 7) cells.push(new Date(year, month, daysInMonth + (cells.length - startDay - daysInMonth) + 1));
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const todayIso = iso(new Date());
+  const move = (months) => setView(new Date(year, month + months, 1));
+  return (<span className="datepicker" ref={ref} onClick={(e) => e.stopPropagation()}>
+    <button type="button" className="date-btn" disabled={disabled}
+      onClick={(e) => { const r = e.currentTarget.getBoundingClientRect();
+        setPos({ top: Math.min(r.bottom + 6, window.innerHeight - 360), left: Math.max(8, Math.min(r.left, window.innerWidth - 300)) });
+        setOpen(!open); }}>
+      📅 {selected ? fmtDate(value) : 'Select date'}</button>
+    {open && <div className="calendar" style={pos ? { position: 'fixed', top: pos.top, left: pos.left } : undefined}>
+      <div className="cal-head">
+        <span><button type="button" onClick={() => move(-12)}>«</button><button type="button" onClick={() => move(-1)}>‹</button></span>
+        <b>{view.toLocaleString('en-IN', { month: 'short' })} {year}</b>
+        <span><button type="button" onClick={() => move(1)}>›</button><button type="button" onClick={() => move(12)}>»</button></span>
+      </div>
+      <div className="cal-grid cal-days">{['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'].map((d) => <span key={d}>{d}</span>)}</div>
+      <div className="cal-grid">{cells.map((d, i) => (
+        <button type="button" key={i}
+          className={'cal-cell' + (d.getMonth() !== month ? ' dim' : '') + (iso(d) === value ? ' selected' : '') + (iso(d) === todayIso ? ' today' : '')}
+          onClick={() => { onChange(iso(d)); setOpen(false); }}>{d.getDate()}</button>))}</div>
+      <button type="button" className="cal-today" onClick={() => { onChange(todayIso); setOpen(false); }}>Today</button>
+    </div>}
+  </span>);
+}
+
 function CardMenu({ items }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
@@ -482,8 +526,8 @@ function Phases({ data, loadData, can, setNotice, setError, setTab }) {
           <input className="owner-input" list="phase-owners" placeholder="👤 Unassigned" disabled={!canEdit}
             defaultValue={info.owner || ''} key={name + (info.owner || '')}
             onBlur={(e) => { if (e.target.value !== (info.owner || '')) savePhase(name, { owner: e.target.value }); }} />
-          <input type="date" disabled={!canEdit} value={info.start_date || ''} onChange={(e) => savePhase(name, { start_date: e.target.value })} />
-          <span><input type="date" disabled={!canEdit} value={info.end_date || ''} onChange={(e) => savePhase(name, { end_date: e.target.value })} />
+          <DatePicker disabled={!canEdit} value={info.start_date || ''} onChange={(v) => savePhase(name, { start_date: v })} />
+          <span><DatePicker disabled={!canEdit} value={info.end_date || ''} onChange={(v) => savePhase(name, { end_date: v })} />
             {late && <small style={{ color: '#ff7b72', fontWeight: 700 }}>Late by {lateDays} day(s)</small>}</span>
           <span>{done} done · {phaseTasks.length - done} pending<br /><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
         </div>);
@@ -523,10 +567,10 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
           defaultValue={p.data?.owner || ''} key={p.id + (p.data?.owner || '')}
           onBlur={(e) => { if (e.target.value !== (p.data?.owner || '')) updateProjectField(p, { owner: e.target.value }, setNotice, setError, loadData); }} /></span>
         <span><StatusSelect proj={p} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
-        <span onClick={(e) => e.stopPropagation()}><input type="date" disabled={!can('editQuotation')} value={p.data?.start_date || ''}
-          onChange={(e) => updateProjectField(p, { start_date: e.target.value }, setNotice, setError, loadData)} /></span>
-        <span onClick={(e) => e.stopPropagation()}><input type="date" disabled={!can('editQuotation')} value={p.data?.end_date || ''}
-          onChange={(e) => updateProjectField(p, { end_date: e.target.value }, setNotice, setError, loadData)} />
+        <span onClick={(e) => e.stopPropagation()}><DatePicker disabled={!can('editQuotation')} value={p.data?.start_date || ''}
+          onChange={(v) => updateProjectField(p, { start_date: v }, setNotice, setError, loadData)} /></span>
+        <span onClick={(e) => e.stopPropagation()}><DatePicker disabled={!can('editQuotation')} value={p.data?.end_date || ''}
+          onChange={(v) => updateProjectField(p, { end_date: v }, setNotice, setError, loadData)} />
           {p.data?.end_date && projProgress(p) < 100 && new Date(p.data.end_date) < new Date(new Date().toDateString()) &&
             <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block', marginTop: 4 }}>Delayed by {Math.round((new Date(new Date().toDateString()) - new Date(p.data.end_date)) / 86400000)} day(s)</small>}
           {p.data?.end_date && projProgress(p) < 100 && new Date(p.data.end_date) >= new Date(new Date().toDateString()) &&
@@ -667,8 +711,8 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
         <div><label>Status</label><select disabled={readOnly} value={draft.status || 'To be taken'} onChange={(e) => set({ status: e.target.value })}>
           {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
         <div><label>Project completed %</label><input disabled={readOnly} type="number" min="0" max="100" value={draft.progress ?? 0} onChange={(e) => set({ progress: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></div>
-        <div><label>Start date</label><input disabled={readOnly} type="date" value={draft.start_date || ''} onChange={(e) => set({ start_date: e.target.value })} /></div>
-        <div><label>End date</label><input disabled={readOnly} type="date" value={draft.end_date || ''} onChange={(e) => set({ end_date: e.target.value })} /></div>
+        <div><label>Start date</label><DatePicker disabled={readOnly} value={draft.start_date || ''} onChange={(v) => set({ start_date: v })} /></div>
+        <div><label>End date</label><DatePicker disabled={readOnly} value={draft.end_date || ''} onChange={(v) => set({ end_date: v })} /></div>
       </div>
       <div className="row" style={{ marginTop: 16 }}>
         {['2BHK', '3BHK', 'Blank'].map((pkg) => <button key={pkg} disabled={readOnly} className={'btn' + (draft.package === pkg ? ' primary' : '')} onClick={() => applyPackage(pkg, draft.tier)}>{pkg}</button>)}
