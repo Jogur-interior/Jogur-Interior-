@@ -100,7 +100,7 @@ footer{background:#0b0908;color:#b8ab94;padding:52px 0;font-family:Arial,sans-se
 <button data-cost="60000">False ceiling</button><button data-cost="50000">Painting</button>
 </div>
 <label>Estimated investment</label><div class="estimate" id="estimate">₹0</div>
-<p style="font-family:Arial,sans-serif;color:#5c5342">Rough range, excluding GST. Final quotation is itemised room by room.</p>
+<p style="font-family:Arial,sans-serif;color:#5c5342">Standard ₹7–8 lakh · Premium ₹10–12 lakh · Luxury above ₹15 lakh for a full 3 BHK. Rough range, excluding GST. Final quotation is itemised room by room.</p>
 <a class="btn" id="waEstimate" href="https://wa.me/919606657028" target="_blank" style="margin-top:18px">Send this estimate on WhatsApp</a>
 </div></div></section>
 
@@ -185,8 +185,12 @@ function calc(){
  const tier=+document.getElementById('tier').value;
  document.getElementById('tierName').textContent=['','Standard','Premium','Luxury'][tier];
  let base=0;document.querySelectorAll('#roomPick button.on').forEach(b=>base+=+b.dataset.cost);
- const total=base*(home/3)*[0,.8,1,1.35][tier];
- document.getElementById('estimate').textContent=inr(total*.9)+' – '+inr(total*1.1);
+ const ranges={1:[700000,800000],2:[1000000,1200000],3:[1500000,1800000]};
+ const roomFactor=Math.max(.55,Math.min(1.15,base/390000));
+ const homeFactor=home===2?.85:home===4?1.35:1;
+ let lo=ranges[tier][0]*roomFactor*homeFactor, hi=ranges[tier][1]*roomFactor*homeFactor;
+ if(tier===3&&home===3&&base>=390000){lo=Math.max(lo,1500000)}
+ document.getElementById('estimate').textContent=tier===3?('Above '+inr(lo)):(inr(lo)+' – '+inr(hi));
  const msg=`Hi Jogur Interior, I used your website estimator. Home: ${home} BHK, Finish: ${document.getElementById('tierName').textContent}, Estimate: ${document.getElementById('estimate').textContent}. Please share my itemised quotation.`;
  document.getElementById('waEstimate').href='https://wa.me/919606657028?text='+encodeURIComponent(msg);
 }
