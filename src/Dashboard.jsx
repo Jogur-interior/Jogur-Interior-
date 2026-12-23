@@ -80,6 +80,20 @@ export function Dashboard({ data, profile, canTab, setTab }) {
       <div className="card"><span className="muted">Average quotation</span><div className="big">{inr(data.projects.length ? totalValue / data.projects.length : 0)}</div></div>
     </div>
 
+    <div className="row" style={{ margin: '18px 0' }}>
+      {canTab('quotation') && <button className="btn primary" onClick={() => setTab('quotation')}>+ Add Quotation / New Project</button>}
+      {canTab('payments') && <button className="btn" onClick={() => setTab('payments')}>Payments</button>}
+      {canTab('rateLibrary') && <button className="btn" onClick={() => setTab('rateLibrary')}>My Rate Library</button>}
+    </div>
+    <h2>Recent projects</h2>
+    {data.projects.length === 0 ? <div className="card"><p className="muted">No projects yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
+      <div className="grid">{data.projects.slice(0, 6).map((p) => (
+        <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
+          <p className="muted">{p.project_type} · {p.quotation_no}<br />{fmtDate(p.updated_at)}</p>
+          <p className="big" style={{ fontSize: 22 }}>{inr(p.grand_total)}</p>
+          {canTab('quotation') && <button className="btn" onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>Open</button>}
+        </div>))}</div>}
+
     {(() => {
       const bomRows = data.boms.flatMap((b) => b.rows || []);
       const bomTotal = bomRows.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0);
@@ -229,19 +243,6 @@ export function Dashboard({ data, profile, canTab, setTab }) {
         <p className="muted">■ Open (blue) · ■ Closed (light) · Count (Task)</p></div>
     </div>
 
-    <div className="row" style={{ margin: '18px 0' }}>
-      {canTab('quotation') && <button className="btn primary" onClick={() => setTab('quotation')}>+ Add Quotation / New Project</button>}
-      {canTab('payments') && <button className="btn" onClick={() => setTab('payments')}>Payments</button>}
-      {canTab('rateLibrary') && <button className="btn" onClick={() => setTab('rateLibrary')}>My Rate Library</button>}
-    </div>
-    <h2>Recent projects</h2>
-    {data.projects.length === 0 ? <div className="card"><p className="muted">No projects yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
-      <div className="grid">{data.projects.slice(0, 6).map((p) => (
-        <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
-          <p className="muted">{p.project_type} · {p.quotation_no}<br />{fmtDate(p.updated_at)}</p>
-          <p className="big" style={{ fontSize: 22 }}>{inr(p.grand_total)}</p>
-          {canTab('quotation') && <button className="btn" onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>Open</button>}
-        </div>))}</div>}
   </>);
 }
 
