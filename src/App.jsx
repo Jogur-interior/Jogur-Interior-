@@ -396,6 +396,22 @@ const TASK_TEMPLATE = [
 ];
 const defaultTasks = () => TASK_TEMPLATE.flatMap(([group, names]) => names.map((name) => ({ id: uid(), group, name, owner: '', status: 'To be taken', done: false })));
 
+
+function ProjectPicker({ title, projects, onOpen }) {
+  return (<>
+    <div className="banner"><small>{title}</small><h1>Select project</h1><p>Click a project to open its {title.toLowerCase()}.</p></div>
+    {projects.length === 0 ? <div className="card"><p className="muted">No projects yet. Create a quotation first.</p></div> :
+    <div className="grid">{projects.map((x) => { const t = x.data?.tasks || [];
+      const done = t.filter((y) => y.done || y.status === 'Completed').length;
+      return (<div className="card folder-card clickable" key={x.id} onClick={() => onOpen(x.id)}>
+        <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{x.client_name || 'Client'}</h3>
+        <p className="muted">{x.project_type} · {x.quotation_no}</p>
+        <ProjectMeta proj={x} />
+        <p className="muted" style={{ marginTop: 8 }}>{t.length ? `${done} of ${t.length} tasks completed` : 'Tasks not added yet'}</p>
+      </div>); })}</div>}
+  </>);
+}
+
 function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
   const [projectId, setProjectId] = useState(() => sessionStorage.getItem('selectedProjectId') || '');
@@ -421,9 +437,9 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
     saveTasks([...tasks, { id: uid(), group, name: name.trim(), owner: '', status: 'To be taken', done: false }], 'Task added.');
   }
 
-  if (!proj) return (<><button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button><h1>Tasks</h1><div className="card"><p className="muted">No projects yet. Create a quotation first, then tasks will show here.</p></div></>);
+  if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={setProjectId} />;
   return (<>
-    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button>
+    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setProjectId(null)}>← Back to Projects</button>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: pct + '%' }} /></div></div>
@@ -489,12 +505,11 @@ function Phases({ data, loadData, can, setNotice, setError, setTab }) {
     const { error } = await supabase.from('projects').update({ data: { ...proj.data, phases }, updated_at: new Date().toISOString() }).eq('id', proj.id);
     if (error) setError(error.message); else loadData();
   }
-  if (!proj) return (<><button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button>
-    <h1>Phases</h1><div className="card"><p className="muted">No projects yet. Create a quotation first.</p></div></>);
+  if (!proj) return <ProjectPicker title="Phases" projects={projects} onOpen={setProjectId} />;
   const totalDone = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const totalPct = tasks.length ? Math.round((totalDone / tasks.length) * 100) : 0;
   return (<>
-    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button>
+    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setProjectId(null)}>← Back to Projects</button>
     <div className="banner"><small>PHASES</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{totalPct}% project completed · {totalDone} of {tasks.length} tasks done</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: totalPct + '%' }} /></div></div>
