@@ -230,6 +230,7 @@ function TeamApp() {
         {visibleTabs.map(([t, label, icon]) => (
           <button key={t} className={activeTab === t ? 'active' : ''} onClick={() => setTab(t)}><span>{icon}</span>{label.replace('Saved ', '').replace('My Rate ', 'Rate ')}</button>
         ))}
+        <button className={showProfile ? 'active' : ''} onClick={() => { setShowProfile(!showProfile); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>Profile</button>
       </nav>
     </div>
   );
