@@ -88,3 +88,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .status-select:disabled{opacity:1;cursor:default}
 
 .owner-input{padding:8px 10px;font-size:13.5px;border-radius:9px}
+
+.task-row{display:grid;grid-template-columns:36px minmax(220px,2fr) 180px 160px 40px;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--border);min-width:760px}
+.task-group{padding:14px 16px 8px;font-weight:800;font-size:16px;background:var(--card2);border-bottom:1px solid var(--border);min-width:760px}
+.add-task{background:none;border:0;color:var(--muted);text-align:left;font-size:14px;padding:4px 0}
+.add-task:hover{color:var(--gold)}
