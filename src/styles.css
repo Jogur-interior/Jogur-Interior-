@@ -96,3 +96,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 
 .phase-row{display:grid;grid-template-columns:minmax(210px,2fr) 110px 150px 170px 150px 170px 150px;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border);min-width:1080px}
 .phase-row:last-child{border-bottom:0}
+
+.proj-row{grid-template-columns:minmax(150px,2fr) 96px 132px 146px 112px 98px 98px 38px;min-width:0}
+.proj-table{overflow:visible}
+@media(max-width:900px){.proj-table{overflow-x:auto}.proj-row{min-width:860px}.task-row{min-width:700px}.phase-row{min-width:980px}}
+.card-menu-list{z-index:200}
