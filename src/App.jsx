@@ -94,6 +94,7 @@ function TeamApp() {
   const [theme, setTheme] = useState(() => localStorage.getItem('ji-theme') || 'dark');
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
+  useEffect(() => { if (!notice && !error) return; const id = setTimeout(() => { setNotice(''); setError(''); }, 4000); return () => clearTimeout(id); }, [notice, error]);
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('ji-theme', theme); }, [theme]);
 
   const isAdmin = Boolean(profile?.is_admin);
@@ -213,8 +214,9 @@ function TeamApp() {
           <p><b>Name:</b> {profile?.full_name || '—'}<br /><b>Email:</b> {session.user.email}<br /><b>Team / Role:</b> {isAdmin ? 'Admin' : (profile?.role || 'Team')}</p>
           <div className="row"><button className="btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light mode' : '🌙 Dark mode'}</button>
           <button className="btn danger" onClick={() => supabase.auth.signOut()}>Logout</button></div></div>}
-        {notice && <div className="success">{notice}<button className="btn" style={{ float: 'right', padding: '2px 10px' }} onClick={() => setNotice('')}>OK</button></div>}
-        {error && <div className="error">{error}<button className="btn" style={{ float: 'right', padding: '2px 10px' }} onClick={() => setError('')}>OK</button></div>}
+        {(notice || error) && <div className={'toast ' + (error ? 'toast-error' : '')}>
+          <span>{error || notice}</span>
+          <button onClick={() => { setNotice(''); setError(''); }}>✕</button></div>}
         {loading ? <p>Loading your projects…</p> : <>
           {activeTab === 'dashboard' && <Dashboard {...ctx} />}
           {activeTab === 'savedProjects' && <SavedProjects {...ctx} />}
