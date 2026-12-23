@@ -17,7 +17,7 @@ async function updateProjectField(proj, patch, setNotice, setError, loadData) {
   if (patch.status && patch.status !== proj.data?.status) notes.push(`🔄 ${actor} changed Status of ${proj.client_name || 'project'} to ${patch.status}`);
   if (patch.owner && patch.owner !== proj.data?.owner) notes.push(`👤 ${actor} changed Owner of ${proj.client_name || 'project'} to ${patch.owner}`);
   const activity = [...(proj.data?.activity || []), ...notes.map((text) => ({ id: uid(), text, when: new Date().toISOString() }))].slice(-50);
-  const { error } = await supabase.from('projects').update({ data: { ...proj.data, ...patch, activity }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+  const { error } = await supabase.from('projects').update({ data: { ...proj.data, ...patch, activity, updated_by_name: actor }, updated_at: new Date().toISOString() }).eq('id', proj.id);
   if (error) setError(error.message); else loadData();
 }
 function StatusSelect({ proj, canEdit, setNotice, setError, loadData }) {
@@ -210,7 +210,7 @@ function TeamApp() {
   const nameOf = (id) => data.profiles.find((x) => x.id === id)?.full_name || data.profiles.find((x) => x.id === id)?.email || 'Team member';
   const notifications = [
     ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `📎 ${nameOf(f.uploaded_by)} uploaded file ${f.name} in Documents`, when: f.created_at })),
-    ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `Project ${x.client_name || 'Client'} (${x.quotation_no || ''}) updated`, when: x.updated_at || x.created_at })),
+    ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `📁 ${x.data?.updated_by_name || 'Team member'} updated Project ${x.client_name || 'Client'} (${x.quotation_no || ''})`, when: x.updated_at || x.created_at })),
     ...(canTab('payments') ? data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })) : []),
   ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20)
     .filter((n) => !notifState.deleted.includes(n.id + n.when))
@@ -306,7 +306,7 @@ const isArchived = (proj) => Boolean(proj?.data?.archived);
 async function setArchived(proj, archived, setNotice, setError, loadData) {
   const label = archived ? 'Archive' : 'Unarchive';
   if (!confirm(`${label} project for ${proj.client_name || 'Client'}?${archived ? ' Only Admin can see archived projects.' : ''}`)) return false;
-  const { error } = await supabase.from('projects').update({ data: { ...proj.data, archived }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+  const { error } = await supabase.from('projects').update({ data: { ...proj.data, archived, updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() }).eq('id', proj.id);
   if (error) { setError(error.message); return false; }
   setNotice(archived ? 'Project archived. Only Admin can see it now.' : 'Project unarchived. Team can see it again.');
   loadData(); return true;
@@ -493,7 +493,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
     const done = next.filter((t) => t.done || t.status === 'Completed').length;
     const progress = next.length ? Math.round((done / next.length) * 100) : 0;
     const { error } = await supabase.from('projects').update({
-      data: { ...proj.data, tasks: next, progress, status: progress === 100 ? 'Completed' : (proj.data.status === 'Completed' ? 'In Progress' : proj.data.status) },
+      data: { ...proj.data, updated_by_name: window.__actor || 'Team member', tasks: next, progress, status: progress === 100 ? 'Completed' : (proj.data.status === 'Completed' ? 'In Progress' : proj.data.status) },
       updated_at: new Date().toISOString(),
     }).eq('id', proj.id);
     if (error) setError(error.message); else { if (msg) setNotice(msg); loadData(); }
@@ -573,7 +573,7 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile }) {
 
   async function savePhase(name, patch) {
     const phases = { ...saved, [name]: { ...(saved[name] || {}), ...patch } };
-    const { error } = await supabase.from('projects').update({ data: { ...proj.data, phases }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+    const { error } = await supabase.from('projects').update({ data: { ...proj.data, phases, updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() }).eq('id', proj.id);
     if (error) setError(error.message); else loadData();
   }
   if (!proj) return <ProjectPicker title="Phases" projects={projects} onOpen={setProjectId} />;
@@ -649,7 +649,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
   const isMine = (x) => x && (x === myName || x === profile?.email);
 
   async function saveIssues(next, msg) {
-    const { error } = await supabase.from('projects').update({ data: { ...proj.data, issues: next }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+    const { error } = await supabase.from('projects').update({ data: { ...proj.data, issues: next, updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() }).eq('id', proj.id);
     if (error) setError(error.message); else { if (msg) setNotice(msg); loadData(); }
   }
   const patch = (id, p) => saveIssues(issues.map((x) => x.id === id ? { ...x, ...p } : x));
@@ -783,7 +783,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     if (!draft.client_name.trim()) { setError('Please enter client name before saving.'); return; }
     setSaving(true);
     const grand = projectTotals(draft).grand;
-    const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: draft, updated_at: new Date().toISOString() };
+    const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: { ...draft, updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() };
     let projectId = openId;
     let result;
     if (openId === 'new') { result = await supabase.from('projects').insert(row).select().single(); projectId = result.data?.id; }
