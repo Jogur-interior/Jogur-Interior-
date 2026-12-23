@@ -32,7 +32,7 @@ function ProjectMeta({ proj }) {
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Saved Projects', '▤'], ['quotation', 'Quotation', '✎'],
   ['design', 'Design', '◧'], ['bom', 'BOM', '▥'], ['payments', 'Payments', '₹'],
-  ['tasks', 'Tasks', '✓'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
+  ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
 
 function SetupScreen() {
@@ -128,7 +128,7 @@ function TeamApp() {
   const perms = isAdmin
     ? { tabs: { dashboard: true, savedProjects: true, quotation: true, design: true, bom: true, payments: true, rateLibrary: true }, actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true } }
     : (profile?.permissions || DEFAULT_PERMISSIONS);
-  const canTab = (t) => t === 'team' ? isAdmin : t === 'tasks' ? Boolean(perms.tabs?.savedProjects) : Boolean(perms.tabs?.[t]);
+  const canTab = (t) => t === 'team' ? isAdmin : (t === 'tasks' || t === 'phases') ? Boolean(perms.tabs?.savedProjects) : Boolean(perms.tabs?.[t]);
   const can = (a) => Boolean(perms.actions?.[a]);
 
   useEffect(() => {
@@ -253,6 +253,7 @@ function TeamApp() {
           {activeTab === 'payments' && <Payments {...ctx} />}
           {activeTab === 'rateLibrary' && <RateLibrary {...ctx} />}
           {activeTab === 'tasks' && <Tasks {...ctx} />}
+          {activeTab === 'phases' && <Phases {...ctx} />}
           {activeTab === 'team' && isAdmin && <Team {...ctx} />}
         </>}
       </main>
@@ -350,7 +351,7 @@ const TASK_TEMPLATE = [
 ];
 const defaultTasks = () => TASK_TEMPLATE.flatMap(([group, names]) => names.map((name) => ({ id: uid(), group, name, owner: '', status: 'To be taken', done: false })));
 
-function Tasks({ data, loadData, can, setNotice, setError, isAdmin }) {
+function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
   const [projectId, setProjectId] = useState('');
   const proj = projects.find((x) => x.id === projectId) || projects[0];
@@ -377,6 +378,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin }) {
 
   if (!proj) return (<><h1>Tasks</h1><div className="card"><p className="muted">No projects yet. Create a quotation first, then tasks will show here.</p></div></>);
   return (<>
+    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: pct + '%' }} /></div></div>
@@ -415,6 +417,78 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin }) {
       })}
       <datalist id="task-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
     </div>}
+  </>);
+}
+
+
+const PHASES = [
+  ['Sales Phase', ['Quotations & Payment Details', 'Sales Handover']],
+  ['Design Phase', ['Design']],
+  ['Technical Design Phase', ['Technical Design']],
+  ['Procurement Phase', ['Procurement']],
+  ['Production Phase', ['Production']],
+  ['Execution Phase', ['Modular', 'Non Modular']],
+  ['Post Installation & Handover Phase', ['Handover and Closure']],
+];
+
+function Phases({ data, loadData, can, setNotice, setError, setTab }) {
+  const projects = data.projects.filter((x) => !isArchived(x));
+  const [projectId, setProjectId] = useState('');
+  const proj = projects.find((x) => x.id === projectId) || projects[0];
+  const tasks = proj?.data?.tasks || [];
+  const saved = proj?.data?.phases || {};
+  const canEdit = can('editQuotation');
+
+  async function savePhase(name, patch) {
+    const phases = { ...saved, [name]: { ...(saved[name] || {}), ...patch } };
+    const { error } = await supabase.from('projects').update({ data: { ...proj.data, phases }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+    if (error) setError(error.message); else loadData();
+  }
+  if (!proj) return (<><button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button>
+    <h1>Phases</h1><div className="card"><p className="muted">No projects yet. Create a quotation first.</p></div></>);
+  const totalDone = tasks.filter((t) => t.done || t.status === 'Completed').length;
+  const totalPct = tasks.length ? Math.round((totalDone / tasks.length) * 100) : 0;
+  return (<>
+    <button className="btn" style={{ marginBottom: 14 }} onClick={() => setTab('savedProjects')}>← Back to Saved Projects</button>
+    <div className="banner"><small>PHASES</small><h1>{proj.client_name || 'Client'}</h1>
+      <p>{totalPct}% project completed · {totalDone} of {tasks.length} tasks done</p>
+      <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: totalPct + '%' }} /></div></div>
+    <div className="row" style={{ marginBottom: 16 }}>
+      <select value={proj.id} onChange={(e) => setProjectId(e.target.value)} style={{ maxWidth: 340 }}>
+        {projects.map((x) => <option key={x.id} value={x.id}>{x.client_name || 'Client'} · {x.quotation_no || ''}</option>)}
+      </select>
+      <button className="btn gold" onClick={() => setTab('tasks')}>Open Tasks</button>
+    </div>
+    {tasks.length === 0 && <div className="card" style={{ marginBottom: 16 }}><p className="muted">Tasks not added yet for this project. Open Tasks tab and tap + Add all tasks — phase % will then calculate automatically.</p></div>}
+    <div className="proj-table">
+      <div className="phase-row proj-head"><span>Phase Name</span><span>%</span><span>Status</span><span>Owner</span><span>Start Date</span><span>End Date</span><span>Tasks</span></div>
+      {PHASES.map(([name, groups]) => {
+        const phaseTasks = tasks.filter((t) => groups.includes(t.group));
+        const done = phaseTasks.filter((t) => t.done || t.status === 'Completed').length;
+        const pct = phaseTasks.length ? Math.round((done / phaseTasks.length) * 100) : 0;
+        const info = saved[name] || {};
+        const autoStatus = pct === 100 && phaseTasks.length ? 'Completed' : done > 0 ? 'In Progress' : 'To be taken';
+        const status = info.status || autoStatus;
+        const late = info.end_date && pct < 100 && new Date(info.end_date) < new Date(new Date().toDateString());
+        const lateDays = late ? Math.round((new Date(new Date().toDateString()) - new Date(info.end_date)) / 86400000) : 0;
+        return (<div className="phase-row" key={name}>
+          <span style={{ textDecoration: pct === 100 && phaseTasks.length ? 'line-through' : 'none' }}><b>{name}</b></span>
+          <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
+          <select className="status-select" disabled={!canEdit} value={status} style={{ background: STATUS_COLORS[status] || '#b8c4ce' }}
+            onChange={(e) => savePhase(name, { status: e.target.value })}>
+            {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+          <input className="owner-input" list="phase-owners" placeholder="👤 Unassigned" disabled={!canEdit}
+            defaultValue={info.owner || ''} key={name + (info.owner || '')}
+            onBlur={(e) => { if (e.target.value !== (info.owner || '')) savePhase(name, { owner: e.target.value }); }} />
+          <input type="date" disabled={!canEdit} value={info.start_date || ''} onChange={(e) => savePhase(name, { start_date: e.target.value })} />
+          <span><input type="date" disabled={!canEdit} value={info.end_date || ''} onChange={(e) => savePhase(name, { end_date: e.target.value })} />
+            {late && <small style={{ color: '#ff7b72', fontWeight: 700 }}>Late by {lateDays} day(s)</small>}</span>
+          <span>{done} done · {phaseTasks.length - done} pending<br /><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
+        </div>);
+      })}
+      <datalist id="phase-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
+    </div>
   </>);
 }
 
