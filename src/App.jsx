@@ -554,9 +554,15 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     }
     setUploading(false); setNotice('Files uploaded. Team can now see them on mobile and laptop.'); loadData();
   }
-  async function downloadFile(f) {
+  async function openFile(f) {
     const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.storage_path, 3600);
     if (error) setError(error.message); else window.open(signed.signedUrl, '_blank');
+  }
+  async function downloadFile(f) {
+    const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.storage_path, 3600, { download: f.name });
+    if (error) { setError(error.message); return; }
+    const a = document.createElement('a'); a.href = signed.signedUrl; a.download = f.name;
+    document.body.appendChild(a); a.click(); a.remove();
   }
   async function deleteFile(f) {
     if (!confirm(`Delete file ${f.name}?`)) return;
@@ -628,7 +634,8 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
           <h3 style={{ wordBreak: 'break-word', marginTop: 10 }}>{f.name}</h3>
           <p className="muted">{fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}</p>
           <div className="row">
-            {can('download') && <button className="btn primary" onClick={() => downloadFile(f)}>Download / Open</button>}
+            {can('download') && <button className="btn primary" onClick={() => openFile(f)}>👁 View / Open</button>}
+            {can('download') && <button className="btn gold" onClick={() => downloadFile(f)}>⬇ Download</button>}
             {can('delete') && <button className="btn danger" onClick={() => deleteFile(f)}>Delete</button>}
           </div></div>))}</div>}
 
