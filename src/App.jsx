@@ -4,6 +4,31 @@ import { inr, uid, today, fmtDate, fmtSize, qtyFromSize, detectFileType, greetin
 import { STARTER_RATES, blankProject, roomsFromPackage, projectTotals, QUICK_MATERIALS, ROLE_PRESETS, DEFAULT_PERMISSIONS } from './lib/data';
 import { downloadQuotationPdf, downloadBomPdf } from './lib/pdf';
 
+const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
+const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
+const projStatus = (proj) => proj?.data?.status || 'To be taken';
+const projProgress = (proj) => Math.min(100, Math.max(0, Number(proj?.data?.progress) || 0));
+async function updateProjectField(proj, patch, setNotice, setError, loadData) {
+  const { error } = await supabase.from('projects').update({ data: { ...proj.data, ...patch }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+  if (error) setError(error.message); else loadData();
+}
+function StatusSelect({ proj, canEdit, setNotice, setError, loadData }) {
+  const st = projStatus(proj);
+  return (<select className="status-select" disabled={!canEdit} value={st} style={{ background: STATUS_COLORS[st] || '#888' }}
+    onClick={(e) => e.stopPropagation()}
+    onChange={(e) => updateProjectField(proj, { status: e.target.value, progress: e.target.value === 'Completed' || e.target.value === 'Invoiced' ? 100 : projProgress(proj) }, setNotice, setError, loadData)}>
+    {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
+  </select>);
+}
+function ProjectMeta({ proj }) {
+  const pct = projProgress(proj);
+  return (<div className="proj-meta">
+    <span>👤 {proj?.data?.owner || '—'}</span>
+    <span className="proj-progress"><span style={{ width: pct + '%' }} /></span><b>{pct}%</b>
+    <span>📅 {proj?.data?.start_date ? fmtDate(proj.data.start_date) : '—'} → {proj?.data?.end_date ? fmtDate(proj.data.end_date) : '—'}</span>
+  </div>);
+}
+
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Saved Projects', '▤'], ['quotation', 'Quotation', '✎'],
   ['design', 'Design', '◧'], ['bom', 'BOM', '▥'], ['payments', 'Payments', '₹'],
@@ -329,16 +354,22 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
     <div className="banner"><small>SAVED PROJECTS</small><h1>Project portfolio</h1><p>{data.projects.length} projects · {inr(data.projects.reduce((s, p) => s + Number(p.grand_total || 0), 0))} total value</p></div>
     <div className="row" style={{ marginBottom: 14 }}><input placeholder="Search by client name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
     {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : '📦 Archived projects (Admin only)'}</button>}</div>
-    <div className="grid">{list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); return (
-      <div className="card clickable" key={p.id} onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>
-        <div className="spread"><h3>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
-          <CardMenu items={[
-            can('editQuotation') && { label: 'Copy project', onClick: () => copyProject(p) },
-            isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) },
-            can('delete') && { label: 'Delete', danger: true, onClick: () => deleteProject(p) },
-          ]} /></div>
-        <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
-        <p><b>{inr(p.grand_total)}</b> · Paid {inr(pay.paid)} · Balance {inr(pay.balance)}</p>
+    <div className="proj-table">
+      <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Amount</span><span>Start Date</span><span>End Date</span><span></span></div>
+      {list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); const pct = projProgress(p); return (
+      <div className="proj-row clickable" key={p.id} onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>
+        <span><b>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b><br /><small className="muted">{p.project_type} · {p.quotation_no} · Balance {inr(pay.balance)}</small></span>
+        <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
+        <span>👤 {p.data?.owner || '—'}</span>
+        <span><StatusSelect proj={p} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
+        <span><b>{inr(p.grand_total)}</b></span>
+        <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
+        <span>{p.data?.end_date ? fmtDate(p.data.end_date) : '—'}</span>
+        <CardMenu items={[
+          can('editQuotation') && { label: 'Copy project', onClick: () => copyProject(p) },
+          isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) },
+          can('delete') && { label: 'Delete', danger: true, onClick: () => deleteProject(p) },
+        ]} />
       </div>); })}
     </div>
     {list.length === 0 && <div className="card"><p className="muted">No projects found.</p></div>}
@@ -406,7 +437,8 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
               <CardMenu items={[isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive project', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) }]} /></div>
             <h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
             <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
-            <p><b>{inr(p.grand_total)}</b></p>
+            <ProjectMeta proj={p} />
+            <div className="row" style={{ marginTop: 8 }}><StatusSelect proj={p} canEdit={!readOnly} setNotice={setNotice} setError={setError} loadData={loadData} /><b>{inr(p.grand_total)}</b></div>
           </div>))}</div>}
     </>);
   }
@@ -463,6 +495,16 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
         <div><label>Project type</label><input disabled={readOnly} value={draft.project_type} onChange={(e) => set({ project_type: e.target.value })} /></div>
         <div><label>Location</label><input disabled={readOnly} value={draft.location} onChange={(e) => set({ location: e.target.value })} /></div>
         <div><label>Quotation No.</label><input disabled={readOnly} value={draft.quotation_no} onChange={(e) => set({ quotation_no: e.target.value })} /></div>
+        <div><label>Owner</label><select disabled={readOnly} value={draft.owner || ''} onChange={(e) => set({ owner: e.target.value })}>
+          <option value="">Select owner…</option>
+          {data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
+          {draft.owner && !data.profiles.some((x) => (x.full_name || x.email) === draft.owner) && <option value={draft.owner}>{draft.owner}</option>}
+        </select></div>
+        <div><label>Status</label><select disabled={readOnly} value={draft.status || 'To be taken'} onChange={(e) => set({ status: e.target.value })}>
+          {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
+        <div><label>Project completed %</label><input disabled={readOnly} type="number" min="0" max="100" value={draft.progress ?? 0} onChange={(e) => set({ progress: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></div>
+        <div><label>Start date</label><input disabled={readOnly} type="date" value={draft.start_date || ''} onChange={(e) => set({ start_date: e.target.value })} /></div>
+        <div><label>End date</label><input disabled={readOnly} type="date" value={draft.end_date || ''} onChange={(e) => set({ end_date: e.target.value })} /></div>
       </div>
       <div className="row" style={{ marginTop: 16 }}>
         {['2BHK', '3BHK', 'Blank'].map((pkg) => <button key={pkg} disabled={readOnly} className={'btn' + (draft.package === pkg ? ' primary' : '')} onClick={() => applyPackage(pkg, draft.tier)}>{pkg}</button>)}
@@ -647,6 +689,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
             <h3 style={{ fontSize: 20 }}>{f.name}{folderArchived(f) ? ' (Archived)' : ''}</h3>
             <p className="muted">{f.project_type || ''} {f.quotation_no || ''}</p>
             <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p>
+            {proj && <><ProjectMeta proj={proj} /><div style={{ marginTop: 8 }}><StatusSelect proj={proj} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></div></>}
           </div>);
         })}</div>}
     </>);
