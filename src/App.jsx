@@ -109,13 +109,18 @@ function TeamApp() {
 
   async function loadProfileAndData(user) {
     setLoading(true); setError('');
-    // First-ever user becomes admin (safe RPC in schema.sql).
-    await supabase.rpc('claim_admin_if_first').catch(() => {});
-    const { data: prof, error: pe } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-    if (pe) setError('Profile not found. Ask Admin to check Team setup. ' + pe.message);
-    setProfile(prof || null);
-    await loadData();
-    setLoading(false);
+    try {
+      // First-ever user becomes admin (safe RPC in schema.sql).
+      try { await supabase.rpc('claim_admin_if_first'); } catch (e) { /* profile check below reports real problems */ }
+      const { data: prof, error: pe } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      if (pe) setError('Profile not found. Ask Admin to check Team setup. ' + pe.message);
+      setProfile(prof || null);
+      await loadData();
+    } catch (e) {
+      setError('Could not load your projects. ' + (e?.message || e));
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function loadData() {
