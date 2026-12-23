@@ -122,3 +122,11 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .cal-today{display:block;margin:12px auto 0;background:none;border:0;color:#ff7a1a;font-weight:800;font-size:16px}
 
 .status-pill{display:inline-block;color:#141414;font-weight:800;border-radius:9px;padding:7px 11px;font-size:13px}
+
+.view-menu{position:relative}
+.view-btn{background:var(--card);border:1px solid var(--border);color:#ff7a1a;font-weight:800;border-radius:10px;padding:10px 14px;font-size:15px}
+.view-list{position:absolute;left:0;top:48px;z-index:200;width:280px;background:#262626;border:1px solid var(--border);border-radius:14px;padding:10px;box-shadow:0 24px 60px rgba(0,0,0,.55)}
+.view-head{color:#eee;font-weight:800;padding:8px 10px}
+.view-list button{display:block;width:100%;text-align:left;background:none;border:0;color:#ddd;padding:11px 12px;border-radius:9px;font-size:14.5px}
+.view-list button:hover{background:#383838}
+.view-list button.on{color:#ff7a1a;font-weight:800}
