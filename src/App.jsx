@@ -212,7 +212,18 @@ function paymentSummary(data, projectId, approvedFallback) {
   return { approved, paid, balance, pct, status };
 }
 
+const isArchived = (proj) => Boolean(proj?.data?.archived);
+async function setArchived(proj, archived, setNotice, setError, loadData) {
+  const label = archived ? 'Archive' : 'Unarchive';
+  if (!confirm(`${label} project for ${proj.client_name || 'Client'}?${archived ? ' Only Admin can see archived projects.' : ''}`)) return false;
+  const { error } = await supabase.from('projects').update({ data: { ...proj.data, archived }, updated_at: new Date().toISOString() }).eq('id', proj.id);
+  if (error) { setError(error.message); return false; }
+  setNotice(archived ? 'Project archived. Only Admin can see it now.' : 'Project unarchived. Team can see it again.');
+  loadData(); return true;
+}
+
 function Dashboard({ data, profile, canTab, setTab }) {
+  data = { ...data, projects: data.projects.filter((p) => !isArchived(p)) };
   const totals = data.projects.map((p) => Number(p.grand_total) || projectTotals(p.data).grand);
   const totalValue = totals.reduce((a, b) => a + b, 0);
   const received = data.payments.reduce((s, p) => s + Number(p.amount || 0), 0);
@@ -246,9 +257,11 @@ function Dashboard({ data, profile, canTab, setTab }) {
   </>);
 }
 
-function SavedProjects({ data, loadData, can, setTab, setNotice, setError }) {
+function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdmin }) {
   const [q, setQ] = useState('');
-  const list = data.projects.filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()));
+  const [showArchived, setShowArchived] = useState(false);
+  const visible = data.projects.filter((p) => isAdmin && showArchived ? isArchived(p) : !isArchived(p));
+  const list = visible.filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()));
   async function copyProject(p) {
     const copy = { ...p.data, client_name: (p.client_name || 'Client') + ' (Copy)', quotation_no: p.quotation_no + '-COPY' };
     const { error } = await supabase.from('projects').insert({ client_name: copy.client_name, project_type: copy.project_type, quotation_no: copy.quotation_no, grand_total: projectTotals(copy).grand, data: copy });
@@ -261,7 +274,8 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError }) {
   }
   return (<>
     <div className="banner"><small>SAVED PROJECTS</small><h1>Project portfolio</h1><p>{data.projects.length} projects · {inr(data.projects.reduce((s, p) => s + Number(p.grand_total || 0), 0))} total value</p></div>
-    <input placeholder="Search by client name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 14 }} />
+    <div className="row" style={{ marginBottom: 14 }}><input placeholder="Search by client name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
+    {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : '📦 Archived projects (Admin only)'}</button>}</div>
     <div className="grid">{list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); return (
       <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
         <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
@@ -269,6 +283,7 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError }) {
         <div className="row">
           <button className="btn primary" onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>Open</button>
           {can('editQuotation') && <button className="btn" onClick={() => copyProject(p)}>Copy</button>}
+          {can('editQuotation') && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive'}</button>}
           {can('delete') && <button className="btn danger" onClick={() => deleteProject(p)}>Delete</button>}
         </div></div>); })}
     </div>
@@ -276,12 +291,13 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError }) {
   </>);
 }
 
-function Quotation({ data, loadData, can, setNotice, setError, setTab }) {
+function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }) {
   const [openId, setOpenId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [q, setQ] = useState('');
   const [saving, setSaving] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const readOnly = !can('editQuotation');
   const rates = data.rates;
 
@@ -323,18 +339,21 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab }) {
   }
 
   if (!draft) {
-    const list = data.projects.filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()));
+    const list = data.projects.filter((p) => (isAdmin && showArchived ? isArchived(p) : !isArchived(p))).filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()));
     return (<>
       <div className="spread"><h1>Quotation</h1>
         {!readOnly && <button className="btn primary" style={{ padding: '14px 20px', fontSize: 17 }} onClick={newProject}>+ Add Quotation / New Project</button>}</div>
-      <input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: '12px 0 16px' }} />
+      <div className="row" style={{ margin: '12px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
+        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
         <div className="grid">{list.map((p) => (
-          <button className="card folder-card" key={p.id} onClick={() => openProject(p)}>
-            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}</h3>
+          <div className="card folder-card" key={p.id}>
+            <button className="folder-card" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => openProject(p)}>
+            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
             <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
-            <p><b>{inr(p.grand_total)}</b></p>
-          </button>))}</div>}
+            <p><b>{inr(p.grand_total)}</b></p></button>
+            {can('editQuotation') && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive project'}</button>}
+          </div>))}</div>}
     </>);
   }
 
@@ -463,11 +482,14 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab }) {
   </>);
 }
 
-function Folders({ kind, data, loadData, can, setNotice, setError }) {
+function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   const [folderId, setFolderId] = useState(null);
   const [subId, setSubId] = useState(null);
   const [q, setQ] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
+  const folderProject = (f) => data.projects.find((p) => p.id === f.project_id);
+  const folderArchived = (f) => isArchived(folderProject(f));
   const isDesign = kind === 'design';
   const folder = data.folders.find((f) => f.id === folderId);
   const sub = data.subfolders.find((s) => s.id === subId);
@@ -505,6 +527,16 @@ function Folders({ kind, data, loadData, can, setNotice, setError }) {
     const { error } = await supabase.from('subfolders').delete().eq('id', s.id);
     if (error) setError(error.message); else { setSubId(null); setNotice('Folder deleted.'); loadData(); }
   }
+  async function deleteFolder(f) {
+    if (!confirm(`Delete folder "${f.name}" from Design and BOM?\n\nAll files and folders inside will be deleted. Quotation project will stay. This cannot be undone.`)) return;
+    const inside = data.files.filter((x) => x.folder_id === f.id);
+    if (inside.length) await supabase.storage.from(BUCKET).remove(inside.map((x) => x.storage_path));
+    await supabase.from('folder_files').delete().eq('folder_id', f.id);
+    await supabase.from('subfolders').delete().eq('folder_id', f.id);
+    await supabase.from('boms').delete().eq('folder_id', f.id);
+    const { error } = await supabase.from('client_folders').delete().eq('id', f.id);
+    if (error) setError(error.message); else { setFolderId(null); setNotice('Folder deleted from Design and BOM.'); loadData(); }
+  }
   async function upload(e) {
     const chosen = [...e.target.files];
     e.target.value = '';
@@ -535,21 +567,28 @@ function Folders({ kind, data, loadData, can, setNotice, setError }) {
   }
 
   if (!folder) {
-    const list = data.folders.filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
+    const list = data.folders.filter((f) => (isAdmin && showArchived ? folderArchived(f) : !folderArchived(f))).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
     return (<>
       <div className="spread"><h1>{isDesign ? 'Design' : 'BOM'}</h1>
         {can('upload') && <button className="btn primary" onClick={newFolder}>+ New Folder</button>}</div>
       <p className="muted">Client folders are created automatically when you save a quotation. Same folders in Design and BOM.</p>
-      <input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ margin: '10px 0 16px' }} />
+      <div className="row" style={{ margin: '10px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
+        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Save a quotation or tap + New Folder.</p></div> :
         <div className="grid">{list.map((f) => {
           const dc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'design').length;
           const bc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'bom').length;
-          return (<button className="card folder-card" key={f.id} onClick={() => { setFolderId(f.id); setSubId(null); }}>
-            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{f.name}</h3>
+          const proj = folderProject(f);
+          return (<div className="card folder-card" key={f.id}>
+            <button className="folder-card" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => { setFolderId(f.id); setSubId(null); }}>
+            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{f.name}{folderArchived(f) ? ' (Archived)' : ''}</h3>
             <p className="muted">{f.project_type || ''} {f.quotation_no || ''}</p>
-            <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p>
-          </button>);
+            <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p></button>
+            <div className="row">
+              {proj && can('editQuotation') && <button className="btn" onClick={() => setArchived(proj, !isArchived(proj), setNotice, setError, loadData)}>{isArchived(proj) ? 'Unarchive' : '📦 Archive project'}</button>}
+              {can('delete') && <button className="btn danger" onClick={() => deleteFolder(f)}>Delete folder</button>}
+            </div>
+          </div>);
         })}</div>}
     </>);
   }
@@ -564,6 +603,8 @@ function Folders({ kind, data, loadData, can, setNotice, setError }) {
         <input type="file" multiple hidden disabled={uploading} accept={isDesign ? undefined : '.xlsx,.xls,.csv,.pdf'}
           onChange={upload} /></label>}
       {can('upload') && !subId && <button className="btn gold" onClick={newSubfolder}>+ Create New Folder</button>}
+      {!subId && folderProject(folder) && can('editQuotation') && <button className="btn" onClick={async () => { if (await setArchived(folderProject(folder), !isArchived(folderProject(folder)), setNotice, setError, loadData)) setFolderId(null); }}>{isArchived(folderProject(folder)) ? 'Unarchive project' : '📦 Archive project'}</button>}
+      {!subId && can('delete') && <button className="btn danger" onClick={() => deleteFolder(folder)}>Delete folder</button>}
     </div>
 
     {!subId && subsHere.length > 0 && <>
