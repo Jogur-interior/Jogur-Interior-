@@ -130,3 +130,6 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px 8px;border-bottom:1
 .view-list button{display:block;width:100%;text-align:left;background:none;border:0;color:#ddd;padding:11px 12px;border-radius:9px;font-size:14.5px}
 .view-list button:hover{background:#383838}
 .view-list button.on{color:#ff7a1a;font-weight:800}
+
+.issue-row{display:grid;grid-template-columns:52px minmax(200px,2fr) 150px 110px 150px 120px 170px 170px 40px;gap:12px;align-items:center;padding:11px 16px;border-bottom:1px solid var(--border);min-width:1160px}
+.issue-row:last-child{border-bottom:0}
