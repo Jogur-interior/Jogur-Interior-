@@ -413,6 +413,22 @@ const TASK_TEMPLATE = [
 const defaultTasks = () => TASK_TEMPLATE.flatMap(([group, names]) => names.map((name) => ({ id: uid(), group, name, owner: '', status: 'To be taken', done: false })));
 
 
+
+function ViewMenu({ label, views, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => { if (!open) return; const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('touchstart', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [open]);
+  return (<div className="view-menu" ref={ref}>
+    <button className="view-btn" onClick={() => setOpen(!open)}>{value} ▾</button>
+    {open && <div className="view-list">
+      <div className="view-head">⌄ Predefined Views</div>
+      {views.map((v) => <button key={v} className={v === value ? 'on' : ''} onClick={() => { onChange(v); setOpen(false); }}>{v}</button>)}
+    </div>}
+  </div>);
+}
+
 function ProjectPicker({ title, projects, onOpen }) {
   return (<>
     <div className="banner"><small>{title}</small><h1>Select project</h1><p>Click a project line to open its {title.toLowerCase()}.</p></div>
@@ -437,7 +453,7 @@ function ProjectPicker({ title, projects, onOpen }) {
   </>);
 }
 
-function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
+function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, profile }) {
   const projects = data.projects.filter((x) => !isArchived(x));
   const [projectId, setProjectId] = useState(null);
   const proj = projects.find((x) => x.id === projectId);
@@ -445,6 +461,24 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
   const canEdit = can('editQuotation');
+  const [view, setView] = useState('All Tasks');
+  const myName = profile?.full_name || profile?.email || '';
+  const overdue = proj?.data?.end_date && new Date(proj.data.end_date) < new Date(new Date().toDateString());
+  const taskVisible = (t) => {
+    const done = t.done || t.status === 'Completed';
+    const mine = t.owner && (t.owner === myName || t.owner === profile?.email);
+    switch (view) {
+      case 'All Open': return !done;
+      case 'All Closed': return done;
+      case 'All Overdue & Open': return !done && overdue;
+      case 'Unassigned': return !t.owner;
+      case 'My Open': return mine && !done;
+      case 'My Closed': return mine && done;
+      case 'My Overdue & Open': return mine && !done && overdue;
+      case "Today's Tasks": return !done && (t.status === 'In Progress' || t.status === 'On Track');
+      default: return true;
+    }
+  };
 
   async function saveTasks(next, msg) {
     const done = next.filter((t) => t.done || t.status === 'Completed').length;
@@ -464,7 +498,11 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
 
   if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={setProjectId} />;
   return (<>
-    <button className="btn" style={{ marginBottom: 14 }} onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
+    <div className="row" style={{ marginBottom: 14 }}>
+      <ViewMenu label="All Tasks" value={view} onChange={setView}
+        views={['All Tasks', 'All Open', 'All Closed', 'All Overdue & Open', 'Unassigned', 'My Open', 'My Closed', 'My Overdue & Open', "Today's Tasks"]} />
+      <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
+    </div>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: pct + '%' }} /></div></div>
@@ -476,7 +514,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
     <div className="proj-table">
       <div className="task-row proj-head"><span></span><span>Task Name</span><span>Owner</span><span>Status</span><span></span></div>
       {TASK_TEMPLATE.map(([group]) => {
-        const groupTasks = tasks.filter((t) => t.group === group);
+        const groupTasks = tasks.filter((t) => t.group === group && taskVisible(t));
         if (!groupTasks.length) return null;
         return (<div key={group}>
           <div className="task-group">{group} <span className="muted">({groupTasks.filter((t) => t.done || t.status === 'Completed').length}/{groupTasks.length})</span></div>
@@ -514,13 +552,15 @@ const PHASES = [
   ['Post Installation & Handover Phase', ['Handover and Closure']],
 ];
 
-function Phases({ data, loadData, can, setNotice, setError, setTab }) {
+function Phases({ data, loadData, can, setNotice, setError, setTab, profile }) {
   const projects = data.projects.filter((x) => !isArchived(x));
   const [projectId, setProjectId] = useState(null);
   const proj = projects.find((x) => x.id === projectId);
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
   const canEdit = can('editQuotation');
+  const [view, setView] = useState('All Phases');
+  const myName = profile?.full_name || profile?.email || '';
 
   async function savePhase(name, patch) {
     const phases = { ...saved, [name]: { ...(saved[name] || {}), ...patch } };
@@ -531,7 +571,11 @@ function Phases({ data, loadData, can, setNotice, setError, setTab }) {
   const totalDone = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const totalPct = tasks.length ? Math.round((totalDone / tasks.length) * 100) : 0;
   return (<>
-    <button className="btn" style={{ marginBottom: 14 }} onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
+    <div className="row" style={{ marginBottom: 14 }}>
+      <ViewMenu label="All Phases" value={view} onChange={setView}
+        views={['All Phases', 'Active', 'Completed', 'Overdue & Open', 'Due this week', 'Due this month', 'Unassigned', 'My Active', 'My Completed']} />
+      <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
+    </div>
     <div className="banner"><small>PHASES</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{totalPct}% project completed · {totalDone} of {tasks.length} tasks done</p>
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: totalPct + '%' }} /></div></div>
@@ -550,6 +594,19 @@ function Phases({ data, loadData, can, setNotice, setError, setTab }) {
         const status = info.status || autoStatus;
         const late = info.end_date && pct < 100 && new Date(info.end_date) < new Date(new Date().toDateString());
         const lateDays = late ? Math.round((new Date(new Date().toDateString()) - new Date(info.end_date)) / 86400000) : 0;
+        const mine = info.owner && (info.owner === myName || info.owner === profile?.email);
+        const due = info.end_date ? new Date(info.end_date) : null;
+        const now = new Date(new Date().toDateString());
+        const visible = view === 'All Phases' ? true
+          : view === 'Active' ? status !== 'Completed'
+          : view === 'Completed' ? status === 'Completed'
+          : view === 'Overdue & Open' ? late
+          : view === 'Due this week' ? due && due >= now && due <= new Date(now.getTime() + 7 * 86400000)
+          : view === 'Due this month' ? due && due.getMonth() === now.getMonth() && due.getFullYear() === now.getFullYear()
+          : view === 'Unassigned' ? !info.owner
+          : view === 'My Active' ? mine && status !== 'Completed'
+          : view === 'My Completed' ? mine && status === 'Completed' : true;
+        if (!visible) return null;
         return (<div className="phase-row" key={name}>
           <span style={{ textDecoration: pct === 100 && phaseTasks.length ? 'line-through' : 'none' }}><b>{name}</b></span>
           <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
