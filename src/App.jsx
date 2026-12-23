@@ -120,6 +120,8 @@ function TeamApp() {
   const [error, setError] = useState('');
   const [theme, setTheme] = useState(() => localStorage.getItem('ji-theme') || 'dark');
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notifState, setNotifState] = useState(() => { try { return JSON.parse(localStorage.getItem('ji-notifs') || '{"read":[],"deleted":[]}'); } catch { return { read: [], deleted: [] }; } });
+  const saveNotifState = (next) => { setNotifState(next); localStorage.setItem('ji-notifs', JSON.stringify(next)); };
   const [showProfile, setShowProfile] = useState(false);
   const notifRef = useRef(null);
   useEffect(() => { if (!showNotifications) return; const close = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); }; document.addEventListener('mousedown', close); document.addEventListener('touchstart', close); return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [showNotifications]);
@@ -201,7 +203,10 @@ function TeamApp() {
     ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `${nameOf(f.uploaded_by)} uploaded ${f.name} in ${f.kind === 'design' ? 'Design' : 'BOM'}`, when: f.created_at })),
     ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `Project ${x.client_name || 'Client'} (${x.quotation_no || ''}) updated`, when: x.updated_at || x.created_at })),
     ...data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })),
-  ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20);
+  ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20)
+    .filter((n) => !notifState.deleted.includes(n.id + n.when))
+    .map((n) => ({ ...n, key: n.id + n.when, read: notifState.read.includes(n.id + n.when) }));
+  const unreadCount = notifications.filter((n) => !n.read).length;
   const visibleTabs = TABS.filter(([t]) => canTab(t));
   const activeTab = canTab(tab) ? tab : (visibleTabs[0]?.[0] || 'dashboard');
   const ctx = { data, setData, loadData, profile, isAdmin, perms, can, canTab, setTab, setNotice, setError };
@@ -231,11 +236,20 @@ function TeamApp() {
         <div className="topbar">
           <b style={{ fontSize: 18 }}>{TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard'}</b>
           <div style={{ position: 'relative' }} ref={notifRef}>
-            <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{notifications.length > 0 && <span className="bell-badge">{notifications.length}</span>}</button>
+            <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}</button>
             {showNotifications && <div className="notif-panel">
-              <h3 style={{ margin: '0 0 10px' }}>Notifications</h3>
+              <div className="spread"><h3 style={{ margin: 0 }}>Notifications</h3>
+                {unreadCount > 0 && <button className="btn" style={{ padding: '6px 10px', fontSize: 12.5 }}
+                  onClick={() => saveNotifState({ ...notifState, read: [...new Set([...notifState.read, ...notifications.map((n) => n.key)])] })}>Mark all as read</button>}</div>
               {notifications.length === 0 ? <p className="muted">No notifications yet.</p> : notifications.map((n) => (
-                <div className="notif-item" key={n.id}><span>{n.icon}</span><div><div>{n.text}</div><small className="muted">{fmtDate(n.when)}</small></div></div>))}
+                <div className="notif-item" key={n.key} style={{ opacity: n.read ? .55 : 1 }}><span>{n.icon}</span>
+                  <div style={{ flex: 1 }}><div>{n.text}</div><small className="muted">{fmtDate(n.when)}{n.read ? ' · Read' : ''}</small>
+                    <div className="row" style={{ marginTop: 6 }}>
+                      {!n.read && <button className="btn" style={{ padding: '5px 9px', fontSize: 12 }}
+                        onClick={() => saveNotifState({ ...notifState, read: [...notifState.read, n.key] })}>✓ Mark as read</button>}
+                      <button className="btn danger" style={{ padding: '5px 9px', fontSize: 12 }}
+                        onClick={() => saveNotifState({ ...notifState, deleted: [...notifState.deleted, n.key] })}>🗑 Delete</button>
+                    </div></div></div>))}
             </div>}
           </div>
         </div>
@@ -417,7 +431,7 @@ function ProjectPicker({ title, projects, onOpen }) {
 function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
   const [projectId, setProjectId] = useState(null);
-  const proj = projects.find((x) => x.id === projectId) || projects[0];
+  const proj = projects.find((x) => x.id === projectId);
   const tasks = proj?.data?.tasks?.length ? proj.data.tasks : [];
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
@@ -494,7 +508,7 @@ const PHASES = [
 function Phases({ data, loadData, can, setNotice, setError, setTab }) {
   const projects = data.projects.filter((x) => !isArchived(x));
   const [projectId, setProjectId] = useState(null);
-  const proj = projects.find((x) => x.id === projectId) || projects[0];
+  const proj = projects.find((x) => x.id === projectId);
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
   const canEdit = can('editQuotation');
