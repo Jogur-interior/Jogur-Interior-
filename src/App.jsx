@@ -295,6 +295,21 @@ function Dashboard({ data, profile, canTab, setTab }) {
   </>);
 }
 
+function CardMenu({ items }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  useEffect(() => { if (!open) return; const close = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close); document.addEventListener('touchstart', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [open]);
+  const visible = items.filter(Boolean);
+  if (!visible.length) return null;
+  return (<div className="card-menu" ref={ref} onClick={(e) => e.stopPropagation()}>
+    <button className="dots" aria-label="More options" onClick={() => setOpen(!open)}>⋮</button>
+    {open && <div className="card-menu-list">{visible.map((it, i) => (
+      <button key={i} className={it.danger ? 'danger-text' : ''} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>))}</div>}
+  </div>);
+}
+
 function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdmin }) {
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(false);
@@ -315,15 +330,16 @@ function SavedProjects({ data, loadData, can, setTab, setNotice, setError, isAdm
     <div className="row" style={{ marginBottom: 14 }}><input placeholder="Search by client name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
     {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : '📦 Archived projects (Admin only)'}</button>}</div>
     <div className="grid">{list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); return (
-      <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
+      <div className="card clickable" key={p.id} onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>
+        <div className="spread"><h3>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
+          <CardMenu items={[
+            can('editQuotation') && { label: 'Copy project', onClick: () => copyProject(p) },
+            isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) },
+            can('delete') && { label: 'Delete', danger: true, onClick: () => deleteProject(p) },
+          ]} /></div>
         <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
         <p><b>{inr(p.grand_total)}</b> · Paid {inr(pay.paid)} · Balance {inr(pay.balance)}</p>
-        <div className="row">
-          <button className="btn primary" onClick={() => { sessionStorage.setItem('openProjectId', p.id); setTab('quotation'); }}>Open</button>
-          {can('editQuotation') && <button className="btn" onClick={() => copyProject(p)}>Copy</button>}
-          {isAdmin && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive'}</button>}
-          {can('delete') && <button className="btn danger" onClick={() => deleteProject(p)}>Delete</button>}
-        </div></div>); })}
+      </div>); })}
     </div>
     {list.length === 0 && <div className="card"><p className="muted">No projects found.</p></div>}
   </>);
@@ -385,12 +401,12 @@ function Quotation({ data, loadData, can, setNotice, setError, setTab, isAdmin }
         {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
         <div className="grid">{list.map((p) => (
-          <div className="card folder-card" key={p.id}>
-            <button className="folder-card" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => openProject(p)}>
-            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
+          <div className="card folder-card clickable" key={p.id} onClick={() => openProject(p)}>
+            <div className="spread"><div className="folder-icon">📁</div>
+              <CardMenu items={[isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive project', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) }]} /></div>
+            <h3 style={{ fontSize: 20 }}>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</h3>
             <p className="muted">{p.project_type} · {p.quotation_no}<br />Updated {fmtDate(p.updated_at)}</p>
-            <p><b>{inr(p.grand_total)}</b></p></button>
-            {isAdmin && <button className="btn" onClick={() => setArchived(p, !isArchived(p), setNotice, setError, loadData)}>{isArchived(p) ? 'Unarchive' : '📦 Archive project'}</button>}
+            <p><b>{inr(p.grand_total)}</b></p>
           </div>))}</div>}
     </>);
   }
@@ -622,15 +638,15 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
           const dc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'design').length;
           const bc = data.files.filter((x) => x.folder_id === f.id && x.kind === 'bom').length;
           const proj = folderProject(f);
-          return (<div className="card folder-card" key={f.id}>
-            <button className="folder-card" style={{ background: 'none', border: 0, padding: 0, textAlign: 'left' }} onClick={() => { setFolderId(f.id); setSubId(null); }}>
-            <div className="folder-icon">📁</div><h3 style={{ fontSize: 20 }}>{f.name}{folderArchived(f) ? ' (Archived)' : ''}</h3>
+          return (<div className="card folder-card clickable" key={f.id} onClick={() => { setFolderId(f.id); setSubId(null); }}>
+            <div className="spread"><div className="folder-icon">📁</div>
+              <CardMenu items={[
+                proj && isAdmin && { label: isArchived(proj) ? 'Unarchive' : '📦 Archive project', onClick: () => setArchived(proj, !isArchived(proj), setNotice, setError, loadData) },
+                can('delete') && { label: 'Delete folder', danger: true, onClick: () => deleteFolder(f) },
+              ]} /></div>
+            <h3 style={{ fontSize: 20 }}>{f.name}{folderArchived(f) ? ' (Archived)' : ''}</h3>
             <p className="muted">{f.project_type || ''} {f.quotation_no || ''}</p>
-            <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p></button>
-            <div className="row">
-              {proj && isAdmin && <button className="btn" onClick={() => setArchived(proj, !isArchived(proj), setNotice, setError, loadData)}>{isArchived(proj) ? 'Unarchive' : '📦 Archive project'}</button>}
-              {can('delete') && <button className="btn danger" onClick={() => deleteFolder(f)}>Delete folder</button>}
-            </div>
+            <p><span className="pill pink">Design files: {dc}</span> <span className="pill orange">BOM files: {bc}</span></p>
           </div>);
         })}</div>}
     </>);
