@@ -97,7 +97,17 @@ export function downloadQuotationPdf(p) {
     doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setTextColor(...DARK);
     doc.text(label, 19, y); doc.text(rs(val), 191, y, { align: 'right' }); y += 7.5;
   };
-  (p.rooms || []).forEach((room) => { need(12); line(`${room.name} overall amount`, t.roomTotals[room.id] || 0); });
+  (p.rooms || []).forEach((room, i) => {
+    need(14);
+    doc.setFillColor(...(i % 2 ? [243, 236, 221] : [232, 220, 196]));
+    doc.roundedRect(14, y - 5.5, 182, 10, 2, 2, 'F');
+    doc.setDrawColor(...GOLD); doc.setLineWidth(0.25); doc.roundedRect(14, y - 5.5, 182, 10, 2, 2);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...DARK);
+    doc.text(`${room.name} overall amount`, 19, y + 1.2);
+    doc.text(rs(t.roomTotals[room.id] || 0), 191, y + 1.2, { align: 'right' });
+    y += 12.5;
+  });
+  doc.setFontSize(11);
   line('Execution subtotal', t.subtotal, true);
   if (Number(p.design_fee)) line('Professional / design fees', p.design_fee);
   if (t.discount) line(`Special discount (${p.discount_pct}%)`, -t.discount);
