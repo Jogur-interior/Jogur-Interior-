@@ -21,7 +21,25 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   }
   const folderOf = (proj) => data.folders.find((f) => f.project_id === proj.id);
   const itemsOf = (proj) => { const f = folderOf(proj); const b = f && data.boms.find((x) => x.folder_id === f.id); return b?.rows?.length || 0; };
+  function openEditor(proj) {
+    const f = folderOf(proj); const b = f && data.boms.find((x) => x.folder_id === f.id);
+    setBomRowsEdit(b?.rows?.length ? b.rows : [{ id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 }]);
+    setOpenBom(proj); setSub('boms');
+  }
+  async function saveBom() {
+    const f = folderOf(openBom);
+    if (!f) { setError('Client folder not found. Save quotation first.'); return; }
+    const rows = bomRowsEdit.filter((r) => r.material.trim());
+    const existing = data.boms.find((x) => x.folder_id === f.id);
+    const res = existing
+      ? await supabase.from('boms').update({ rows, updated_at: new Date().toISOString() }).eq('id', existing.id)
+      : await supabase.from('boms').insert({ folder_id: f.id, rows });
+    if (res.error) setError(res.error.message);
+    else { setNotice('BOM saved ✅'); loadData(); }
+  }
   const [sub, setSub] = useState('dashboard');
+  const [openBom, setOpenBom] = useState(null);
+  const [bomRowsEdit, setBomRowsEdit] = useState([]);
   const units = [...new Set(bomRows.map((r) => r.unit).filter(Boolean))];
   const materials = [...new Set(bomRows.map((r) => r.material).filter(Boolean))];
   return (<>
@@ -66,7 +84,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       return <div>
         <div className="spread"><span><h1 style={{ margin: 0 }}>Bills of Materials</h1>
           <p className="muted">Find a BOM, review its approval, or continue its handoff.</p></span>
-          <button className="btn primary" onClick={() => setTab('documents')}>+ Create BOM</button></div>
+          <button className="btn primary" onClick={() => projects[0] ? openEditor(projects[0]) : setNotice('Create a project quotation first, then add BOM here.')}>+ Create BOM</button></div>
         <div className="grid">
           <div className="card"><span className="muted">Drafts</span><div className="big">{draft}</div></div>
           <div className="card"><span className="muted">Pending approval</span><div className="big">{pending.length}</div></div>
@@ -101,13 +119,35 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 <small className="muted">Approval: </small><span className="chip">{st ? st[0].toUpperCase() + st.slice(1) : '—'}</span></td>
               <td>{proj.data?.end_date ? fmtDate(proj.data.end_date) : '—'}</td>
               <td>▤ {itemsOf(proj)}</td><td>{fmtDate(proj.created_at)}</td>
-              <td><button className="btn" onClick={() => setTab('documents')}>👁 Open full BOM</button>
+              <td><button className="btn" onClick={() => openEditor(proj)}>👁 Open full BOM</button>
                 {canApprove && st === 'pending' && <span className="row" style={{ marginTop: 6 }}>
                   <button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(proj, 'rejected')}>Reject</button>
                   <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(proj, 'approved')}>Approve</button></span>}</td>
             </tr>; })}
           </tbody></table></div>
           <p className="muted">BOM approval is only for Admin and Technical Department Head.</p>
+          {openBom && <div className="card" style={{ marginTop: 16 }}>
+            <div className="spread"><h2>BOM — {openBom.client_name} ({openBom.quotation_no})</h2>
+              <button className="btn" onClick={() => setOpenBom(null)}>✕ Close</button></div>
+            <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr>
+              <th>Material</th><th>Specification</th><th>Size</th><th>Unit</th><th>Qty</th><th>Rate ₹</th><th>Amount</th><th></th></tr></thead>
+              <tbody>{bomRowsEdit.map((r, i) => <tr key={r.id}>
+                {['material','specification','size','unit'].map((k) => <td key={k}><input value={r[k] || ''} onChange={(e) => setBomRowsEdit(bomRowsEdit.map((x, j) => j === i ? { ...x, [k]: e.target.value } : x))} /></td>)}
+                <td><input type="number" value={r.qty} style={{ width: 70 }} onChange={(e) => setBomRowsEdit(bomRowsEdit.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x))} /></td>
+                <td><input type="number" value={r.rate} style={{ width: 90 }} onChange={(e) => setBomRowsEdit(bomRowsEdit.map((x, j) => j === i ? { ...x, rate: Number(e.target.value) } : x))} /></td>
+                <td>₹{((r.qty || 0) * (r.rate || 0)).toLocaleString('en-IN')}</td>
+                <td><button className="btn" onClick={() => setBomRowsEdit(bomRowsEdit.filter((_, j) => j !== i))}>✕</button></td>
+              </tr>)}</tbody></table></div>
+            <div className="row" style={{ marginTop: 12 }}>
+              <button className="btn" onClick={() => setBomRowsEdit([...bomRowsEdit, { id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 }])}>+ Add Material</button>
+              <button className="btn primary" onClick={saveBom}>💾 Save BOM</button>
+              {openBom.data?.bom_approval?.status !== 'pending' && openBom.data?.bom_approval?.status !== 'approved' &&
+                <button className="btn" onClick={async () => { await saveBom();
+                  const { error } = await supabase.from('projects').update({ data: { ...openBom.data, bom_approval: { status: 'pending', by: window.__actor || 'Team member', when: new Date().toISOString() } } }).eq('id', openBom.id);
+                  if (error) setError(error.message); else { setNotice('BOM approval requested from Admin / Technical Head.'); loadData(); } }}>Request Approval</button>}
+              <b>Total ₹{bomRowsEdit.reduce((sum, r) => sum + (r.qty || 0) * (r.rate || 0), 0).toLocaleString('en-IN')}</b>
+            </div>
+          </div>}
         </div>
       </div>;
     })()}
@@ -128,7 +168,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           <small>● Modular — To Production<br />● Non-Modular — To Execution<br />● Hardware — To Execution fit-out</small>
         </span>
       </div>
-      <button className="btn" style={{ float: 'right' }} onClick={() => setTab('documents')}>+ New BOM</button>
+      <button className="btn" style={{ float: 'right' }} onClick={() => { setSub('boms'); if (projects[0]) openEditor(projects[0]); }}>+ New BOM</button>
     </div>
 
     <div className="card" style={{ marginTop: 18 }}>
