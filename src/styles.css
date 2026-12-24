@@ -9,7 +9,7 @@ input:disabled,select:disabled,textarea:disabled{opacity:.65}label{font-size:13p
 .nav-item{display:flex;gap:11px;align-items:center;width:100%;text-align:left;background:none;border:0;color:#ddd;padding:12px;border-radius:12px;font-size:15px;margin:2px 0}
 .nav-item.active{background:rgba(233,30,99,.16);color:#ff5c8a;font-weight:700}
 .user-chip{margin-top:auto;background:var(--card2);border:1px solid var(--border);border-radius:14px;padding:12px}
-.main{flex:1;padding:22px;max-width:1240px;margin:0 auto;width:100%}
+.main{flex:1;padding:22px;width:100%;min-width:0}
 .banner{background:linear-gradient(100deg,#c2185b,#e91e63 45%,#f44336);border-radius:22px;padding:26px;margin-bottom:20px;position:relative;overflow:hidden}
 .banner:before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:34px 34px}
 .banner>*{position:relative}.banner h1{margin:4px 0 8px;font-size:32px}.banner p{margin:0;opacity:.92}
