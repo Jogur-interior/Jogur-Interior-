@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { supabase } from './lib/supabaseClient';
 import { uid, fmtDate } from './lib/utils';
 const isArchived = (proj) => Boolean(proj?.data?.archived);
-export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, isAdmin }) {
+export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, isAdmin, profile }) {
+  const canApprove = isAdmin || /technical.*head|department head/i.test(profile?.role || '');
   const projects = data.projects.filter((x) => !isArchived(x));
   const bomRows = data.boms.flatMap((b) => b.rows || []);
   const pending = projects.filter((x) => x.data?.bom_approval?.status === 'pending');
@@ -12,7 +13,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const decided = approved.length + rejected.length;
   const rate = decided ? Math.round((approved.length / decided) * 100) : 0;
   async function decide(proj, status) {
-    if (!isAdmin) { setError('Only Admin can approve or reject BOM.'); return; }
+    if (!canApprove) { setError('Only Admin and Technical Department Head can approve or reject BOM.'); return; }
     const actor = window.__actor || 'Admin';
     const activity = [...(proj.data?.activity || []), { id: uid(), text: status === 'approved' ? `✅ ${actor} approved BOM of ${proj.client_name}` : `❌ ${actor} rejected BOM of ${proj.client_name}`, when: new Date().toISOString() }].slice(-50);
     const { error } = await supabase.from('projects').update({ data: { ...proj.data, bom_approval: { status, by: actor, when: new Date().toISOString() }, activity } }).eq('id', proj.id);
@@ -28,20 +29,89 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       {[['dashboard','▦ Dashboard'],['boms',`▤ BOMs ${pending.length ? '('+pending.length+')' : ''}`],['catalog','⬡ Item Catalog'],['master','▦ Master Data']].map(([k,label]) => (
         <button key={k} className={'btn' + (sub === k ? ' primary' : '')} onClick={() => setSub(k)}>{label}</button>))}
     </div>
-    {sub === 'catalog' && <div className="card"><h2>Item Catalog</h2>
-      <p className="muted">{materials.length} materials from your BOMs. Add materials in Documents → project → Required Materials List.</p>
-      {materials.length === 0 ? <p className="muted">No items yet.</p> : materials.map((m) => <p key={m}>⬡ <b>{m}</b></p>)}</div>}
-    {sub === 'master' && <div className="card"><h2>Master Data</h2>
-      <p>Categories, brands, vendors, UOMs and more — counts below come from your BOM items.</p>
-      <div className="grid">
-        <div className="card"><div className="big">{units.length}</div><span className="muted">UOMs ({units.join(', ') || '—'})</span></div>
-        <div className="card"><div className="big">{materials.length}</div><span className="muted">Material Types</span></div>
-        <div className="card"><div className="big">{data.rates.length}</div><span className="muted">Rate Library Items</span></div>
-      </div></div>}
-    {sub === 'boms' && <div className="card"><h2>BOMs</h2>
-      {projects.map((proj) => <div key={proj.id} className="spread" style={{ padding: '11px 2px', borderBottom: '1px solid var(--border)' }}>
-        <span><b>BOM-{proj.quotation_no}</b><br /><small className="muted">{proj.client_name} · {itemsOf(proj)} items</small></span>
-        <b>{proj.data?.bom_approval?.status || 'Draft'}</b></div>)}</div>}
+    {sub === 'catalog' && <div className="card">
+      <div className="spread"><h2>Item Catalog</h2><span className="row">
+        <button className="btn" onClick={() => setNotice('Import Items: use Documents → project → Import Excel for BOM items.')}>⬆ Import Items</button>
+        <button className="btn primary" onClick={() => setNotice('Add Item will be enabled when you give item details.')}>+ Add Item</button></span></div>
+      <div className="row"><input placeholder="🔍 Name, SKU, article number, brand, dimensions…" style={{ flex: 2 }} />
+        <select><option>Everything</option></select><select><option>All words</option></select></div>
+      <div className="row" style={{ marginTop: 12 }}>
+        <button className="btn">Category: All ▾</button><button className="btn">Material type: All ▾</button>
+        <button className="btn">Brand: All ▾</button><button className="btn">All items ▾</button><button className="btn">More filters ▾</button>
+      </div>
+      <p className="muted" style={{ marginTop: 16 }}>0 of 0 items</p>
+      <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr>
+        <th>Image</th><th>SKU</th><th>Item Name</th><th>Article No</th><th>Material Type</th><th>Thickness</th><th>UOM</th><th>Brand</th><th>Vendor</th><th>Status</th><th>Actions</th>
+      </tr></thead><tbody><tr><td colSpan="11" className="muted" style={{ textAlign: 'center', padding: 28 }}>No items in catalog yet.</td></tr></tbody></table></div>
+    </div>}
+
+    {sub === 'master' && (() => {
+      const cats = [['AC','Accessories'],['ACT','Acoustic Panel'],['AP','Appliances'],['CT','Countertop & Stone'],['E&L','Electricals & Lights'],['EB','Edgeband'],['FN','Fasteners'],['GL','Glass & Mirror'],['HD','Handles'],['HW','Hardware'],['MT','Maintenance'],['OC','Office Consumables'],['OT','Others'],['PL','Plumbing'],['SC','Shop Consumables']];
+      return <div className="card">
+        <div className="row">{['Categories','Material Types','Manufacturers','Vendors','UOMs','Dimensions'].map((t, i) =>
+          <button key={t} className={'btn' + (i === 0 ? ' primary' : '')} onClick={() => i > 0 && setNotice(t + ': no records yet.')}>{t}</button>)}</div>
+        <div className="spread" style={{ marginTop: 14 }}><p className="muted">Manage SKU categories for inventory items</p>
+          <button className="btn primary" onClick={() => setNotice('Tell me category name and code, I will add it.')}>+ Add Category</button></div>
+        <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr>
+          <th>Code</th><th>Name</th><th>Description</th><th>Request Scope</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>{cats.map(([code, name]) => <tr key={code}><td>{code}</td><td>{name}</td><td className="muted">-</td>
+            <td>{name === 'Maintenance' ? <span className="chip">Maintenance</span> : name.includes('Consumables') ? <span className="chip">Consumable</span> : '-'}</td>
+            <td><span className="chip" style={{ color: '#00c9a7' }}>Active</span></td><td className="muted">✎ 🗑</td></tr>)}</tbody></table></div>
+      </div>;
+    })()}
+
+    {sub === 'boms' && (() => {
+      const q = (window.__bomQ || '').toLowerCase();
+      const list = projects.filter((x) => !q || (x.client_name + x.quotation_no).toLowerCase().includes(q));
+      return <div>
+        <div className="spread"><span><h1 style={{ margin: 0 }}>Bills of Materials</h1>
+          <p className="muted">Find a BOM, review its approval, or continue its handoff.</p></span>
+          <button className="btn primary" onClick={() => setTab('documents')}>+ Create BOM</button></div>
+        <div className="grid">
+          <div className="card"><span className="muted">Drafts</span><div className="big">{draft}</div></div>
+          <div className="card"><span className="muted">Pending approval</span><div className="big">{pending.length}</div></div>
+          <div className="card"><span className="muted">Ready for procurement</span><div className="big">{approved.length}</div></div>
+          <div className="card"><span className="muted">In procurement</span><div className="big">{approved.length}</div></div>
+        </div>
+        <div className="card" style={{ marginTop: 16 }}>
+          <div className="row">
+            <span className="chip">All BOMs {projects.length}</span><span className="chip">My BOMs {projects.filter((x) => x.data?.owner === window.__actor).length}</span>
+            <span className="chip">Drafts {draft}</span><span className="chip">Pending approval {pending.length}</span>
+            <span className="chip">Awaiting my approval {canApprove ? pending.length : 0}</span>
+            <span className="chip">Ready for procurement {approved.length}</span><span className="chip">Needs my action {canApprove ? pending.length : 0}</span>
+          </div>
+          <div className="row" style={{ marginTop: 14 }}>
+            <input placeholder="🔍 BOM ID, project name / code, or assignee…" style={{ flex: 2 }}
+              onChange={(e) => { window.__bomQ = e.target.value; setSub('boms'); loadData(); }} />
+            <select><option>Created newest</option><option>Created oldest</option></select>
+          </div>
+          <div className="row" style={{ marginTop: 10 }}>
+            <select><option>All projects</option></select><select><option>All types</option><option>Modular</option><option>Non-Modular</option><option>Hardware</option></select>
+            <select><option>Main and additional</option></select><select><option>All assignees</option></select><select><option>Any creation date</option></select>
+          </div>
+          <p className="muted">{list.length} of {projects.length} BOMs</p>
+          <div style={{ overflowX: 'auto' }}><table className="table"><thead><tr>
+            <th>BOM</th><th>PROJECT</th><th>TYPE</th><th>WORKFLOW / APPROVAL</th><th>REQUIRED</th><th>ITEMS</th><th>CREATED</th><th>ACTIONS</th>
+          </tr></thead><tbody>
+            {list.map((proj) => { const st = proj.data?.bom_approval?.status; return <tr key={proj.id}>
+              <td><b>BOM-{proj.quotation_no}</b><br /><small className="muted">{proj.data?.bom_approval?.by || proj.data?.owner || ''} · Rev 1.0</small></td>
+              <td><b>{proj.client_name}</b><br /><small className="muted">{proj.project_type}</small></td>
+              <td><span className="chip">Modular</span> <span className="chip">Main</span></td>
+              <td>{st === 'approved' ? 'In procurement' : st === 'pending' ? 'Pending approval' : 'Draft'}<br />
+                <small className="muted">Approval: </small><span className="chip">{st ? st[0].toUpperCase() + st.slice(1) : '—'}</span></td>
+              <td>{proj.data?.end_date ? fmtDate(proj.data.end_date) : '—'}</td>
+              <td>▤ {itemsOf(proj)}</td><td>{fmtDate(proj.created_at)}</td>
+              <td><button className="btn" onClick={() => setTab('documents')}>👁 Open full BOM</button>
+                {canApprove && st === 'pending' && <span className="row" style={{ marginTop: 6 }}>
+                  <button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(proj, 'rejected')}>Reject</button>
+                  <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(proj, 'approved')}>Approve</button></span>}</td>
+            </tr>; })}
+          </tbody></table></div>
+          <p className="muted">BOM approval is only for Admin and Technical Department Head.</p>
+        </div>
+      </div>;
+    })()}
+
     {sub === 'dashboard' && <>
     <div className="banner" style={{ background: 'linear-gradient(105deg,#8e0e4f,#d81b60 45%,#e53935)' }}>
       <small>TECHNICAL DESIGN | {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</small>
@@ -72,7 +142,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               <small className="muted">{proj.client_name} · {itemsOf(proj)} items · Submitted by <b>{proj.data.bom_approval.by}</b> · {fmtDate(proj.data.bom_approval.when)}{proj.data?.end_date ? ` · Required by ${fmtDate(proj.data.end_date)}` : ''}</small></span>
             <span className="row">
               <button className="btn" onClick={() => setTab('documents')}>👁 View</button>
-              {isAdmin && <><button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(proj, 'rejected')}>⊗ Reject</button>
+              {canApprove && <><button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(proj, 'rejected')}>⊗ Reject</button>
               <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(proj, 'approved')}>✓ Approve</button></>}
             </span>
           </div>))}
