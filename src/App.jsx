@@ -1185,7 +1185,6 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
             {can('delete') && <button className="btn danger" onClick={() => deleteFile(f)}>Delete</button>}
           </div></div>))}</div>}
 
-    {!subId && <BomTable folder={folder} data={data} loadData={loadData} can={can} setNotice={setNotice} setError={setError} isAdmin={isAdmin} />}
   </>);
 }
 
