@@ -1185,17 +1185,6 @@ function BomTable({ folder, data, loadData, can, setNotice, setError, isAdmin })
 
   return (<div className="card" style={{ marginTop: 24 }}>
     <div className="spread"><h2>Required Materials List</h2><b>Total {inr(total)}</b></div>
-    <div className="card" style={{ marginBottom: 14, borderColor: approval?.status === 'approved' ? '#2ecc71' : approval?.status === 'pending' ? '#f5c518' : undefined }}>
-      <b>BOM Approval:</b>{' '}
-      {approval?.status === 'approved' ? <span style={{ color: '#2ecc71' }}>✅ Approved by {approval.by} · {fmtDate(approval.when)}</span>
-        : approval?.status === 'pending' ? <span style={{ color: '#f5c518' }}>🕐 Waiting for Admin approval — requested by {approval.by}</span>
-        : approval?.status === 'rejected' ? <span style={{ color: '#e74c3c' }}>❌ Rejected by {approval.by}</span>
-        : <span className="muted">Not requested yet. Upload BOM sheet in Technical Designs to Execution folder, then request approval.</span>}
-      <div className="row" style={{ marginTop: 10 }}>
-        {!isAdmin && approval?.status !== 'pending' && <button className="btn primary" onClick={() => setApproval('pending')}>Request BOM Approval</button>}
-      </div>
-      <small className="muted">Only Admin can approve the BOM.</small>
-    </div>
     {!readOnly && <div className="row" style={{ marginBottom: 12 }}>
       <select id="quick-material" defaultValue="" style={{ maxWidth: 300 }}>
         <option value="">Quick add material…</option>
