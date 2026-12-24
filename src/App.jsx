@@ -39,7 +39,7 @@ function ProjectMeta({ proj }) {
 }
 
 const TABS = [
-  ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Saved Projects', '▤'], ['quotation', 'Quotation', '✎'],
+  ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['quotation', 'Quotation', '✎'],
   ['documents', 'Documents', '🗂'], ['payments', 'Payments', '₹'],
   ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['issues', 'Issues', '⚠'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
@@ -132,6 +132,7 @@ function TeamApp() {
   const [notifState, setNotifState] = useState(() => { try { return JSON.parse(localStorage.getItem('ji-notifs') || '{"read":[],"deleted":[]}'); } catch { return { read: [], deleted: [] }; } });
   const saveNotifState = (next) => { setNotifState(next); localStorage.setItem('ji-notifs', JSON.stringify(next)); };
   const [showProfile, setShowProfile] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ji-sidebar') === '1');
   const notifRef = useRef(null);
   useEffect(() => { if (!showNotifications) return; const close = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); }; document.addEventListener('mousedown', close); document.addEventListener('touchstart', close); return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [showNotifications]);
   useEffect(() => { if (!notice && !error) return; const id = setTimeout(() => { setNotice(''); setError(''); }, 7000); return () => clearTimeout(id); }, [notice, error]);
@@ -223,18 +224,20 @@ function TeamApp() {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
-        <div className="logo"><div className="logo-mark">JI</div><div><b>Jogur Interior</b><small>Team App</small></div></div>
+      <aside className={"sidebar" + (collapsed ? " collapsed" : "")}>
+        <div className="logo"><div className="logo-mark">JI</div>{!collapsed && <div><b>Jogur Interior</b><small>Team App</small></div>}
+          <button className="collapse-btn" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            onClick={() => { const v = !collapsed; setCollapsed(v); localStorage.setItem('ji-sidebar', v ? '1' : '0'); }}>{collapsed ? '›' : '‹'}</button></div>
         {visibleTabs.map(([t, label, icon]) => (
-          <button key={t} className={'nav-item' + (activeTab === t ? ' active' : '')} onClick={() => setTab(t)}><span>{icon}</span>{label}</button>
+          <button key={t} title={label} className={'nav-item' + (activeTab === t ? ' active' : '')} onClick={() => setTab(t)}><span>{icon}</span>{!collapsed && label}</button>
         ))}
         <div style={{ marginTop: 'auto' }}>
           <div className="theme-toggle">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>☀ Light</button>
             <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
           </div>
-          <button className="nav-item" onClick={() => setShowProfile(!showProfile)}><span>👤</span>Profile</button>
-          <button className="nav-item" onClick={() => supabase.auth.signOut()}><span>↩</span>Logout</button>
+          <button className="nav-item" title="Profile" onClick={() => setShowProfile(!showProfile)}><span>👤</span>{!collapsed && 'Profile'}</button>
+          <button className="nav-item" title="Logout" onClick={() => supabase.auth.signOut()}><span>↩</span>{!collapsed && 'Logout'}</button>
           <div className="user-chip">
             <div className="avatar">{(profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>
             <div style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile?.full_name || session.user.email}</b>
@@ -364,7 +367,7 @@ const waClient = (proj, text) => {
   const encoded = encodeURIComponent(text);
   const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
   if (isMobile) { window.location.href = `whatsapp://send?phone=${full}&text=${encoded}`; }
-  else { window.open(`https://web.whatsapp.com/send?phone=${full}&text=${encoded}`, '_blank'); }
+  else { window.open(`https://web.whatsapp.com/send?phone=${full}&text=${encoded}`, 'jogur-whatsapp'); }
 };
 const projectUpdateText = (proj) => `Namaste ${proj.client_name || ''},\n\nUpdate from Jogur Interior on your project (${proj.project_type || ''}):\n• Status: ${projStatus(proj)}\n• Work completed: ${projProgress(proj)}%${proj.data?.end_date ? `\n• Expected completion: ${fmtDate(proj.data.end_date)}` : ''}\n\nThank you for trusting Jogur Interior.\n— Niranjan, Jogur Interior\n+91 96066 57028`;
 const paymentReminderText = (proj, balance) => `Namaste ${proj.client_name || ''},\n\nGentle payment reminder from Jogur Interior for your project (${proj.quotation_no || ''}).\n• Balance pending: ${inr(balance)}${proj.data?.end_date ? `\n• Project completion date: ${fmtDate(proj.data.end_date)}` : ''}\n\nPlease let us know if you need the payment details. Thank you.\n— Niranjan, Jogur Interior\n+91 96066 57028`;
@@ -695,7 +698,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
     if (error) setError(error.message); else { setNotice('Project deleted. Folder and files kept.'); loadData(); }
   }
   return (<>
-    <div className="banner"><small>SAVED PROJECTS</small><h1>Project portfolio</h1><p>{data.projects.length} projects · {inr(data.projects.reduce((s, p) => s + Number(p.grand_total || 0), 0))} total value</p></div>
+    <div className="banner"><small>PROJECTS</small><h1>Project portfolio</h1><p>{data.projects.length} projects · {inr(data.projects.reduce((s, p) => s + Number(p.grand_total || 0), 0))} total value</p></div>
     <div className="row" style={{ marginBottom: 14 }}><input placeholder="Search by client name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
     {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : '📦 Archived projects (Admin only)'}</button>}</div>
     <datalist id="owner-names">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
@@ -754,7 +757,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     if (!draft.client_name.trim()) { setError('Please enter client name before saving.'); return; }
     setSaving(true);
     const grand = projectTotals(draft).grand;
-    const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: { ...draft, updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() };
+    const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: { ...draft, quote_start_date: draft.quote_start_date || draft.start_date || '', quote_end_date: draft.quote_end_date || draft.end_date || '', start_date: data.projects.find((x) => x.id === openId)?.data?.start_date || draft.quote_start_date || draft.start_date || '', end_date: data.projects.find((x) => x.id === openId)?.data?.end_date || draft.quote_end_date || draft.end_date || '', updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() };
     let projectId = openId;
     let result;
     if (openId === 'new') { result = await supabase.from('projects').insert(row).select().single(); projectId = result.data?.id; }
@@ -857,8 +860,8 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         <div><label>Status</label><select disabled={readOnly} value={draft.status || 'To be taken'} onChange={(e) => set({ status: e.target.value })}>
           {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
         <div><label>Project completed %</label><input disabled={readOnly} type="number" min="0" max="100" value={draft.progress ?? 0} onChange={(e) => set({ progress: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></div>
-        <div><label>Start date</label><DatePicker disabled={readOnly} value={draft.start_date || ''} onChange={(v) => set({ start_date: v })} /></div>
-        <div><label>End date</label><DatePicker disabled={readOnly} value={draft.end_date || ''} onChange={(v) => set({ end_date: v })} /></div>
+        <div><label>Quotation start date (final — locked after save)</label><DatePicker disabled={readOnly || openId !== 'new'} value={draft.quote_start_date || draft.start_date || ''} onChange={(v) => set({ quote_start_date: v })} /></div>
+        <div><label>Quotation end date (final — locked after save)</label><DatePicker disabled={readOnly || openId !== 'new'} value={draft.quote_end_date || draft.end_date || ''} onChange={(v) => set({ quote_end_date: v })} /></div>
       </div>
       <div className="row" style={{ marginTop: 16 }}>
         {['2BHK', '3BHK', 'Blank'].map((pkg) => <button key={pkg} disabled={readOnly} className={'btn' + (draft.package === pkg ? ' primary' : '')} onClick={() => applyPackage(pkg, draft.tier)}>{pkg}</button>)}
@@ -1416,7 +1419,7 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
   </>);
 }
 
-const TAB_LABELS = { dashboard: 'Dashboard', savedProjects: 'Saved Projects', quotation: 'Quotation', design: 'Design', bom: 'BOM', payments: 'Payments', rateLibrary: 'My Rate Library' };
+const TAB_LABELS = { dashboard: 'Dashboard', savedProjects: 'Projects', quotation: 'Quotation', design: 'Design', bom: 'BOM', payments: 'Payments', rateLibrary: 'My Rate Library' };
 const ACTION_LABELS = { viewQuotation: 'View quotation', editQuotation: 'Edit quotation', createClientLink: 'Create client link', download: 'Download PDF/files', upload: 'Upload files', delete: 'Delete', editPayments: 'Add/Edit payments', editRates: 'Edit rates' };
 
 function Team({ data, loadData, setNotice, setError }) {
