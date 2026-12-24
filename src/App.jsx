@@ -361,7 +361,10 @@ const waClient = (proj, text) => {
   const phone = String(proj?.data?.client_phone || '').replace(/\D/g, '');
   const full = phone.length === 10 ? '91' + phone : phone;
   if (!full) { alert('Client phone number is not added in this project. Open quotation, add Client phone, save.'); return; }
-  window.open(`https://wa.me/${full}?text=${encodeURIComponent(text)}`, '_blank');
+  const encoded = encodeURIComponent(text);
+  const isMobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
+  if (isMobile) { window.location.href = `whatsapp://send?phone=${full}&text=${encoded}`; }
+  else { window.open(`https://web.whatsapp.com/send?phone=${full}&text=${encoded}`, '_blank'); }
 };
 const projectUpdateText = (proj) => `Namaste ${proj.client_name || ''},\n\nUpdate from Jogur Interior on your project (${proj.project_type || ''}):\n• Status: ${projStatus(proj)}\n• Work completed: ${projProgress(proj)}%${proj.data?.end_date ? `\n• Expected completion: ${fmtDate(proj.data.end_date)}` : ''}\n\nThank you for trusting Jogur Interior.\n— Niranjan, Jogur Interior\n+91 96066 57028`;
 const paymentReminderText = (proj, balance) => `Namaste ${proj.client_name || ''},\n\nGentle payment reminder from Jogur Interior for your project (${proj.quotation_no || ''}).\n• Balance pending: ${inr(balance)}${proj.data?.end_date ? `\n• Project completion date: ${fmtDate(proj.data.end_date)}` : ''}\n\nPlease let us know if you need the payment details. Thank you.\n— Niranjan, Jogur Interior\n+91 96066 57028`;
