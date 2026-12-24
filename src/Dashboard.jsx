@@ -95,10 +95,18 @@ export function Dashboard({ data, profile, canTab, setTab }) {
         </div>))}</div>}
 
     {(() => {
-      const bomRows = data.boms.flatMap((b) => b.rows || []);
+      const bomRecords = data.projects.filter((x) => !x.data?.archived).flatMap((proj) => {
+        const list = proj.data?.bom_list;
+        if (Array.isArray(list) && list.length) return list.map((r) => ({ ...r, proj }));
+        const f = data.folders.find((x) => x.project_id === proj.id);
+        const b = f && data.boms.find((x) => x.folder_id === f.id);
+        if (!b && !proj.data?.bom_approval) return [];
+        return [{ code: 'BOM-' + (proj.quotation_no || ''), rows: b?.rows || [], approval: proj.data?.bom_approval || null, created_at: b?.created_at || proj.created_at, updated_at: b?.updated_at || proj.updated_at, proj }];
+      });
+      const bomRows = bomRecords.flatMap((b) => b.rows || []);
       const bomTotal = bomRows.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0);
-      const bomThisWeek = data.boms.filter((b) => Date.now() - new Date(b.updated_at || b.created_at) < 7 * 864e5).length;
-      const pendingBoms = data.projects.filter((x) => x.data?.bom_approval?.status === 'pending');
+      const bomThisWeek = bomRecords.filter((b) => Date.now() - new Date(b.updated_at || b.created_at) < 7 * 864e5).length;
+      const pendingBoms = bomRecords.filter((x) => x.approval?.status === 'pending');
       const awaiting = openIssues.length + pendingBoms.length + openTasks.filter((t) => t.status === 'In Review').length;
       const delivered = data.projects.filter((x) => ['Completed', 'Invoiced'].includes(projStatus(x))).length;
       const underWay = data.projects.filter((x) => ['In Progress', 'On Track', 'Delayed', 'In Review'].includes(projStatus(x))).length;
@@ -122,12 +130,12 @@ export function Dashboard({ data, profile, canTab, setTab }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))', gap: 16, marginTop: 18 }}>
           <div className="card">
             <div className="spread"><div><small className="muted">TECHNICAL DESIGN</small><h2 style={{ margin: 2 }}>Design studio</h2></div>
-              <button className="btn" onClick={() => setTab('documents')}>Open →</button></div>
+              <button className="btn" onClick={() => setTab('technical')}>Open →</button></div>
             <small className="muted">BOM LIFECYCLE</small>
-            <div className="big">{data.boms.length} <small style={{ fontSize: 14 }}>live BOMs</small>
+            <div className="big">{bomRecords.length} <small style={{ fontSize: 14 }}>live BOMs</small>
               {bomThisWeek > 0 && <span className="chip">{bomThisWeek} updated this week</span>}</div>
             <div style={{ height: 10, borderRadius: 99, background: 'var(--card2)', overflow: 'hidden' }}>
-              <div style={{ height: '100%', width: (data.boms.length ? 100 : 0) + '%', background: '#00c9a7' }} /></div>
+              <div style={{ height: '100%', width: (bomRecords.length ? 100 : 0) + '%', background: '#00c9a7' }} /></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
               <span><b>{awaiting}</b><br /><small className="muted">Awaiting approval</small></span>
               <span><b>{closedTasks.length}</b><br /><small className="muted">Tasks approved/done</small></span>
@@ -135,7 +143,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
               <span><b>{inr(bomTotal)}</b><br /><small className="muted">BOM material value</small></span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div><small className="muted">BOM ITEMS</small><Donut pct={data.boms.length ? 100 : 0} label="LIVE" color="#e91e63" />
+              <div><small className="muted">BOM ITEMS</small><Donut pct={bomRecords.length ? 100 : 0} label="LIVE" color="#e91e63" />
                 <p className="muted" style={{ textAlign: 'center' }}>{bomRows.length} material lines</p></div>
               <div><small className="muted">APPROVAL RATE</small><Donut pct={approvalPct} label="APPROVED" color="#00c9a7" />
                 <p className="muted" style={{ textAlign: 'center' }}>{closedTasks.length} done, {openTasks.length} open</p></div>
@@ -147,15 +155,15 @@ export function Dashboard({ data, profile, canTab, setTab }) {
               <small className="muted">APPROVALS</small><h2 style={{ margin: 2 }}>Waiting on you</h2>
               <div className="big">{awaiting} <small style={{ fontSize: 14 }}>requests to decide</small></div>
               <div style={{ height: 6, borderRadius: 99, background: '#e53935' }} />
-              {pendingBoms.map((x) => <div key={x.id} style={{ padding: '10px 2px', borderBottom: '1px solid var(--border)' }}>
-                <b>BOM approval — {x.client_name}</b><br /><small className="muted">● BOM · requested by {x.data.bom_approval.by}</small></div>)}
+              {pendingBoms.map((x) => <div key={x.proj.id + x.code} style={{ padding: '10px 2px', borderBottom: '1px solid var(--border)' }}>
+                <b>BOM approval — {x.proj.client_name}</b><br /><small className="muted">● {x.code} · requested by {x.approval.by}</small></div>)}
               {openIssues.slice(0, 3).map((i) => <div key={i.id} style={{ padding: '10px 2px', borderBottom: '1px solid var(--border)' }}>
                 <b>{i.name}</b><br /><small className="muted">● Issue · {i.project.client_name} · {i.reporter || ''}</small></div>)}
               {awaiting === 0 && <p className="muted">Nothing waiting. All clear ✅</p>}
             </div>
             <div className="card">
               <h3>📁 My projects <span className="chip">{data.projects.filter((x) => isMe(x.data?.owner)).length}</span></h3>
-              <p className="muted">{data.projects.filter((x) => isMe(x.data?.owner)).map((x) => x.client_name).join(', ') || 'Projects assigned to you will show here. Set Owner in Saved Projects.'}</p>
+              <p className="muted">{data.projects.filter((x) => isMe(x.data?.owner)).map((x) => x.client_name).join(', ') || 'Projects assigned to you will show here. Set Owner in Projects.'}</p>
             </div>
           </div>
         </div>
@@ -163,7 +171,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
           <div className="card">
             <div className="spread"><div><small className="muted">INVENTORY</small><h2 style={{ margin: 2 }}>Stores</h2></div>
-              <button className="btn" onClick={() => setTab('documents')}>Open →</button></div>
+              <button className="btn" onClick={() => setTab('technical')}>Open →</button></div>
             <small className="muted">STOCK HEALTH · {bomRows.length} BOM material items</small>
             <Donut pct={bomRows.length ? 97 : 0} label="HEALTHY" color="#00c9a7" />
             <p>● Healthy <b style={{ float: 'right' }}>{bomRows.length}</b><br />
