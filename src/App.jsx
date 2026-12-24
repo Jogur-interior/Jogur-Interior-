@@ -1193,7 +1193,6 @@ function BomTable({ folder, data, loadData, can, setNotice, setError, isAdmin })
         : <span className="muted">Not requested yet. Upload BOM sheet in Technical Designs to Execution folder, then request approval.</span>}
       <div className="row" style={{ marginTop: 10 }}>
         {!isAdmin && approval?.status !== 'pending' && <button className="btn primary" onClick={() => setApproval('pending')}>Request BOM Approval</button>}
-        {isAdmin && approval?.status !== 'pending' && <button className="btn" onClick={() => setApproval('approved')}>✅ Approve BOM (Admin)</button>}
       </div>
       <small className="muted">Only Admin can approve the BOM.</small>
     </div>
