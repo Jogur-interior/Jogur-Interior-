@@ -266,10 +266,67 @@ function TeamApp() {
             </div>}
           </div>
         </div>
-        {showProfile && <div className="card" style={{ marginBottom: 16 }}><h3>My Profile</h3>
-          <p><b>Name:</b> {profile?.full_name || '—'}<br /><b>Email:</b> {session.user.email}<br /><b>Team / Role:</b> {isAdmin ? 'Admin' : (profile?.role || 'Team')}</p>
-          <div className="row"><button className="btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light mode' : '🌙 Dark mode'}</button>
-          <button className="btn danger" onClick={() => supabase.auth.signOut()}>Logout</button></div></div>}
+        {showProfile && (() => {
+          const myProjects = data.projects.filter((x) => !isArchived(x) && (x.data?.owner || '').toLowerCase() === (profile?.full_name || '').toLowerCase());
+          const modules = visibleTabs;
+          const initials = (profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+          return (<div style={{ marginBottom: 22 }}>
+            <div className="banner" style={{ background: 'linear-gradient(105deg,#8e0e4f,#d81b60 45%,#e53935)' }}>
+              <small>PROFILE</small>
+              <h1><span className="chip">{initials}</span> {profile?.full_name || 'Niranjan Jogur'}</h1>
+              <p>{session.user.email}</p>
+              <span className="chip">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span><span className="chip">Jogur Interior</span>
+              <p>● Email verified · member since {profile?.created_at ? fmtDate(profile.created_at) : '—'}</p>
+              <div style={{ display: 'flex', gap: 34, flexWrap: 'wrap' }}>
+                <span><b style={{ fontSize: 32 }}>{myProjects.length}</b><br /><small>Project teams</small></span>
+                <span><b style={{ fontSize: 32 }}>{modules.length}</b><br /><small>Modules open to you</small></span>
+              </div>
+              <button className="btn" style={{ float: 'right' }} onClick={() => setShowProfile(false)}>✕ Close profile</button>
+            </div>
+
+            <div className="card" style={{ marginTop: 16 }}>
+              <small className="muted">INTRODUCTION</small><h2 style={{ marginTop: 2 }}>About</h2>
+              <p className="muted">A short introduction visible to your team</p>
+              <p>{isAdmin ? 'Founder, Jogur Interior — interior design & construction, Bengaluru.' : 'Team member, Jogur Interior.'}</p>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+              <div className="card">
+                <small className="muted">ORGANISATION</small><h2 style={{ marginTop: 2 }}>Your team</h2>
+                <p className="muted">Who you work with and who approves your requests</p>
+                <p>● Team: Jogur Interior · {isAdmin ? 'Admin' : (profile?.role || 'Team')}<br />
+                   ● Manager: {isAdmin ? '— (you are Admin)' : 'Niranjan Jogur'}</p>
+                <h3>Your projects</h3>
+                {myProjects.length ? myProjects.map((x) => <p key={x.id}>📁 <b>{x.client_name}</b> <span className="muted">{x.quotation_no} · {projStatus(x)}</span></p>)
+                  : <p className="muted">You are not owner of any project yet. Set Owner in Projects tab.</p>}
+              </div>
+              <div className="card">
+                <small className="muted">REACH</small><h2 style={{ marginTop: 2 }}>Contact</h2>
+                <p className="muted">How your team can reach you</p>
+                <p>✉ Email <span className="chip">Verified</span><br /><b>{session.user.email}</b><br /><small className="muted">Synced from your sign-in account</small></p>
+                <p>📞 Phone<br /><b>{isAdmin ? '+91 96066 57028' : 'Not provided'}</b></p>
+              </div>
+              <div className="card">
+                <small className="muted">PERMISSIONS</small><h2 style={{ marginTop: 2 }}>Role &amp; access</h2>
+                <p>Role <span className="chip" style={{ float: 'right' }}>{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span></p>
+                <p>Department <b style={{ float: 'right' }}>Jogur Interior</b></p>
+                <p>Member since <b style={{ float: 'right' }}>{profile?.created_at ? fmtDate(profile.created_at) : '—'}</b></p>
+                <h3>Module access <small className="muted">{modules.length} open</small></h3>
+                <div className="row">{modules.map(([t, label]) => <span key={t} className="chip">✓ {label}</span>)}</div>
+              </div>
+              <div className="card">
+                <small className="muted">ACCOUNT</small><h2 style={{ marginTop: 2 }}>Security</h2>
+                <p className="muted">Sign-in and account security details</p>
+                <p>Signed in with<br /><b>Email &amp; password</b></p>
+                <p>Account created <b style={{ float: 'right' }}>{profile?.created_at ? fmtDate(profile.created_at) : '—'}</b></p>
+                <div className="row" style={{ marginTop: 14 }}>
+                  <button className="btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light mode' : '🌙 Dark mode'}</button>
+                  <button className="btn danger" onClick={() => supabase.auth.signOut()}>Logout</button>
+                </div>
+              </div>
+            </div>
+          </div>);
+        })()}
         {(notice || error) && <div className={'toast ' + (error ? 'toast-error' : '')}>
           <span>{error || notice}</span>
           <button onClick={() => { setNotice(''); setError(''); }}>✕</button></div>}
