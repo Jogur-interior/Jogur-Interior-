@@ -5,6 +5,7 @@ import { inr, uid, today, fmtDate, fmtSize, qtyFromSize, detectFileType, greetin
 import { STARTER_RATES, blankProject, roomsFromPackage, projectTotals, QUICK_MATERIALS, ROLE_PRESETS, DEFAULT_PERMISSIONS } from './lib/data';
 import { downloadQuotationPdf, downloadBomPdf } from './lib/pdf';
 import { Dashboard, PHASES } from './Dashboard';
+import { TechnicalDesign } from './TechnicalDesign';
 
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
 const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
@@ -999,93 +1000,6 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     </div>
   </>);
 }
-
-function TechnicalDesign({ data, loadData, setTab, setNotice, setError, isAdmin }) {
-  const projects = data.projects.filter((x) => !isArchived(x));
-  const bomRows = data.boms.flatMap((b) => b.rows || []);
-  const pending = projects.filter((x) => x.data?.bom_approval?.status === 'pending');
-  const approved = projects.filter((x) => x.data?.bom_approval?.status === 'approved');
-  const rejected = projects.filter((x) => x.data?.bom_approval?.status === 'rejected');
-  const draft = Math.max(0, projects.length - pending.length - approved.length - rejected.length);
-  const decided = approved.length + rejected.length;
-  const rate = decided ? Math.round((approved.length / decided) * 100) : 0;
-  async function decide(proj, status) {
-    if (!isAdmin) { setError('Only Admin can approve or reject BOM.'); return; }
-    const actor = window.__actor || 'Admin';
-    const activity = [...(proj.data?.activity || []), { id: uid(), text: status === 'approved' ? `✅ ${actor} approved BOM of ${proj.client_name}` : `❌ ${actor} rejected BOM of ${proj.client_name}`, when: new Date().toISOString() }].slice(-50);
-    const { error } = await supabase.from('projects').update({ data: { ...proj.data, bom_approval: { status, by: actor, when: new Date().toISOString() }, activity } }).eq('id', proj.id);
-    if (error) setError(error.message); else { setNotice(status === 'approved' ? 'BOM approved ✅ Ready for procurement.' : 'BOM rejected.'); loadData(); }
-  }
-  const folderOf = (proj) => data.folders.find((f) => f.project_id === proj.id);
-  const itemsOf = (proj) => { const f = folderOf(proj); const b = f && data.boms.find((x) => x.folder_id === f.id); return b?.rows?.length || 0; };
-  return (<>
-    <div className="banner" style={{ background: 'linear-gradient(105deg,#8e0e4f,#d81b60 45%,#e53935)' }}>
-      <small>TECHNICAL DESIGN | {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</small>
-      <h1>Design studio</h1><p>BOMs, items, and master data at a glance</p>
-      <p>● {pending.length} request{pending.length === 1 ? '' : 's'} wait on your approval.</p>
-      <div style={{ display: 'flex', gap: 34, flexWrap: 'wrap', marginTop: 18 }}>
-        <span><b style={{ fontSize: 34 }}>{data.boms.length}</b><br /><small>Total BOMs</small></span>
-        <span><b style={{ fontSize: 34 }}>{pending.length}</b><br /><small>● Awaiting my approval</small></span>
-        <span><b style={{ fontSize: 34 }}>{approved.length}</b><br /><small>● Ready for Procurement</small></span>
-        <span><b style={{ fontSize: 34 }}>{bomRows.length}</b><br /><small>Total Items</small></span>
-      </div>
-      <button className="btn" style={{ float: 'right' }} onClick={() => setTab('documents')}>+ New BOM</button>
-    </div>
-
-    <div className="card" style={{ marginTop: 18 }}>
-      <h2>Approvals &amp; Procurement Handoff {pending.length > 0 && <span className="chip">{pending.length} pending</span>}</h2>
-      <p className="muted">Review pending BOMs and send approved BOMs to procurement</p>
-      <h3>🕐 Pending Approvals</h3>
-      {pending.length === 0 ? <p className="muted">No pending BOM approvals. Team can request approval from Documents → project.</p> :
-        pending.map((proj) => (
-          <div key={proj.id} className="spread" style={{ padding: '14px 6px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
-            <span><b>BOM-{proj.quotation_no || proj.id.slice(0, 6)}</b> <span className="chip">MODULAR</span> <span className="chip">Urgent</span><br />
-              <small className="muted">{proj.client_name} · {itemsOf(proj)} items · Submitted by <b>{proj.data.bom_approval.by}</b> · {fmtDate(proj.data.bom_approval.when)}{proj.data?.end_date ? ` · Required by ${fmtDate(proj.data.end_date)}` : ''}</small></span>
-            <span className="row">
-              <button className="btn" onClick={() => setTab('documents')}>👁 View</button>
-              {isAdmin && <><button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(proj, 'rejected')}>⊗ Reject</button>
-              <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(proj, 'approved')}>✓ Approve</button></>}
-            </span>
-          </div>))}
-    </div>
-
-    <div className="card" style={{ marginTop: 18 }}>
-      <small className="muted">WORKFLOW STAGES BREAKDOWN</small><h2 style={{ marginTop: 2 }}>BOM Status Pipeline</h2>
-      <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
-        <div className="card" style={{ flex: 1, minWidth: 160 }}><small className="muted">Draft</small><div className="big">{draft}</div></div><span>→</span>
-        <div className="card" style={{ flex: 1, minWidth: 160, borderLeft: '4px solid #e53935' }}><small className="muted">Active / Pending</small><div className="big">{pending.length}</div></div><span>→</span>
-        <div className="card" style={{ flex: 1, minWidth: 160, borderLeft: '4px solid #00c9a7' }}><small className="muted">Approved</small><div className="big">{approved.length}</div></div>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ width: 92, height: 92, borderRadius: '50%', display: 'grid', placeItems: 'center', margin: 'auto',
-            background: `conic-gradient(#00c9a7 ${rate * 3.6}deg, var(--card2) 0)` }}>
-            <div style={{ width: 70, height: 70, borderRadius: '50%', background: 'var(--card)', display: 'grid', placeItems: 'center' }}><b>{rate}%</b></div></div>
-          <b>Approval Rate</b><br /><small className="muted">Share of decided BOMs approved</small>
-        </div>
-      </div>
-      <small className="muted">STATUS SPLIT · {projects.length} projects</small>
-      <div style={{ display: 'flex', height: 10, borderRadius: 99, overflow: 'hidden', background: 'var(--card2)', margin: '8px 0' }}>
-        <div style={{ width: (projects.length ? draft / projects.length * 100 : 0) + '%', background: '#666' }} />
-        <div style={{ width: (projects.length ? pending.length / projects.length * 100 : 0) + '%', background: '#e53935' }} />
-        <div style={{ width: (projects.length ? approved.length / projects.length * 100 : 0) + '%', background: '#00c9a7' }} />
-      </div>
-      <p className="muted">● {draft} Draft &nbsp; ● {pending.length} Active &nbsp; ● {approved.length} Approved &nbsp; ● {rejected.length} Rejected</p>
-    </div>
-
-    <div className="card" style={{ marginTop: 18 }}>
-      <h2>Latest Bills of Materials</h2>
-      {projects.length === 0 ? <p className="muted">No projects yet.</p> : projects.map((proj) => (
-        <div key={proj.id} className="spread" style={{ padding: '11px 2px', borderBottom: '1px solid var(--border)' }}>
-          <span><b>{proj.client_name}</b><br /><small className="muted">{proj.quotation_no} · {itemsOf(proj)} BOM items</small></span>
-          <span className="row"><b>{proj.data?.bom_approval?.status === 'approved' ? '✅ Approved' : proj.data?.bom_approval?.status === 'pending' ? '🕐 Pending' : proj.data?.bom_approval?.status === 'rejected' ? '❌ Rejected' : 'Draft'}</b>
-          {proj.data?.bom_approval?.status !== 'pending' && proj.data?.bom_approval?.status !== 'approved' &&
-            <button className="btn" onClick={async () => { const actor = window.__actor || 'Team member';
-              const { error } = await supabase.from('projects').update({ data: { ...proj.data, bom_approval: { status: 'pending', by: actor, when: new Date().toISOString() } } }).eq('id', proj.id);
-              if (error) setError(error.message); else { setNotice('BOM approval requested.'); loadData(); } }}>Request Approval</button>}</span>
-        </div>))}
-    </div>
-  </>);
-}
-
 
 function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   const [folderId, setFolderId] = useState(null);
