@@ -47,7 +47,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
   data.projects.forEach((p) => { const o = p.data?.owner || 'Unassigned'; byOwner[o] = (byOwner[o] || 0) + 1; });
   const ownerRows = Object.entries(byOwner).sort((a, b) => b[1] - a[1]);
   const maxOwner = Math.max(1, ...ownerRows.map((x) => x[1]));
-  const COLORS = ['#5b3df5', '#c7d7ea', '#7ac74f', '#1e88e5', '#f48fb1', '#4db6ac', '#c9a24b', '#9b59b6', '#00acc1', '#e67e22'];
+  const COLORS = ['#5b3df5', '#c7d7ea', '#7ac74f', '#1e88e5', '#f48fb1', '#4db6ac', '#5b7d9e', '#9b59b6', '#00acc1', '#e67e22'];
 
   const taskByOwner = {};
   allTasks.forEach((t) => { const o = t.owner || 'Unassigned'; taskByOwner[o] = taskByOwner[o] || { open: 0, closed: 0 }; if (t.done || t.status === 'Completed') taskByOwner[o].closed++; else taskByOwner[o].open++; });
@@ -143,7 +143,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
               <span><b>{inr(bomTotal)}</b><br /><small className="muted">BOM material value</small></span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div><small className="muted">BOM ITEMS</small><Donut pct={bomRecords.length ? 100 : 0} label="LIVE" color="#b08a35" />
+              <div><small className="muted">BOM ITEMS</small><Donut pct={bomRecords.length ? 100 : 0} label="LIVE" color="#4a6b8a" />
                 <p className="muted" style={{ textAlign: 'center' }}>{bomRows.length} material lines</p></div>
               <div><small className="muted">APPROVAL RATE</small><Donut pct={approvalPct} label="APPROVED" color="#00c9a7" />
                 <p className="muted" style={{ textAlign: 'center' }}>{closedTasks.length} done, {openTasks.length} open</p></div>

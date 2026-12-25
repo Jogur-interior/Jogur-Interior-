@@ -1013,12 +1013,12 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const chipBtn = (key, label, count) => (
     <button key={key} onClick={() => setChip(key)} style={{
       border: '1px solid var(--border)', borderRadius: 99, padding: '9px 16px', fontWeight: 700, fontSize: 14,
-      background: chip === key ? 'linear-gradient(90deg,#b08a35,#f44336)' : 'var(--card2)',
+      background: chip === key ? 'linear-gradient(90deg,#4a6b8a,#f44336)' : 'var(--card2)',
       color: chip === key ? '#fff' : 'var(--text)', cursor: 'pointer',
     }}>{label} {count}</button>
   );
   const typeChip = (t) => (
-    <span className="chip" style={{ margin: 0, background: t === 'Hardware' ? 'rgba(255,152,0,.18)' : t === 'Non-Modular' ? 'rgba(176,138,53,.18)' : 'rgba(244,67,54,.18)', color: t === 'Hardware' ? '#ffb74d' : '#ff80ab', border: 'none' }}>{t}</span>
+    <span className="chip" style={{ margin: 0, background: t === 'Hardware' ? 'rgba(255,152,0,.18)' : t === 'Non-Modular' ? 'rgba(74,107,138,.18)' : 'rgba(244,67,54,.18)', color: t === 'Hardware' ? '#ffb74d' : '#ff80ab', border: 'none' }}>{t}</span>
   );
   const approvalChip = (rec) => {
     const st = statusOf(rec);
@@ -1289,7 +1289,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       {[['dashboard', '▦ Dashboard'], ['boms', '▤ BOMs'], ['catalog', '⬡ Item Catalog'], ['master', '▦ Master Data']].map(([k, label]) => (
         <button key={k} onClick={() => setSub(k)} style={{
           background: 'none', border: 'none', cursor: 'pointer', padding: '10px 2px', fontSize: 15,
-          fontWeight: sub === k ? 800 : 600, color: sub === k ? '#d9b45f' : 'var(--muted)',
+          fontWeight: sub === k ? 800 : 600, color: sub === k ? '#7fa3c0' : 'var(--muted)',
           borderBottom: sub === k ? '3px solid #e53935' : '3px solid transparent',
         }}>{label}{k === 'boms' && pending.length > 0 && <span style={{ background: '#ff9800', color: '#111', borderRadius: 99, padding: '1px 8px', marginLeft: 7, fontSize: 12, fontWeight: 800 }}>{pending.length}</span>}</button>
       ))}
@@ -1335,7 +1335,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                     .map(([display, val, count]) => (
                       <button key={val} onClick={() => { setter(val); setOpenFilter(null); }}
                         style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 10, background: 'none', border: 'none',
-                          color: value === val ? '#d9b45f' : 'var(--text)', cursor: 'pointer', padding: '8px 6px', fontSize: 14, textAlign: 'left' }}>
+                          color: value === val ? '#7fa3c0' : 'var(--text)', cursor: 'pointer', padding: '8px 6px', fontSize: 14, textAlign: 'left' }}>
                         <span>○ {display}</span><span className="muted">{count}</span>
                       </button>))}
                 </span>
@@ -1434,7 +1434,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           <span data-popup style={{ position: 'relative' }}>
             <button className="btn" style={{ borderRadius: 99, padding: '12px 20px', fontWeight: 700 }}
               onClick={() => { setCatColsOpen(!catColsOpen); setViewsOpen(false); }}>
-              ▥ Columns <span className="chip" style={{ margin: '0 0 0 6px', color: '#fff', background: '#b08a35', border: 'none', fontWeight: 800 }}>{catCols.length}</span>
+              ▥ Columns <span className="chip" style={{ margin: '0 0 0 6px', color: '#fff', background: '#4a6b8a', border: 'none', fontWeight: 800 }}>{catCols.length}</span>
             </button>
             {catColsOpen && <>
               <span className="card-menu-list" style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 8px)', zIndex: 121, minWidth: 230, display: 'block', padding: '10px 14px' }}>
@@ -1458,7 +1458,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                   <span key={view.name} className="spread" style={{ padding: '6px 0' }}>
                     <button style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: 14, padding: 0 }}
                       onClick={() => applyCatalogView(view)}>{view.name}</button>
-                    <button title="Delete view" style={{ background: 'none', border: 'none', color: '#d9b45f', cursor: 'pointer' }}
+                    <button title="Delete view" style={{ background: 'none', border: 'none', color: '#7fa3c0', cursor: 'pointer' }}
                       onClick={() => { const next = savedViews.filter((v) => v.name !== view.name);
                         setSavedViews(next); localStorage.setItem('ji-catalog-views', JSON.stringify(next)); }}>🗑</button>
                   </span>))}
@@ -1486,7 +1486,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           : visibleItems.map((item) => <tr key={item.id}>
               {CATALOG_COLUMNS.filter(([key]) => catCols.includes(key)).map(([key]) => (
                 <td key={key}>{key === 'image' ? '⬡'
-                  : key === 'sku' ? <span style={{ color: '#d9b45f', fontWeight: 600 }}>{item.sku || '-'}</span>
+                  : key === 'sku' ? <span style={{ color: '#7fa3c0', fontWeight: 600 }}>{item.sku || '-'}</span>
                   : key === 'article' ? <span style={{ color: '#ff9800', fontWeight: 600 }}>{item.article || '-'}</span>
                   : key === 'status' ? <span className="row" style={{ flexWrap: 'nowrap', gap: 8 }}>
                       <button title={(item.status || 'Active') === 'Active' ? 'Make Inactive' : 'Make Active'}
@@ -1511,7 +1511,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                   style={{ background: 'none', border: 'none', color: item.favourite ? '#ffc107' : 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 6px' }}
                   onClick={() => toggleItemField(item, 'favourite', !item.favourite,
                     item.favourite ? `${item.name} removed from favourites.` : `${item.name} marked favourite ⭐`)}>☆</button>
-                <button title="Delete item" style={{ background: 'none', border: 'none', color: '#d9b45f', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                <button title="Delete item" style={{ background: 'none', border: 'none', color: '#7fa3c0', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                   onClick={() => deleteItem(item)}>🗑</button>
               </td></tr>)}
         </tbody></table></div>
@@ -1633,7 +1633,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <button key={t} onClick={() => setMasterSub(t)} style={{
               border: 'none', borderRadius: 10, padding: '10px 18px', fontWeight: 700, fontSize: 14.5, cursor: 'pointer',
               background: masterSub === t ? 'rgba(229,57,53,.16)' : 'transparent',
-              color: masterSub === t ? '#d9b45f' : 'var(--muted)',
+              color: masterSub === t ? '#7fa3c0' : 'var(--muted)',
             }}>{icon} {t}</button>)}
         </span>
       </div>
@@ -1655,7 +1655,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete categories.'); return; }
                   setCatForm({ code: cat.code, name: cat.name, description: cat.description || '', scope: cat.scope || '' });
                   setCatModal({ mode: 'edit', originalCode: cat.code }); }}>✎</button>
-              <button title="Delete category" style={{ background: 'none', border: 'none', color: '#d9b45f', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+              <button title="Delete category" style={{ background: 'none', border: 'none', color: '#7fa3c0', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={() => deleteCategory(cat)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{categories.length} categories</p>
@@ -1676,7 +1676,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
                   setMatForm({ code: mat.code, name: mat.name, description: mat.description || '', category: mat.category || '' });
                   setMatModal({ mode: 'edit', originalCode: mat.code }); }}>✎</button>
-              <button title="Delete material type" style={{ background: 'none', border: 'none', color: '#d9b45f', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+              <button title="Delete material type" style={{ background: 'none', border: 'none', color: '#7fa3c0', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={() => deleteMaterialType(mat)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{materialTypes.length} material types</p>
@@ -1699,13 +1699,13 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           <tbody>{manufacturers.map((mfr) => <tr key={mfr.code}>
             <td>{mfr.code}</td><td>{mfr.name}</td>
             <td>{(mfr.brands || []).length ? <span className="row" style={{ gap: 6 }}>
-              {mfr.brands.map((b) => <span key={b.name} className="chip" style={{ margin: 0, color: '#d9b45f', background: 'rgba(229,57,53,.14)', border: 'none' }}>
+              {mfr.brands.map((b) => <span key={b.name} className="chip" style={{ margin: 0, color: '#7fa3c0', background: 'rgba(229,57,53,.14)', border: 'none' }}>
                 {b.name}
-                <button title="Edit brand" style={{ background: 'none', border: 'none', color: '#d9b45f', cursor: 'pointer', padding: '0 2px' }}
+                <button title="Edit brand" style={{ background: 'none', border: 'none', color: '#7fa3c0', cursor: 'pointer', padding: '0 2px' }}
                   onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
                     setBrandForm({ code: b.code || b.name, name: b.name, description: b.description || '', manufacturer: mfr.code });
                     setBrandModal({ mode: 'edit', fromCode: mfr.code, originalName: b.name }); }}>✎</button>
-                <button title="Delete brand" style={{ background: 'none', border: 'none', color: '#d9b45f', cursor: 'pointer', padding: '0 2px' }}
+                <button title="Delete brand" style={{ background: 'none', border: 'none', color: '#7fa3c0', cursor: 'pointer', padding: '0 2px' }}
                   onClick={() => deleteBrand(mfr, b)}>🗑</button>
               </span>)}
             </span> : <span className="muted">No brands</span>}</td>
@@ -1717,7 +1717,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
                   setMfrForm({ code: mfr.code, name: mfr.name, description: mfr.description || '', country: mfr.country || '', website: mfr.website || '' });
                   setMfrModal({ mode: 'edit', originalCode: mfr.code }); }}>✎</button>
-              <button title="Delete manufacturer" style={{ background: 'none', border: 'none', color: '#d9b45f', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+              <button title="Delete manufacturer" style={{ background: 'none', border: 'none', color: '#7fa3c0', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={() => deleteManufacturer(mfr)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{manufacturers.length} manufacturers · {manufacturers.reduce((a, m) => a + (m.brands || []).length, 0)} brands</p>
@@ -1727,7 +1727,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           <span className="row">
             <span data-popup style={{ position: 'relative' }}>
               <button className="btn" style={{ borderRadius: 99, padding: '12px 20px' }} onClick={() => setVenColsOpen(!venColsOpen)}>
-                ▥ Columns <span className="chip" style={{ margin: '0 0 0 6px', color: '#fff', background: '#b08a35', border: 'none', fontWeight: 800 }}>{venCols.length}</span>
+                ▥ Columns <span className="chip" style={{ margin: '0 0 0 6px', color: '#fff', background: '#4a6b8a', border: 'none', fontWeight: 800 }}>{venCols.length}</span>
               </button>
               {venColsOpen && <>
                 <span className="card-menu-list" style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 121, minWidth: 230, display: 'block', padding: '10px 14px' }}>
@@ -1754,7 +1754,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
               <button title="Edit vendor" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={(e) => { e.stopPropagation(); openVendorModal('edit', ven); }}>✎</button>
-              <button title="Delete vendor" style={{ background: 'none', border: 'none', color: '#d9b45f', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+              <button title="Delete vendor" style={{ background: 'none', border: 'none', color: '#7fa3c0', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={(e) => { e.stopPropagation(); deleteVendor(ven); }}>🗑</button>
             </td></tr>)}</tbody></table></div>
         {vendors.length === 0
@@ -1778,7 +1778,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
               <button title="Edit UOM" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={() => openUomModal('edit', uom)}>✎</button>
-              <button title="Delete UOM" style={{ background: 'none', border: 'none', color: '#d9b45f', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+              <button title="Delete UOM" style={{ background: 'none', border: 'none', color: '#7fa3c0', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={() => deleteUom(uom)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{uoms.length} units of measurement</p>
@@ -1798,7 +1798,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
               <button title="Edit dimension" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={() => openDimModal('edit', dim)}>✎</button>
-              <button title="Delete dimension" style={{ background: 'none', border: 'none', color: '#d9b45f', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+              <button title="Delete dimension" style={{ background: 'none', border: 'none', color: '#7fa3c0', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                 onClick={() => deleteDimension(dim)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{dimensions.length} dimensions</p>
@@ -2030,7 +2030,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
               <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setVenDetail(null)}>Close</button>
               <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => openVendorModal('edit', venDetail)}>✎ Edit</button>
-              {isAdmin && <button className="btn" style={{ borderRadius: 99, padding: '12px 26px', color: '#d9b45f' }}
+              {isAdmin && <button className="btn" style={{ borderRadius: 99, padding: '12px 26px', color: '#7fa3c0' }}
                 onClick={() => deleteVendor(venDetail)}>🗑 Delete</button>}
             </div>
           </div>
@@ -2108,7 +2108,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <button className="btn primary" style={{ borderRadius: 99, padding: '13px 22px' }} onClick={openNew}>+ Create BOM</button></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 14 }}>
         {[['Drafts', draftRecs.length, '▤'], ['Pending approval', pending.length, '◷'], ['Ready for procurement', readyRecs.length, '⬡'], ['In procurement', inProcRecs.length, '⬡']].map(([label, n, icon]) => (
-          <div key={label} className="card spread"><span><span className="muted">{label}</span><div className="big">{n}</div></span><span style={{ fontSize: 26, color: '#d9b45f' }}>{icon}</span></div>
+          <div key={label} className="card spread"><span><span className="muted">{label}</span><div className="big">{n}</div></span><span style={{ fontSize: 26, color: '#7fa3c0' }}>{icon}</span></div>
         ))}
       </div>
       <div className="card" style={{ marginTop: 16 }}>
@@ -2143,7 +2143,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <div className="spread" style={{ marginTop: 16 }}>
           <button onClick={() => setAssignedMe(!assignedMe)} style={{
             border: '1px solid var(--border)', borderRadius: 99, padding: '9px 16px', fontWeight: 700, cursor: 'pointer',
-            background: assignedMe ? 'linear-gradient(90deg,#b08a35,#f44336)' : 'var(--card2)', color: assignedMe ? '#fff' : 'var(--text)',
+            background: assignedMe ? 'linear-gradient(90deg,#4a6b8a,#f44336)' : 'var(--card2)', color: assignedMe ? '#fff' : 'var(--text)',
           }}>👤 Assigned to me <b>{records.filter(isMine).length}</b></button>
           <span className="row"><span className="muted">{Math.min(filtered.length, perPage)} of {filtered.length} BOMs · Showing 1–{Math.min(filtered.length, perPage)}</span>
             <label style={{ margin: 0 }}>Rows per page</label>
@@ -2184,10 +2184,10 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     </div>}
 
     {sub === 'dashboard' && <>
-      <div className="banner" style={{ background: 'linear-gradient(105deg,#4a3a14,#8a6a24 45%,#e53935)', color: '#fff' }}>
+      <div className="banner" style={{ background: 'linear-gradient(105deg,#24313f,#3d5a76 45%,#e53935)', color: '#fff' }}>
         <div className="spread">
           <small>✎ TECHNICAL DESIGN &nbsp;|&nbsp; {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</small>
-          <button className="btn" style={{ background: '#fff', color: '#6f551d', border: 'none', borderRadius: 99, padding: '12px 22px' }} onClick={openNew}>+ New BOM</button>
+          <button className="btn" style={{ background: '#fff', color: '#33475c', border: 'none', borderRadius: 99, padding: '12px 22px' }} onClick={openNew}>+ New BOM</button>
         </div>
         <h1 style={{ fontFamily: 'inherit' }}>Design studio</h1>
         <p>BOMs, items, and master data at a glance</p>
@@ -2201,7 +2201,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           </div>
           <div style={{ background: 'rgba(20,10,16,.55)', borderRadius: 18, padding: 20, display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap' }}>
             <div style={{ width: 128, height: 128, borderRadius: '50%', display: 'grid', placeItems: 'center', flex: '0 0 auto',
-              background: `conic-gradient(#f44336 0 ${records.length ? typeCounts[0].n / records.length * 360 : 0}deg, #ff9800 ${records.length ? typeCounts[0].n / records.length * 360 : 0}deg ${records.length ? (typeCounts[0].n + typeCounts[1].n) / records.length * 360 : 0}deg, #b08a35 ${records.length ? (typeCounts[0].n + typeCounts[1].n) / records.length * 360 : 0}deg 360deg)` }}>
+              background: `conic-gradient(#f44336 0 ${records.length ? typeCounts[0].n / records.length * 360 : 0}deg, #ff9800 ${records.length ? typeCounts[0].n / records.length * 360 : 0}deg ${records.length ? (typeCounts[0].n + typeCounts[1].n) / records.length * 360 : 0}deg, #4a6b8a ${records.length ? (typeCounts[0].n + typeCounts[1].n) / records.length * 360 : 0}deg 360deg)` }}>
               <div style={{ width: 96, height: 96, borderRadius: '50%', background: '#241016', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
                 <span><b style={{ fontSize: 28 }}>{records.length}</b><br /><small>BOMs</small></span>
               </div>
@@ -2301,7 +2301,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
 
       <h2 style={{ marginTop: 22, marginBottom: 2 }}>Quick Actions</h2><p className="muted">Shortcuts across Technical Design</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 14 }}>
-        <button className="card clickable" style={{ textAlign: 'left', color: 'var(--text)' }} onClick={openNew}><b style={{ color: '#d9b45f', fontSize: 20 }}>+ New BOM</b><br /><small className="muted">Start a new bill of materials</small></button>
+        <button className="card clickable" style={{ textAlign: 'left', color: 'var(--text)' }} onClick={openNew}><b style={{ color: '#7fa3c0', fontSize: 20 }}>+ New BOM</b><br /><small className="muted">Start a new bill of materials</small></button>
         <button className="card clickable" style={{ textAlign: 'left', color: 'var(--text)' }} onClick={() => setSub('catalog')}><b style={{ fontSize: 18 }}>⬡ Item Catalog</b><br /><small className="muted">Browse the item catalog</small></button>
         <button className="card clickable" style={{ textAlign: 'left', color: 'var(--text)' }} onClick={() => setSub('master')}><b style={{ fontSize: 18 }}>▦ Master Data</b><br /><small className="muted">Categories, brands, vendors, UOMs and more</small></button>
       </div>
@@ -2340,9 +2340,9 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               <div className="row" style={{ marginTop: 22 }}>
                 {dChip('Approval: ' + (st === 'pending' ? 'Pending' : st === 'approved' ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Not Submitted'),
                   st === 'approved' ? '#00c9a7' : st === 'rejected' ? '#ff7b72' : '#ffb74d', 'rgba(255,152,0,.12)')}
-                {dChip('Type: ' + rec.type, '#d9b45f', 'rgba(176,138,53,.12)')}
+                {dChip('Type: ' + rec.type, '#7fa3c0', 'rgba(74,107,138,.12)')}
                 {dChip(rec.kind, '#ffb74d', 'rgba(255,152,0,.12)')}
-                {late > 0 && st !== 'approved' && <span className="chip" style={{ margin: 0, background: '#b08a35', color: '#fff', border: 'none', fontWeight: 800 }}>⚠ Overdue</span>}
+                {late > 0 && st !== 'approved' && <span className="chip" style={{ margin: 0, background: '#4a6b8a', color: '#fff', border: 'none', fontWeight: 800 }}>⚠ Overdue</span>}
                 {late <= 0 && late >= -2 && rec.required_date && st === 'pending' && dChip('◷ Urgent', '#ffb74d', 'rgba(255,152,0,.12)')}
                 {dChip('Lifecycle: ' + (isArchived(rec.proj) ? 'Archived' : 'Active'), 'var(--muted)')}
               </div>
@@ -2353,7 +2353,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 {field('Live lines', dRows.length)}
                 {field('Quantities by unit', Object.keys(qByUnit).length ? Object.entries(qByUnit).map(([u, n]) => `${n} ${u}`).join(' · ') : 'No quantities yet')}
                 {field('Created', fmtDate(rec.created_at))}
-                {field('Required date', <span>{rec.required_date ? fmtDate(rec.required_date) : '—'} {late > 0 && st !== 'approved' && <span className="chip" style={{ margin: '0 0 0 8px', background: '#b08a35', color: '#fff', border: 'none', fontWeight: 800 }}>⚠ Overdue</span>}</span>)}
+                {field('Required date', <span>{rec.required_date ? fmtDate(rec.required_date) : '—'} {late > 0 && st !== 'approved' && <span className="chip" style={{ margin: '0 0 0 8px', background: '#4a6b8a', color: '#fff', border: 'none', fontWeight: 800 }}>⚠ Overdue</span>}</span>)}
                 {rec.kind === 'Additional' && field('Root cause', rec.root_cause || '—')}
                 {rec.kind === 'Additional' && field('Reason for additional BOM', rec.additional_reason || '—')}
               </div>
