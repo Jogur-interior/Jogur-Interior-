@@ -284,7 +284,9 @@ function daysLate(dateStr) {
 
 export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, isAdmin, profile }) {
   const actor = profile?.full_name || window.__actor || profile?.email || 'Team member';
-  const canApprove = isAdmin || /technical.*head|department head/i.test(profile?.role || '');
+  const canApprove = isAdmin || /technical.*head|department head/i.test(profile?.role || '')
+    || (profile?.permissions?.departmentPosition === 'Department Head'
+      && /technical/i.test(profile?.permissions?.department || ''));
   const projects = data.projects.filter((x) => !isArchived(x));
   const folderOf = (proj) => data.folders.find((f) => f.project_id === proj.id);
 

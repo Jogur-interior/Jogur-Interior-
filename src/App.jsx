@@ -339,7 +339,7 @@ function TeamApp() {
               <small>PROFILE</small>
               <h1><span className="chip">{initials}</span> {profile?.full_name || 'Niranjan Jogur'}</h1>
               <p>{session.user.email}</p>
-              <span className="chip">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span><span className="chip">{perms.department || 'Jogur Interior'}</span>
+              <span className="chip">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span><span className="chip">{perms.department ? `${perms.department} · ${perms.departmentPosition || 'Department Member'}` : 'Jogur Interior'}</span>
               <p>● Email verified · member since {profile?.created_at ? fmtDate(profile.created_at) : '—'}</p>
               <div style={{ display: 'flex', gap: 34, flexWrap: 'wrap' }}>
                 <span><b style={{ fontSize: 32 }}>{myProjects.length}</b><br /><small>Project teams</small></span>
@@ -392,6 +392,7 @@ function TeamApp() {
                 <small className="muted">PERMISSIONS</small><h2 style={{ marginTop: 2 }}>Role &amp; access</h2>
                 <p>Role <span className="chip" style={{ float: 'right' }}>{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span></p>
                 <p>Department <b style={{ float: 'right' }}>{perms.department || (isAdmin ? 'Admin — Jogur Interior' : 'Not assigned')}</b></p>
+                {perms.department && <p>Position <b style={{ float: 'right' }}>{perms.departmentPosition || 'Department Member'}</b></p>}
                 <p>Member since <b style={{ float: 'right' }}>{profile?.created_at ? fmtDate(profile.created_at) : '—'}</b></p>
                 <h3>Module access <small className="muted">{modules.length} open</small></h3>
                 <div className="row">{modules.map(([t, label]) => <span key={t} className="chip">✓ {label}</span>)}</div>
@@ -1616,7 +1617,9 @@ function Team({ data, loadData, setNotice, setError }) {
         <h3>{p.full_name || p.email}</h3>
         <p className="muted">{p.email}<br />{p.is_admin ? 'Admin — full access' : p.role} · {p.is_active === false ? 'Inactive' : 'Active'}</p>
         <p><span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
-          {p.permissions?.department || 'Department not assigned'}</span></p>
+          {p.permissions?.department
+            ? `${p.permissions.department} · ${p.permissions.departmentPosition || 'Department Member'}`
+            : 'Department not assigned'}</span></p>
         <button className="btn primary" onClick={() => setEditing(JSON.parse(JSON.stringify(p)))}>Edit permissions</button>
       </div>))}</div>
 
@@ -1628,12 +1631,18 @@ function Team({ data, loadData, setNotice, setError }) {
           const role = e.target.value;
           const preset = ROLE_PRESETS[role] || editing.permissions;
           setEditing({ ...editing, role, permissions: { ...preset,
-            department: editing.permissions?.department, phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
+            department: editing.permissions?.department, departmentPosition: editing.permissions?.departmentPosition,
+            phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
         }}>{Object.keys(ROLE_PRESETS).map((r) => <option key={r}>{r}</option>)}</select></div>
         <div><label>Department</label><select value={editing.permissions?.department || ''}
           onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, department: e.target.value } })}>
           <option value="">Select department</option>
           {DEPARTMENTS.map((dep) => <option key={dep}>{dep}</option>)}
+        </select></div>
+        <div><label>Department Head / Member</label><select value={editing.permissions?.departmentPosition || 'Department Member'}
+          onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, departmentPosition: e.target.value } })}>
+          <option>Department Member</option>
+          <option>Department Head</option>
         </select></div>
       </div>
       <h3>Tabs they can see</h3>
