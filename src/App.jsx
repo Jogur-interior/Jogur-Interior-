@@ -372,42 +372,120 @@ function TeamApp() {
                 : <p className="muted" style={{ border: '1px dashed var(--border)', borderRadius: 12, padding: '14px 16px' }}>No bio yet — tell your team about yourself.</p>}
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+            {(() => {
+              const head = data.profiles.find((x) => x.id !== session.user.id
+                && x.permissions?.department && x.permissions.department === perms.department
+                && x.permissions?.departmentPosition === 'Department Head');
+              const managerName = isAdmin ? '— (you are Admin)' : (head?.full_name || head?.email || 'Niranjan Jogur');
+              const notAssigned = TABS.filter(([t]) => !modules.some(([m]) => m === t));
+              const iconBox = (icon) => (
+                <span style={{ width: 44, height: 44, flex: '0 0 44px', borderRadius: 12, display: 'grid', placeItems: 'center',
+                  background: 'rgba(233,30,99,.14)', fontSize: 19 }}>{icon}</span>);
+              const cardHead = (icon, small, title, sub) => (
+                <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>{iconBox(icon)}
+                  <span><small className="muted" style={{ letterSpacing: 1.4 }}>{small}</small>
+                    <h2 style={{ margin: '2px 0' }}>{title}</h2>
+                    <span className="muted" style={{ fontSize: 13.5 }}>{sub}</span></span></div>);
+              const inner = { background: 'var(--card2)', borderRadius: 14, padding: '14px 16px' };
+              const ago = (when) => {
+                if (!when) return '—';
+                const hrs = Math.round((Date.now() - new Date(when)) / 3600000);
+                return hrs < 1 ? 'Just now' : hrs < 24 ? `${hrs}h ago` : `${Math.round(hrs / 24)} days ago`;
+              };
+              return (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.9fr) minmax(280px,1fr)', gap: 16, marginTop: 16 }} className="profile-grid">
               <div className="card">
-                <small className="muted">ORGANISATION</small><h2 style={{ marginTop: 2 }}>Your team</h2>
-                <p className="muted">Who you work with and who approves your requests</p>
-                <p>● Team: {perms.department || 'Jogur Interior'}<br />
-                   ● Manager: {isAdmin ? '— (you are Admin)' : 'Niranjan Jogur'}</p>
-                <h3>Your projects</h3>
-                {myProjects.length ? myProjects.map((x) => <p key={x.id}>📁 <b>{x.client_name}</b> <span className="muted">{x.quotation_no} · {projStatus(x)}</span></p>)
-                  : <p className="muted">You are not owner of any project yet. Set Owner in Projects tab.</p>}
+                {cardHead('👥', 'ORGANISATION', 'Your team', 'Who you work with and who approves your requests')}
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 22, marginTop: 18 }} className="profile-grid">
+                  <div style={inner}>
+                    <p style={{ margin: '4px 0' }}><span style={{ color: '#f44336' }}>●</span> Team: <b>{perms.department || 'Jogur Interior'}</b>
+                      {perms.department ? ` · ${perms.departmentPosition || 'Department Member'}` : ''}</p>
+                    <p style={{ margin: '10px 0' }}><span style={{ color: '#e91e63' }}>●</span> Manager: <b>{managerName}</b></p>
+                    <p className="muted" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, margin: '12px 0 4px', fontSize: 13.5 }}>
+                      ⇄ Approval routing is off — anyone with the approve permission can approve.</p>
+                  </div>
+                  <div>
+                    <h3 style={{ marginTop: 2 }}>Your projects</h3>
+                    {myProjects.length ? myProjects.map((x) => <p key={x.id}>📁 <b>{x.client_name}</b> <span className="muted">{x.quotation_no} · {projStatus(x)}</span></p>)
+                      : <p className="muted">You are not owner of any project yet. Set Owner in Projects tab.</p>}
+                  </div>
+                </div>
               </div>
+
               <div className="card">
-                <small className="muted">REACH</small><h2 style={{ marginTop: 2 }}>Contact</h2>
-                <p className="muted">How your team can reach you</p>
-                <p>✉ Email <span className="chip">Verified</span><br /><b>{session.user.email}</b><br /><small className="muted">Synced from your sign-in account</small></p>
-                <p>📞 Phone<br /><b>{perms.phone || (isAdmin ? '+91 96066 57028' : 'Not provided')}</b></p>
+                {cardHead('✉', 'REACH', 'Contact', 'How your team can reach you')}
+                <div style={{ ...inner, marginTop: 18, display: 'flex', gap: 14 }}>
+                  <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--card)' }}>✉</span>
+                  <span style={{ flex: 1, minWidth: 0 }}><span className="muted" style={{ fontSize: 13 }}>Email</span>
+                    <span className="chip" style={{ float: 'right', margin: 0, background: 'rgba(0,200,83,.16)', color: '#00c853', border: 'none', fontWeight: 700 }}>● Verified</span>
+                    <br /><b style={{ wordBreak: 'break-all' }}>{session.user.email}</b>
+                    <br /><small className="muted">Synced from your sign-in account</small></span>
+                </div>
+                <div style={{ ...inner, marginTop: 12, display: 'flex', gap: 14 }}>
+                  <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--card)' }}>📞</span>
+                  <span><span className="muted" style={{ fontSize: 13 }}>Phone</span><br />
+                    <b>{perms.phone || (isAdmin ? '+91 96066 57028' : 'Not provided')}</b></span>
+                </div>
               </div>
+
               <div className="card">
-                <small className="muted">PERMISSIONS</small><h2 style={{ marginTop: 2 }}>Role &amp; access</h2>
-                <p>Role <span className="chip" style={{ float: 'right' }}>{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span></p>
-                <p>Department <b style={{ float: 'right' }}>{perms.department || (isAdmin ? 'Admin — Jogur Interior' : 'Not assigned')}</b></p>
-                {perms.department && <p>Position <b style={{ float: 'right' }}>{perms.departmentPosition || 'Department Member'}</b></p>}
-                <p>Member since <b style={{ float: 'right' }}>{profile?.created_at ? fmtDate(profile.created_at) : '—'}</b></p>
-                <h3>Module access <small className="muted">{modules.length} open</small></h3>
-                <div className="row">{modules.map(([t, label]) => <span key={t} className="chip">✓ {label}</span>)}</div>
+                {cardHead('🛡', 'PERMISSIONS', 'Role & access', "What you're assigned to and can reach")}
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) minmax(0,1fr)', gap: 26, marginTop: 18 }} className="profile-grid">
+                  <div>
+                    <div style={{ ...inner, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span className="muted">Role</span>
+                      <span className="chip" style={{ margin: 0, background: 'linear-gradient(90deg,#e91e63,#f44336)', color: '#fff', border: 'none', fontWeight: 700 }}>
+                        {isAdmin ? 'Admin' : (profile?.role || 'Team')}</span>
+                    </div>
+                    <p style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>🏢 <span className="muted" style={{ flex: 1 }}>Department</span>
+                      <span style={{ textAlign: 'right' }}><b>{perms.department || (isAdmin ? 'Admin — Jogur Interior' : 'Not assigned')}</b>
+                      <br /><small className="muted">Managed by administrators</small></span></p>
+                    {perms.department && <p style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>👤 <span className="muted" style={{ flex: 1 }}>Position</span>
+                      <b>{perms.departmentPosition || 'Department Member'}</b></p>}
+                    <p style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                      🔗 <span className="muted" style={{ flex: 1 }}>Reports to</span>
+                      <span style={{ textAlign: 'right' }}><b>{managerName}</b>
+                      {!isAdmin && <small className="muted"> ({head ? 'department head' : 'admin'})</small>}</span></p>
+                    <p style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderTop: '1px solid var(--border)', paddingTop: 12 }}>
+                      📅 <span className="muted" style={{ flex: 1 }}>Member since</span>
+                      <b>{profile?.created_at ? new Date(profile.created_at).toLocaleString('en-IN') : '—'}</b></p>
+                  </div>
+                  <div>
+                    <div className="spread"><h3 style={{ margin: 0 }}>Module access</h3>
+                      <span><b>{modules.length}</b> <span className="muted">of {TABS.length} open</span></span></div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
+                      {modules.map(([t, label]) => (
+                        <span key={t} style={{ background: 'rgba(233,30,99,.13)', borderRadius: 12, padding: '13px 14px', fontWeight: 700, fontSize: 14 }}>
+                          <span style={{ display: 'inline-grid', placeItems: 'center', width: 24, height: 24, borderRadius: '50%',
+                            background: '#f44336', color: '#fff', marginRight: 9, fontSize: 13 }}>✓</span>{label}</span>))}
+                    </div>
+                    {notAssigned.length > 0 && <>
+                      <p className="muted" style={{ margin: '16px 0 8px' }}>🔒 Not assigned · {notAssigned.length}</p>
+                      <div className="row">{notAssigned.map(([t, label]) => (
+                        <span key={t} className="chip" style={{ margin: 0, background: 'transparent', border: '1px dashed var(--border)', color: 'var(--muted)' }}>{label}</span>))}</div>
+                    </>}
+                  </div>
+                </div>
               </div>
+
               <div className="card">
-                <small className="muted">ACCOUNT</small><h2 style={{ marginTop: 2 }}>Security</h2>
-                <p className="muted">Sign-in and account security details</p>
-                <p>Signed in with<br /><b>Email &amp; password</b></p>
-                <p>Account created <b style={{ float: 'right' }}>{profile?.created_at ? fmtDate(profile.created_at) : '—'}</b></p>
+                {cardHead('🔑', 'ACCOUNT', 'Security', 'Sign-in and account security details')}
+                <div style={{ ...inner, marginTop: 18, display: 'flex', gap: 14 }}>
+                  <span style={{ width: 40, height: 40, flex: '0 0 40px', borderRadius: '50%', display: 'grid', placeItems: 'center', background: 'var(--card)' }}>→</span>
+                  <span><span className="muted" style={{ fontSize: 13 }}>Signed in with</span><br /><b>Email &amp; password</b></span>
+                </div>
+                <p style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                  <span className="muted">🕐 Last sign-in</span><b>{ago(session.user.last_sign_in_at)}</b></p>
+                <p style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border)', paddingTop: 14 }}>
+                  <span className="muted">📅 Account created</span>
+                  <b>{profile?.created_at ? new Date(profile.created_at).toLocaleString('en-IN') : '—'}</b></p>
                 <div className="row" style={{ marginTop: 14 }}>
                   <button className="btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light mode' : '🌙 Dark mode'}</button>
                   <button className="btn danger" onClick={() => supabase.auth.signOut()}>Logout</button>
                 </div>
               </div>
-            </div>
+            </div>);
+            })()}
           </div>);
         })()}
         {editProfile && (
