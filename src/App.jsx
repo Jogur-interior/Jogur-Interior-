@@ -316,7 +316,7 @@ function TeamApp() {
                     {items.map((n) => (
                       <div key={n.key} onClick={() => { if (!n.read) saveNotifState({ ...notifState, read: [...notifState.read, n.key] }); }}
                         style={{ display: 'flex', gap: 14, padding: '14px 18px', cursor: 'pointer',
-                          background: n.read ? 'transparent' : 'rgba(233,30,99,.08)',
+                          background: n.read ? 'transparent' : 'rgba(176,138,53,.08)',
                           borderLeft: n.read ? '3px solid transparent' : '3px solid var(--gold)',
                           borderBottom: '1px solid var(--border)' }}>
                         <span style={{ width: 44, height: 44, flex: '0 0 44px', borderRadius: 12, display: 'grid', placeItems: 'center',
@@ -344,7 +344,7 @@ function TeamApp() {
           const modules = visibleTabs;
           const initials = (profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
           return (<div style={{ marginBottom: 22 }}>
-            <div className="banner" style={{ background: 'linear-gradient(105deg,#8e0e4f,#d81b60 45%,#e53935)' }}>
+            <div className="banner" style={{ background: 'linear-gradient(105deg,#4a3a14,#8a6a24 45%,#e53935)' }}>
               <small>PROFILE</small>
               <h1><span className="chip">{initials}</span> {profile?.full_name || 'Niranjan Jogur'}</h1>
               <p>{session.user.email}</p>
@@ -358,7 +358,7 @@ function TeamApp() {
                 onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '' })}>✎ Edit profile</button>
               <div style={{ position: 'absolute', right: 22, bottom: 22, background: 'rgba(20,16,14,.88)', borderRadius: 18, padding: '16px 20px', display: 'flex', gap: 18, alignItems: 'center', color: '#fff' }}>
                 <span style={{ width: 74, height: 74, borderRadius: '50%', display: 'grid', placeItems: 'center', textAlign: 'center',
-                  background: `conic-gradient(#e91e63 ${Math.round(modules.length / TABS.length * 360)}deg, #4a4a4a 0deg)` }}>
+                  background: `conic-gradient(#b08a35 ${Math.round(modules.length / TABS.length * 360)}deg, #4a4a4a 0deg)` }}>
                   <span style={{ width: 58, height: 58, borderRadius: '50%', background: '#241f1c', display: 'grid', placeItems: 'center' }}>
                     <span><b style={{ fontSize: 20 }}>{modules.length}</b><br /><small style={{ fontSize: 9 }}>OF {TABS.length}</small></span>
                   </span>
@@ -394,7 +394,7 @@ function TeamApp() {
               const notAssigned = TABS.filter(([t]) => !modules.some(([m]) => m === t));
               const iconBox = (icon) => (
                 <span style={{ width: 44, height: 44, flex: '0 0 44px', borderRadius: 12, display: 'grid', placeItems: 'center',
-                  background: 'rgba(233,30,99,.14)', fontSize: 19 }}>{icon}</span>);
+                  background: 'rgba(176,138,53,.14)', fontSize: 19 }}>{icon}</span>);
               const cardHead = (icon, small, title, sub) => (
                 <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>{iconBox(icon)}
                   <span><small className="muted" style={{ letterSpacing: 1.4 }}>{small}</small>
@@ -414,7 +414,7 @@ function TeamApp() {
                   <div style={inner}>
                     <p style={{ margin: '4px 0' }}><span style={{ color: '#f44336' }}>●</span> Team: <b>{perms.department || 'Jogur Interior'}</b>
                       {perms.department ? ` · ${perms.departmentPosition || 'Department Member'}` : ''}</p>
-                    <p style={{ margin: '10px 0' }}><span style={{ color: '#e91e63' }}>●</span> Manager: <b>{managerName}</b></p>
+                    <p style={{ margin: '10px 0' }}><span style={{ color: '#b08a35' }}>●</span> Manager: <b>{managerName}</b></p>
                     {(isAdmin || perms.departmentPosition === 'Department Head') && <>
                       <p style={{ margin: '10px 0' }}><span style={{ color: '#ff9800' }}>●</span> Department Head: <b>{deptHeadName}</b></p>
                       <p style={{ margin: '10px 0' }}><span style={{ color: '#9c27b0' }}>●</span> Admin: <b>{adminName}</b></p>
@@ -452,7 +452,7 @@ function TeamApp() {
                   <div>
                     <div style={{ ...inner, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span className="muted">Role</span>
-                      <span className="chip" style={{ margin: 0, background: 'linear-gradient(90deg,#e91e63,#f44336)', color: '#fff', border: 'none', fontWeight: 700 }}>
+                      <span className="chip" style={{ margin: 0, background: 'linear-gradient(90deg,#b08a35,#f44336)', color: '#fff', border: 'none', fontWeight: 700 }}>
                         {isAdmin ? 'Admin' : (profile?.role || 'Team')}</span>
                     </div>
                     <p style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>🏢 <span className="muted" style={{ flex: 1 }}>Department</span>
@@ -473,7 +473,7 @@ function TeamApp() {
                       <span><b>{modules.length}</b> <span className="muted">of {TABS.length} open</span></span></div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 14 }}>
                       {modules.map(([t, label]) => (
-                        <span key={t} style={{ background: 'rgba(233,30,99,.13)', borderRadius: 12, padding: '13px 14px', fontWeight: 700, fontSize: 14 }}>
+                        <span key={t} style={{ background: 'rgba(176,138,53,.13)', borderRadius: 12, padding: '13px 14px', fontWeight: 700, fontSize: 14 }}>
                           <span style={{ display: 'inline-grid', placeItems: 'center', width: 24, height: 24, borderRadius: '50%',
                             background: '#f44336', color: '#fff', marginRight: 9, fontSize: 13 }}>✓</span>{label}</span>))}
                     </div>
@@ -1768,7 +1768,7 @@ function Team({ data, loadData, setNotice, setError }) {
       <div className="card" key={p.id}>
         <h3>{p.full_name || p.email}</h3>
         <p className="muted">{p.email}<br />{p.is_admin ? 'Admin — full access' : p.role} · {p.is_active === false ? 'Inactive' : 'Active'}</p>
-        <p><span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
+        <p><span className="chip" style={{ margin: 0, background: 'rgba(176,138,53,.16)', color: '#d9b45f', border: 'none', fontWeight: 700 }}>
           {p.permissions?.department
             ? `${p.permissions.department} · ${p.permissions.departmentPosition || 'Department Member'}`
             : 'Department not assigned'}</span></p>

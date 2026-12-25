@@ -143,7 +143,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
               <span><b>{inr(bomTotal)}</b><br /><small className="muted">BOM material value</small></span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-              <div><small className="muted">BOM ITEMS</small><Donut pct={bomRecords.length ? 100 : 0} label="LIVE" color="#e91e63" />
+              <div><small className="muted">BOM ITEMS</small><Donut pct={bomRecords.length ? 100 : 0} label="LIVE" color="#b08a35" />
                 <p className="muted" style={{ textAlign: 'center' }}>{bomRows.length} material lines</p></div>
               <div><small className="muted">APPROVAL RATE</small><Donut pct={approvalPct} label="APPROVED" color="#00c9a7" />
                 <p className="muted" style={{ textAlign: 'center' }}>{closedTasks.length} done, {openTasks.length} open</p></div>
