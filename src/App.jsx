@@ -705,8 +705,7 @@ function DepartmentOwnerSelect({ profiles, department, value, disabled, onChange
       {value && !names.includes(value) && <option value={value}>{value}</option>}
       {people.map((x) => {
         const name = x.full_name || x.email;
-        const tag = x.is_admin ? 'Admin' : `${x.permissions?.department} · ${x.permissions?.departmentPosition || 'Department Member'}`;
-        return <option key={x.id} value={name}>{name} — {tag}</option>;
+        return <option key={x.id} value={name}>{name}</option>;
       })}
       {people.length === 0 && <option value="" disabled>No {department} member yet — add in Team</option>}
     </select>);
