@@ -211,11 +211,29 @@ function TeamApp() {
 
   window.__actor = profile?.full_name || session?.user?.email || 'Team member';
   const nameOf = (id) => data.profiles.find((x) => x.id === id)?.full_name || data.profiles.find((x) => x.id === id)?.email || 'Team member';
+  const activityTitle = (text) => {
+    if (/approved BOM/i.test(text)) return 'BOM Approved';
+    if (/rejected BOM/i.test(text)) return 'BOM Rejected';
+    if (/requested BOM approval/i.test(text)) return 'BOM Approval Requested';
+    if (/deleted BOM/i.test(text)) return 'BOM Deleted';
+    if (/updated (End|Start) Date/i.test(text)) return 'Project Date Updated';
+    if (/changed Status/i.test(text)) return 'Project Status Changed';
+    if (/changed Owner/i.test(text)) return 'Project Owner Changed';
+    if (/uploaded file/i.test(text)) return 'File Uploaded';
+    if (/archived/i.test(text)) return 'Project Archived';
+    return 'Project Activity';
+  };
   const notifications = [
-    ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', text: `📎 ${nameOf(f.uploaded_by)} uploaded file ${f.name} in Documents`, when: f.created_at })),
-    ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', text: `📁 ${x.data?.updated_by_name || 'Team member'} updated Project ${x.client_name || 'Client'} (${x.quotation_no || ''})`, when: x.updated_at || x.created_at })),
-    ...(canTab('payments') ? data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })) : []),
-  ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 20)
+    ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', title: 'File Uploaded',
+      text: `${nameOf(f.uploaded_by)} uploaded file ${f.name} in Documents`, when: f.created_at })),
+    ...data.projects.filter((x) => !isArchived(x)).flatMap((x) => (x.data?.activity || []).map((a) => ({
+      id: 'a' + a.id, icon: (a.text.match(/^\S+/) || ['🔔'])[0], title: activityTitle(a.text),
+      text: a.text.replace(/^\S+\s*/, ''), when: a.when }))),
+    ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', title: 'Project Updated',
+      text: `${x.data?.updated_by_name || 'Team member'} updated Project ${x.client_name || 'Client'} (${x.quotation_no || ''})`, when: x.updated_at || x.created_at })),
+    ...(canTab('payments') ? data.payments.map((x) => ({ id: 'pay' + x.id, icon: '💰', title: 'Payment Received',
+      text: `Payment ${inr(x.amount)} received (${x.stage || x.method || ''})`, when: x.created_at })) : []),
+  ].sort((a, b) => new Date(b.when) - new Date(a.when)).slice(0, 30)
     .filter((n) => !notifState.deleted.includes(n.id + n.when))
     .map((n) => ({ ...n, key: n.id + n.when, read: notifState.read.includes(n.id + n.when) }));
   const unreadCount = notifications.filter((n) => !n.read).length;
@@ -251,19 +269,60 @@ function TeamApp() {
           <b style={{ fontSize: 18 }}>{TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard'}</b>
           <div style={{ position: 'relative' }} ref={notifRef}>
             <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}</button>
-            {showNotifications && <div className="notif-panel">
-              <div className="spread"><h3 style={{ margin: 0 }}>Notifications</h3>
-                {unreadCount > 0 && <button className="btn" style={{ padding: '6px 10px', fontSize: 12.5 }}
-                  onClick={() => saveNotifState({ ...notifState, read: [...new Set([...notifState.read, ...notifications.map((n) => n.key)])] })}>Mark all as read</button>}</div>
-              {notifications.length === 0 ? <p className="muted">No notifications yet.</p> : notifications.map((n) => (
-                <div className="notif-item" key={n.key} style={{ opacity: n.read ? .55 : 1 }}><span>{n.icon}</span>
-                  <div style={{ flex: 1 }}><div>{n.text}</div><small className="muted">{fmtDate(n.when)}{n.read ? ' · Read' : ''}</small>
-                    <div className="row" style={{ marginTop: 6 }}>
-                      {!n.read && <button className="btn" style={{ padding: '5px 9px', fontSize: 12 }}
-                        onClick={() => saveNotifState({ ...notifState, read: [...notifState.read, n.key] })}>✓ Mark as read</button>}
-                      <button className="btn danger" style={{ padding: '5px 9px', fontSize: 12 }}
-                        onClick={() => saveNotifState({ ...notifState, deleted: [...notifState.deleted, n.key] })}>🗑 Delete</button>
-                    </div></div></div>))}
+            {showNotifications && <div className="notif-panel" style={{ padding: 0, width: 'min(430px,92vw)', maxHeight: '78vh' }}>
+              <div className="spread" style={{ padding: '16px 18px', borderBottom: '1px solid var(--border)' }}>
+                <b style={{ fontSize: 18 }}>🔔 Messages</b>
+                <span className="row" style={{ gap: 16 }}>
+                  <button style={{ background: 'none', border: 'none', color: 'var(--text)', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    onClick={() => saveNotifState({ ...notifState, read: [...new Set([...notifState.read, ...notifications.map((n) => n.key)])] })}>✓ Mark all read</button>
+                  <button style={{ background: 'none', border: 'none', color: 'var(--muted)', fontWeight: 600, cursor: 'pointer', padding: 0 }}
+                    onClick={() => saveNotifState({ ...notifState, deleted: [...new Set([...notifState.deleted, ...notifications.map((n) => n.key)])] })}>Clear all</button>
+                </span>
+              </div>
+              {notifications.length === 0 ? <p className="muted" style={{ padding: 18 }}>No messages yet.</p> : (() => {
+                const timeAgo = (when) => {
+                  const mins = Math.max(1, Math.round((Date.now() - new Date(when)) / 60000));
+                  if (mins < 60) return `${mins}m ago`;
+                  const hrs = Math.round(mins / 60);
+                  if (hrs < 24) return `${hrs}h ago`;
+                  const days = Math.round(hrs / 24);
+                  return days === 1 ? '1 day ago' : `${days} days ago`;
+                };
+                const groupOf = (when) => {
+                  const d = new Date(when); const now = new Date();
+                  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate());
+                  const diff = Math.round((startOf(now) - startOf(d)) / 86400000);
+                  return diff <= 0 ? 'TODAY' : diff === 1 ? 'YESTERDAY' : diff < 7 ? 'THIS WEEK' : 'EARLIER';
+                };
+                const groups = ['TODAY', 'YESTERDAY', 'THIS WEEK', 'EARLIER']
+                  .map((g) => [g, notifications.filter((n) => groupOf(n.when) === g)])
+                  .filter(([, items]) => items.length);
+                return groups.map(([group, items]) => (
+                  <div key={group}>
+                    <div style={{ padding: '14px 18px 8px', fontSize: 12, letterSpacing: 1.2, color: 'var(--muted)', fontWeight: 700 }}>{group}</div>
+                    {items.map((n) => (
+                      <div key={n.key} onClick={() => { if (!n.read) saveNotifState({ ...notifState, read: [...notifState.read, n.key] }); }}
+                        style={{ display: 'flex', gap: 14, padding: '14px 18px', cursor: 'pointer',
+                          background: n.read ? 'transparent' : 'rgba(233,30,99,.08)',
+                          borderLeft: n.read ? '3px solid transparent' : '3px solid var(--gold)',
+                          borderBottom: '1px solid var(--border)' }}>
+                        <span style={{ width: 44, height: 44, flex: '0 0 44px', borderRadius: 12, display: 'grid', placeItems: 'center',
+                          background: 'var(--card2)', fontSize: 19 }}>{n.icon}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <b style={{ fontSize: 15.5 }}>{n.title || 'Message'}</b>
+                          <div className="muted" style={{ fontSize: 13.5, marginTop: 3, lineHeight: 1.45 }}>{n.text}</div>
+                          <small className="muted" style={{ display: 'block', marginTop: 6 }}>🕐 {timeAgo(n.when)}</small>
+                          <span className="row" style={{ marginTop: 6, gap: 14 }}>
+                            {!n.read && <button style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 12, cursor: 'pointer', padding: 0 }}
+                              onClick={(e) => { e.stopPropagation(); saveNotifState({ ...notifState, read: [...notifState.read, n.key] }); }}>✓ Mark as read</button>}
+                            <button style={{ background: 'none', border: 'none', color: '#ff7b72', fontSize: 12, cursor: 'pointer', padding: 0 }}
+                              onClick={(e) => { e.stopPropagation(); saveNotifState({ ...notifState, deleted: [...notifState.deleted, n.key] }); }}>🗑 Delete</button>
+                          </span>
+                        </div>
+                        {!n.read && <span style={{ width: 10, height: 10, flex: '0 0 10px', borderRadius: '50%', background: '#f44336', marginTop: 6 }} />}
+                      </div>))}
+                  </div>));
+              })()}
             </div>}
           </div>
         </div>
