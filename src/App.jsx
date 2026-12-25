@@ -386,6 +386,11 @@ function TeamApp() {
                 && x.permissions?.department && x.permissions.department === perms.department
                 && x.permissions?.departmentPosition === 'Department Head');
               const managerName = isAdmin ? '— (you are Admin)' : (head?.full_name || head?.email || 'Niranjan Jogur');
+              const adminProfile = data.profiles.find((x) => x.is_admin);
+              const adminName = adminProfile?.full_name || adminProfile?.email || 'Niranjan Jogur';
+              const deptHeadName = perms.departmentPosition === 'Department Head'
+                ? `${profile?.full_name || profile?.email || 'You'} (you)`
+                : (head?.full_name || head?.email || (perms.department ? 'Not assigned yet' : '—'));
               const notAssigned = TABS.filter(([t]) => !modules.some(([m]) => m === t));
               const iconBox = (icon) => (
                 <span style={{ width: 44, height: 44, flex: '0 0 44px', borderRadius: 12, display: 'grid', placeItems: 'center',
@@ -410,6 +415,8 @@ function TeamApp() {
                     <p style={{ margin: '4px 0' }}><span style={{ color: '#f44336' }}>●</span> Team: <b>{perms.department || 'Jogur Interior'}</b>
                       {perms.department ? ` · ${perms.departmentPosition || 'Department Member'}` : ''}</p>
                     <p style={{ margin: '10px 0' }}><span style={{ color: '#e91e63' }}>●</span> Manager: <b>{managerName}</b></p>
+                    <p style={{ margin: '10px 0' }}><span style={{ color: '#ff9800' }}>●</span> Department Head: <b>{deptHeadName}</b></p>
+                    <p style={{ margin: '10px 0' }}><span style={{ color: '#9c27b0' }}>●</span> Admin: <b>{adminName}</b></p>
                     <p className="muted" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, margin: '12px 0 4px', fontSize: 13.5 }}>
                       ⇄ Approval routing is off — anyone with the approve permission can approve.</p>
                   </div>
