@@ -10,7 +10,14 @@ const TYPES = [
   ['Non-Modular', 'Site installation → Execution'],
   ['Hardware', 'Fit-out hardware → Execution'],
 ];
-const CATEGORIES = [['AC','Accessories'],['ACT','Acoustic Panel'],['AP','Appliances'],['CT','Countertop & Stone'],['E&L','Electricals & Lights'],['EB','Edgeband'],['FN','Fasteners'],['GL','Glass & Mirror'],['HD','Handles'],['HW','Hardware'],['MT','Maintenance'],['OC','Office Consumables'],['OT','Others'],['PL','Plumbing'],['SC','Shop Consumables']];
+const DEFAULT_CATEGORIES = [
+  ['AC','Accessories',''],['ACT','Acoustic Panel',''],['AP','Appliances',''],['CT','Countertop & Stone',''],
+  ['E&L','Electricals & Lights',''],['EB','Edgeband',''],['FN','Fasteners',''],['GL','Glass & Mirror',''],
+  ['HD','Handles',''],['HW','Hardware',''],['MT','Maintenance','Maintenance'],['OC','Office Consumables','Consumable'],
+  ['OT','Others',''],['PL','Plumbing',''],['SC','Shop Consumables','Consumable'],['SDF','Solid Surface',''],
+  ['SF','Surface Finishes',''],['SFc','Shop Floor','Shop Floor'],['SS','Sliding Shutters',''],
+  ['SSM','Tubes, Pipes & Sheets',''],['STN','Stationery','Consumable'],['WD','Wood & Boards',''],
+].map(([code, name, scope]) => ({ code, name, description: '', scope, status: 'Active' }));
 const blankRow = () => ({ id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 });
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const statusOf = (rec) => rec.approval?.status || 'draft';
@@ -69,6 +76,34 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
 
   const [sub, setSub] = useState('dashboard');
   const [masterSub, setMasterSub] = useState('Categories');
+  const [catOverride, setCatOverride] = useState(null);
+  const [catModal, setCatModal] = useState(null); // {mode:'add'|'edit', originalCode}
+  const [catForm, setCatForm] = useState({ code: '', name: '', description: '', scope: '' });
+  const adminProfile = (data.profiles || []).find((x) => x.is_admin);
+  const categories = catOverride || adminProfile?.permissions?.master_categories || DEFAULT_CATEGORIES;
+  async function saveCategories(next, message) {
+    if (!isAdmin) { setError('Only Admin can add, edit or delete categories.'); return false; }
+    if (!adminProfile) { setError('Admin profile not found. Refresh and try again.'); return false; }
+    const { error } = await supabase.from('profiles')
+      .update({ permissions: { ...(adminProfile.permissions || {}), master_categories: next } })
+      .eq('id', adminProfile.id);
+    if (error) { setError(error.message); return false; }
+    setCatOverride(next); setNotice(message); loadData(); return true;
+  }
+  async function submitCategory() {
+    const code = catForm.code.trim(); const name = catForm.name.trim();
+    if (!code || !name) { setError('Code and Name are required.'); return; }
+    const duplicate = categories.some((c) => c.code.toLowerCase() === code.toLowerCase() && c.code !== catModal.originalCode);
+    if (duplicate) { setError(`Category code ${code} already exists.`); return; }
+    const entry = { code, name, description: catForm.description.trim(), scope: catForm.scope, status: 'Active' };
+    const next = catModal.mode === 'add' ? [...categories, entry]
+      : categories.map((c) => c.code === catModal.originalCode ? entry : c);
+    if (await saveCategories(next, catModal.mode === 'add' ? `Category ${name} added ✅` : `Category ${name} updated ✅`)) setCatModal(null);
+  }
+  async function deleteCategory(cat) {
+    if (!window.confirm(`Delete category ${cat.code} — ${cat.name}?`)) return;
+    await saveCategories(categories.filter((c) => c.code !== cat.code), `Category ${cat.name} deleted.`);
+  }
   // BOM list filters
   const [chip, setChip] = useState('all');
   const [q, setQ] = useState('');
@@ -641,22 +676,81 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     </div>}
 
     {sub === 'master' && <div className="card">
-      <div className="row">{['Categories', 'Material Types', 'Manufacturers', 'Vendors', 'UOMs', 'Dimensions'].map((t) =>
-        <button key={t} className={'btn' + (masterSub === t ? ' primary' : '')} onClick={() => setMasterSub(t)}>{t}</button>)}</div>
+      <div className="row" style={{ justifyContent: 'center' }}>
+        <span className="row" style={{ background: 'var(--card2)', border: '1px solid var(--border)', borderRadius: 14, padding: 6, gap: 4 }}>
+          {[['Categories','🏷'],['Material Types','▤'],['Manufacturers','🏭'],['Vendors','👥'],['UOMs','📐'],['Dimensions','⬡']].map(([t, icon]) =>
+            <button key={t} onClick={() => setMasterSub(t)} style={{
+              border: 'none', borderRadius: 10, padding: '10px 18px', fontWeight: 700, fontSize: 14.5, cursor: 'pointer',
+              background: masterSub === t ? 'rgba(229,57,53,.16)' : 'transparent',
+              color: masterSub === t ? '#ff5c8a' : 'var(--muted)',
+            }}>{icon} {t}</button>)}
+        </span>
+      </div>
       {masterSub === 'Categories' ? <>
-        <div className="spread" style={{ marginTop: 14 }}><p className="muted">Manage SKU categories for inventory items</p>
-          <button className="btn primary" onClick={() => setNotice('Tell me category name and code, I will add it.')}>+ Add Category</button></div>
-        <div style={{ overflowX: 'auto' }}><table><thead><tr>
-          <th>Code</th><th>Name</th><th>Description</th><th>Request Scope</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{CATEGORIES.map(([code, name]) => <tr key={code}><td>{code}</td><td>{name}</td><td className="muted">-</td>
-            <td>{name === 'Maintenance' ? <span className="chip" style={{ margin: 0 }}>Maintenance</span> : name.includes('Consumables') ? <span className="chip" style={{ margin: 0 }}>Consumable</span> : '-'}</td>
-            <td><span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'transparent' }}>Active</span></td><td className="muted">✎ 🗑</td></tr>)}</tbody></table></div>
+        <div className="spread" style={{ marginTop: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>Manage SKU categories for inventory items</p>
+          <button className="btn primary" style={{ borderRadius: 99, padding: '12px 22px' }}
+            onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete categories.'); return; }
+              setCatForm({ code: '', name: '', description: '', scope: '' }); setCatModal({ mode: 'add', originalCode: null }); }}>+ Add Category</button>
+        </div>
+        <div style={{ overflowX: 'auto', marginTop: 10 }}><table><thead><tr>
+          <th>Code</th><th>Name</th><th>Description</th><th>Request Scope</th><th>Status</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+          <tbody>{categories.map((cat) => <tr key={cat.code}>
+            <td>{cat.code}</td><td>{cat.name}</td><td className="muted">{cat.description || '-'}</td>
+            <td>{cat.scope ? <span className="chip" style={{ margin: 0, background: 'var(--card2)', border: 'none' }}>{cat.scope}</span> : <span className="muted">-</span>}</td>
+            <td><span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'rgba(0,201,167,.14)', border: 'none', fontWeight: 700 }}>{cat.status || 'Active'}</span></td>
+            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <button title="Edit category" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete categories.'); return; }
+                  setCatForm({ code: cat.code, name: cat.name, description: cat.description || '', scope: cat.scope || '' });
+                  setCatModal({ mode: 'edit', originalCode: cat.code }); }}>✎</button>
+              <button title="Delete category" style={{ background: 'none', border: 'none', color: '#ff5c8a', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => deleteCategory(cat)}>🗑</button>
+            </td></tr>)}</tbody></table></div>
+        <p className="muted">{categories.length} categories</p>
       </> : <div style={{ textAlign: 'center', padding: '42px 16px' }}>
         <div style={{ fontSize: 44, opacity: .5 }}>▦</div>
         <h3>No {masterSub.toLowerCase()} yet</h3>
         <p className="muted">Records will show here when they are added.</p>
         <button className="btn primary" onClick={() => setNotice(`Tell me the ${masterSub} details, I will add them.`)}>+ Add {masterSub.replace(/s$/, '')}</button>
       </div>}
+      {catModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setCatModal(null)}>
+          <div className="card" style={{ width: 'min(560px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{catModal.mode === 'add' ? 'Add Category' : 'Edit Category'}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{catModal.mode === 'add' ? 'Add a new item to your master data.' : 'Update the details of this item.'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setCatModal(null)}>✕</button>
+            </div>
+            <div style={{ marginTop: 18 }}>
+              <label>Code</label>
+              <input autoFocus value={catForm.code} placeholder="Enter code (e.g., WD, MDF)"
+                onChange={(e) => setCatForm({ ...catForm, code: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Name</label>
+              <input value={catForm.name} placeholder="Enter name"
+                onChange={(e) => setCatForm({ ...catForm, name: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Description</label>
+              <textarea rows={3} value={catForm.description} placeholder="Enter description (optional)"
+                onChange={(e) => setCatForm({ ...catForm, description: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Request Scope</label>
+              <select value={catForm.scope} onChange={(e) => setCatForm({ ...catForm, scope: e.target.value })}>
+                <option value="">None</option><option>Maintenance</option><option>Consumable</option><option>Shop Floor</option>
+              </select>
+              <small className="muted">Items in this category appear in the item picker of shop floor requests with the matching scope.</small>
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setCatModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitCategory}>
+                {catModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
     </div>}
 
     {sub === 'boms' && <div>
@@ -850,7 +944,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <div className="spread"><span><small className="muted">ACTIVE RECORDS BY TYPE</small><h2 style={{ margin: '2px 0' }}>Master Data Overview</h2></span>
           <button className="btn" onClick={() => setSub('master')}>Manage →</button></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginTop: 12 }}>
-          {[['Categories', CATEGORIES.length, '▦'], ['Material Types', 0, '▤'], ['Manufacturers', 0, '🏭'], ['Brands', 0, '🏷'], ['Vendors', 0, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
+          {[['Categories', categories.length, '▦'], ['Material Types', 0, '▤'], ['Manufacturers', 0, '🏭'], ['Brands', 0, '🏷'], ['Vendors', 0, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
             <div key={label} className="card"><span style={{ float: 'right', opacity: .7 }}>{icon}</span><div className="big">{n}</div><span className="muted">{label}</span></div>
           ))}
         </div>
