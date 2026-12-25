@@ -658,6 +658,27 @@ const TASK_TEMPLATE = [
 ];
 const defaultTasks = () => TASK_TEMPLATE.flatMap(([group, names]) => names.map((name) => ({ id: uid(), group, name, owner: '', status: 'To be taken', done: false })));
 
+// Department given in Team access automatically maps to its task groups and phases.
+const DEPT_TASK_GROUPS = {
+  'Sales Department': ['Quotations & Payment Details', 'Sales Handover'],
+  'Design Department': ['Design'],
+  'Technical Design Department': ['Technical Design'],
+  'Procurement Department': ['Procurement'],
+  'Production Department': ['Production'],
+  'Execution Department': ['Modular', 'Non Modular', 'Handover and Closure'],
+  'Team Head': TASK_TEMPLATE.map(([g]) => g),
+};
+const DEPT_PHASES = {
+  'Sales Department': ['Sales Phase'],
+  'Design Department': ['Design Phase'],
+  'Technical Design Department': ['Technical Design Phase'],
+  'Procurement Department': ['Procurement Phase'],
+  'Production Department': ['Production Phase'],
+  'Execution Department': ['Execution Phase', 'Post Installation & Handover Phase'],
+  'Team Head': ['Sales Phase', 'Design Phase', 'Technical Design Phase', 'Procurement Phase', 'Production Phase', 'Execution Phase', 'Post Installation & Handover Phase'],
+};
+const deptOf = (profile) => profile?.permissions?.department || '';
+
 
 
 function ViewMenu({ label, views, value, onChange }) {
@@ -707,7 +728,8 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
   const canEdit = can('editQuotation');
-  const [view, setView] = useState('All Open');
+  const myDept = deptOf(profile);
+  const [view, setView] = useState(() => (!isAdmin && deptOf(profile)) ? 'My Department' : 'All Open');
   const myName = profile?.full_name || profile?.email || '';
   const overdue = proj?.data?.end_date && new Date(proj.data.end_date) < new Date(new Date().toDateString());
   const taskVisible = (t) => {
@@ -722,7 +744,10 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
       case 'My Closed': return mine && done;
       case 'My Overdue & Open': return mine && !done && overdue;
       case "Today's Tasks": return !done && (t.status === 'In Progress' || t.status === 'On Track');
-      default: return true;
+      case 'My Department': return (DEPT_TASK_GROUPS[myDept] || []).includes(t.group);
+      default:
+        if (view.startsWith('Department: ')) return (DEPT_TASK_GROUPS[view.slice(12)] || []).includes(t.group);
+        return true;
     }
   };
 
@@ -745,8 +770,13 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={setProjectId} />;
   return (<>
     <div className="row" style={{ marginBottom: 14 }}>
-      <ViewMenu label="All Tasks" value={view} onChange={setView}
-        views={['All Tasks', 'All Open', 'All Closed', 'All Overdue & Open', 'Unassigned', 'My Open', 'My Closed', 'My Overdue & Open', "Today's Tasks"]} />
+      <ViewMenu label="All Tasks" value={view === 'My Department' && myDept ? `My Department — ${myDept}` : view}
+        onChange={(v) => setView(v.startsWith('My Department') ? 'My Department' : v)}
+        views={[...(myDept ? [`My Department — ${myDept}`] : []),
+          'All Tasks', 'All Open', 'All Closed', 'All Overdue & Open', 'Unassigned', 'My Open', 'My Closed', 'My Overdue & Open', "Today's Tasks",
+          ...DEPARTMENTS.map((d) => `Department: ${d}`)]} />
+      {myDept && <span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
+        {myDept} · {profile?.permissions?.departmentPosition || 'Department Member'}</span>}
       <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
     </div>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
@@ -782,21 +812,23 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
           {canEdit && <div className="task-row"><span /><button className="add-task" onClick={() => addTask(group)}>+ Add Task</button><span /><span /><span /></div>}
         </div>);
       })}
-      <datalist id="task-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
+      <datalist id="task-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email}
+        label={x.permissions?.department ? `${x.permissions.department} · ${x.permissions.departmentPosition || 'Department Member'}` : ''} />)}</datalist>
     </div>}
   </>);
 }
 
 
 
-function Phases({ data, loadData, can, setNotice, setError, setTab, profile }) {
+function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isAdmin }) {
   const projects = data.projects.filter((x) => !isArchived(x));
   const [projectId, setProjectId] = useState(null);
   const proj = projects.find((x) => x.id === projectId);
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
   const canEdit = can('editQuotation');
-  const [view, setView] = useState('All Phases');
+  const myDept = deptOf(profile);
+  const [view, setView] = useState(() => (!isAdmin && deptOf(profile)) ? 'My Department' : 'All Phases');
   const myName = profile?.full_name || profile?.email || '';
 
   async function savePhase(name, patch) {
@@ -809,8 +841,13 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile }) {
   const totalPct = tasks.length ? Math.round((totalDone / tasks.length) * 100) : 0;
   return (<>
     <div className="row" style={{ marginBottom: 14 }}>
-      <ViewMenu label="All Phases" value={view} onChange={setView}
-        views={['All Phases', 'Active', 'Completed', 'Overdue & Open', 'Due this week', 'Due this month', 'Unassigned', 'My Active', 'My Completed']} />
+      <ViewMenu label="All Phases" value={view === 'My Department' && myDept ? `My Department — ${myDept}` : view}
+        onChange={(v) => setView(v.startsWith('My Department') ? 'My Department' : v)}
+        views={[...(myDept ? [`My Department — ${myDept}`] : []),
+          'All Phases', 'Active', 'Completed', 'Overdue & Open', 'Due this week', 'Due this month', 'Unassigned', 'My Active', 'My Completed',
+          ...DEPARTMENTS.map((d) => `Department: ${d}`)]} />
+      {myDept && <span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
+        {myDept} · {profile?.permissions?.departmentPosition || 'Department Member'}</span>}
       <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
     </div>
     <div className="banner"><small>PHASES</small><h1>{proj.client_name || 'Client'}</h1>
@@ -842,7 +879,9 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile }) {
           : view === 'Due this month' ? due && due.getMonth() === now.getMonth() && due.getFullYear() === now.getFullYear()
           : view === 'Unassigned' ? !info.owner
           : view === 'My Active' ? mine && status !== 'Completed'
-          : view === 'My Completed' ? mine && status === 'Completed' : true;
+          : view === 'My Completed' ? mine && status === 'Completed'
+          : view === 'My Department' ? (DEPT_PHASES[myDept] || []).includes(name)
+          : view.startsWith('Department: ') ? (DEPT_PHASES[view.slice(12)] || []).includes(name) : true;
         if (!visible) return null;
         return (<div className="phase-row" key={name}>
           <span style={{ textDecoration: pct === 100 && phaseTasks.length ? 'line-through' : 'none' }}><b>{name}</b></span>
@@ -860,7 +899,8 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile }) {
           <span>{done} done · {phaseTasks.length - done} pending<br /><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
         </div>);
       })}
-      <datalist id="phase-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
+      <datalist id="phase-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email}
+        label={x.permissions?.department ? `${x.permissions.department} · ${x.permissions.departmentPosition || 'Department Member'}` : ''} />)}</datalist>
     </div>
   </>);
 }
