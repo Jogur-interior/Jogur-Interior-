@@ -158,3 +158,9 @@ body{overflow:hidden}
 
 @media(max-width:900px){.profile-grid{grid-template-columns:1fr !important}}
 
+
+/* Banner text visible in both Light and Dark theme */
+.banner{color:#ffffff}
+.banner h1,.banner h2,.banner p,.banner small,.banner b{color:#ffffff}
+.banner .muted{color:rgba(255,255,255,.82)}
+.banner .chip{color:#ffffff;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.16)}
