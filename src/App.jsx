@@ -678,6 +678,39 @@ const DEPT_PHASES = {
   'Team Head': ['Sales Phase', 'Design Phase', 'Technical Design Phase', 'Procurement Phase', 'Production Phase', 'Execution Phase', 'Post Installation & Handover Phase'],
 };
 const deptOf = (profile) => profile?.permissions?.department || '';
+const GROUP_DEPARTMENT = {
+  'Quotations & Payment Details': 'Sales Department', 'Sales Handover': 'Sales Department',
+  'Design': 'Design Department', 'Technical Design': 'Technical Design Department',
+  'Procurement': 'Procurement Department', 'Production': 'Production Department',
+  'Modular': 'Execution Department', 'Non Modular': 'Execution Department',
+  'Handover and Closure': 'Execution Department',
+};
+const PHASE_DEPARTMENT = {
+  'Sales Phase': 'Sales Department', 'Design Phase': 'Design Department',
+  'Technical Design Phase': 'Technical Design Department', 'Procurement Phase': 'Procurement Department',
+  'Production Phase': 'Production Department', 'Execution Phase': 'Execution Department',
+  'Post Installation & Handover Phase': 'Execution Department',
+};
+// Assign dropdown: only that department's members and heads (+ Team Head / Admin).
+function DepartmentOwnerSelect({ profiles, department, value, disabled, onChange }) {
+  const people = profiles.filter((x) => x.is_admin
+    || x.permissions?.department === department
+    || x.permissions?.department === 'Team Head');
+  const names = people.map((x) => x.full_name || x.email);
+  return (
+    <select className="owner-input" disabled={disabled} value={value || ''}
+      title={department ? `Only ${department} members and heads` : 'Assign owner'}
+      onChange={(e) => onChange(e.target.value)}>
+      <option value="">👤 Unassigned</option>
+      {value && !names.includes(value) && <option value={value}>{value}</option>}
+      {people.map((x) => {
+        const name = x.full_name || x.email;
+        const tag = x.is_admin ? 'Admin' : `${x.permissions?.department} · ${x.permissions?.departmentPosition || 'Department Member'}`;
+        return <option key={x.id} value={name}>{name} — {tag}</option>;
+      })}
+      {people.length === 0 && <option value="" disabled>No {department} member yet — add in Team</option>}
+    </select>);
+}
 
 
 
@@ -728,8 +761,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
   const canEdit = can('editQuotation');
-  const myDept = deptOf(profile);
-  const [view, setView] = useState(() => (!isAdmin && deptOf(profile)) ? 'My Department' : 'All Open');
+  const [view, setView] = useState('All Open');
   const myName = profile?.full_name || profile?.email || '';
   const overdue = proj?.data?.end_date && new Date(proj.data.end_date) < new Date(new Date().toDateString());
   const taskVisible = (t) => {
@@ -744,10 +776,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
       case 'My Closed': return mine && done;
       case 'My Overdue & Open': return mine && !done && overdue;
       case "Today's Tasks": return !done && (t.status === 'In Progress' || t.status === 'On Track');
-      case 'My Department': return (DEPT_TASK_GROUPS[myDept] || []).includes(t.group);
-      default:
-        if (view.startsWith('Department: ')) return (DEPT_TASK_GROUPS[view.slice(12)] || []).includes(t.group);
-        return true;
+      default: return true;
     }
   };
 
@@ -770,13 +799,8 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={setProjectId} />;
   return (<>
     <div className="row" style={{ marginBottom: 14 }}>
-      <ViewMenu label="All Tasks" value={view === 'My Department' && myDept ? `My Department — ${myDept}` : view}
-        onChange={(v) => setView(v.startsWith('My Department') ? 'My Department' : v)}
-        views={[...(myDept ? [`My Department — ${myDept}`] : []),
-          'All Tasks', 'All Open', 'All Closed', 'All Overdue & Open', 'Unassigned', 'My Open', 'My Closed', 'My Overdue & Open', "Today's Tasks",
-          ...DEPARTMENTS.map((d) => `Department: ${d}`)]} />
-      {myDept && <span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
-        {myDept} · {profile?.permissions?.departmentPosition || 'Department Member'}</span>}
+      <ViewMenu label="All Tasks" value={view} onChange={setView}
+        views={['All Tasks', 'All Open', 'All Closed', 'All Overdue & Open', 'Unassigned', 'My Open', 'My Closed', 'My Overdue & Open', "Today's Tasks"]} />
       <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
     </div>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
@@ -799,9 +823,9 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
               <input type="checkbox" disabled={!canEdit} checked={done} style={{ width: 20, height: 20 }}
                 onChange={(e) => patchTask(t.id, { done: e.target.checked, status: e.target.checked ? 'Completed' : 'To be taken' })} />
               <span style={{ textDecoration: done ? 'line-through' : 'none', opacity: done ? .65 : 1 }}>{t.name}</span>
-              <span><input className="owner-input" list="task-owners" placeholder="👤 Unassigned" disabled={!canEdit}
-                defaultValue={t.owner || ''} key={t.id + (t.owner || '')}
-                onBlur={(e) => { if (e.target.value !== (t.owner || '')) patchTask(t.id, { owner: e.target.value }); }} /></span>
+              <span><DepartmentOwnerSelect profiles={data.profiles} department={GROUP_DEPARTMENT[group]}
+                value={t.owner || ''} disabled={!canEdit}
+                onChange={(owner) => patchTask(t.id, { owner })} /></span>
               <select className="status-select" disabled={!canEdit} value={t.status || 'To be taken'}
                 style={{ background: STATUS_COLORS[t.status] || '#b8c4ce' }}
                 onChange={(e) => patchTask(t.id, { status: e.target.value, done: e.target.value === 'Completed' })}>
@@ -812,8 +836,6 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
           {canEdit && <div className="task-row"><span /><button className="add-task" onClick={() => addTask(group)}>+ Add Task</button><span /><span /><span /></div>}
         </div>);
       })}
-      <datalist id="task-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email}
-        label={x.permissions?.department ? `${x.permissions.department} · ${x.permissions.departmentPosition || 'Department Member'}` : ''} />)}</datalist>
     </div>}
   </>);
 }
@@ -827,8 +849,7 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
   const canEdit = can('editQuotation');
-  const myDept = deptOf(profile);
-  const [view, setView] = useState(() => (!isAdmin && deptOf(profile)) ? 'My Department' : 'All Phases');
+  const [view, setView] = useState('All Phases');
   const myName = profile?.full_name || profile?.email || '';
 
   async function savePhase(name, patch) {
@@ -841,13 +862,8 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
   const totalPct = tasks.length ? Math.round((totalDone / tasks.length) * 100) : 0;
   return (<>
     <div className="row" style={{ marginBottom: 14 }}>
-      <ViewMenu label="All Phases" value={view === 'My Department' && myDept ? `My Department — ${myDept}` : view}
-        onChange={(v) => setView(v.startsWith('My Department') ? 'My Department' : v)}
-        views={[...(myDept ? [`My Department — ${myDept}`] : []),
-          'All Phases', 'Active', 'Completed', 'Overdue & Open', 'Due this week', 'Due this month', 'Unassigned', 'My Active', 'My Completed',
-          ...DEPARTMENTS.map((d) => `Department: ${d}`)]} />
-      {myDept && <span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
-        {myDept} · {profile?.permissions?.departmentPosition || 'Department Member'}</span>}
+      <ViewMenu label="All Phases" value={view} onChange={setView}
+        views={['All Phases', 'Active', 'Completed', 'Overdue & Open', 'Due this week', 'Due this month', 'Unassigned', 'My Active', 'My Completed']} />
       <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
     </div>
     <div className="banner"><small>PHASES</small><h1>{proj.client_name || 'Client'}</h1>
@@ -879,9 +895,7 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
           : view === 'Due this month' ? due && due.getMonth() === now.getMonth() && due.getFullYear() === now.getFullYear()
           : view === 'Unassigned' ? !info.owner
           : view === 'My Active' ? mine && status !== 'Completed'
-          : view === 'My Completed' ? mine && status === 'Completed'
-          : view === 'My Department' ? (DEPT_PHASES[myDept] || []).includes(name)
-          : view.startsWith('Department: ') ? (DEPT_PHASES[view.slice(12)] || []).includes(name) : true;
+          : view === 'My Completed' ? mine && status === 'Completed' : true;
         if (!visible) return null;
         return (<div className="phase-row" key={name}>
           <span style={{ textDecoration: pct === 100 && phaseTasks.length ? 'line-through' : 'none' }}><b>{name}</b></span>
@@ -890,17 +904,15 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
             onChange={(e) => savePhase(name, { status: e.target.value })}>
             {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
-          <input className="owner-input" list="phase-owners" placeholder="👤 Unassigned" disabled={!canEdit}
-            defaultValue={info.owner || ''} key={name + (info.owner || '')}
-            onBlur={(e) => { if (e.target.value !== (info.owner || '')) savePhase(name, { owner: e.target.value }); }} />
+          <DepartmentOwnerSelect profiles={data.profiles} department={PHASE_DEPARTMENT[name]}
+            value={info.owner || ''} disabled={!canEdit}
+            onChange={(owner) => savePhase(name, { owner })} />
           <DatePicker disabled={!canEdit} value={info.start_date || ''} onChange={(v) => savePhase(name, { start_date: v })} />
           <span><DatePicker disabled={!canEdit} value={info.end_date || ''} onChange={(v) => savePhase(name, { end_date: v })} />
             {late && <small style={{ color: '#ff7b72', fontWeight: 700 }}>Late by {lateDays} day(s)</small>}</span>
           <span>{done} done · {phaseTasks.length - done} pending<br /><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
         </div>);
       })}
-      <datalist id="phase-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email}
-        label={x.permissions?.department ? `${x.permissions.department} · ${x.permissions.departmentPosition || 'Department Member'}` : ''} />)}</datalist>
     </div>
   </>);
 }
