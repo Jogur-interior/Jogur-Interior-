@@ -232,12 +232,12 @@ function TeamApp() {
         {visibleTabs.map(([t, label, icon]) => (
           <button key={t} title={label} className={'nav-item' + (activeTab === t ? ' active' : '')} onClick={() => setTab(t)}><span>{icon}</span>{!collapsed && label}</button>
         ))}
-        <div style={{ marginTop: 'auto' }}>
+        <div className="sidebar-bottom">
           <div className="theme-toggle">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>☀ Light</button>
             <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
           </div>
-          <button className="nav-item" title="Profile" onClick={() => setShowProfile(!showProfile)}><span>👤</span>{!collapsed && 'Profile'}</button>
+          <button className="nav-item" title="Profile" onClick={() => { setShowProfile(!showProfile); document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>{!collapsed && 'Profile'}</button>
           <button className="nav-item" title="Logout" onClick={() => supabase.auth.signOut()}><span>↩</span>{!collapsed && 'Logout'}</button>
           <div className="user-chip">
             <div className="avatar">{(profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>
