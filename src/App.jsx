@@ -39,6 +39,9 @@ function ProjectMeta({ proj }) {
   </div>);
 }
 
+const DEPARTMENTS = ['Sales Department', 'Design Department', 'Technical Design Department',
+  'Procurement Department', 'Production Department', 'Execution Department', 'Team Head'];
+
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['quotation', 'Quotation', '✎'],
   ['documents', 'Documents', '🗂'], ['technical', 'Technical Design', '✎'], ['payments', 'Payments', '₹'],
@@ -133,6 +136,7 @@ function TeamApp() {
   const [notifState, setNotifState] = useState(() => { try { return JSON.parse(localStorage.getItem('ji-notifs') || '{"read":[],"deleted":[]}'); } catch { return { read: [], deleted: [] }; } });
   const saveNotifState = (next) => { setNotifState(next); localStorage.setItem('ji-notifs', JSON.stringify(next)); };
   const [showProfile, setShowProfile] = useState(false);
+  const [editProfile, setEditProfile] = useState(null);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ji-sidebar') === '1');
   const notifRef = useRef(null);
   useEffect(() => { if (!showNotifications) return; const close = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); }; document.addEventListener('mousedown', close); document.addEventListener('touchstart', close); return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [showNotifications]);
@@ -248,14 +252,14 @@ function TeamApp() {
           <button className="collapse-btn" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => { const v = !collapsed; setCollapsed(v); localStorage.setItem('ji-sidebar', v ? '1' : '0'); }}>{collapsed ? '›' : '‹'}</button></div>
         {visibleTabs.map(([t, label, icon]) => (
-          <button key={t} title={label} className={'nav-item' + (activeTab === t ? ' active' : '')} onClick={() => setTab(t)}><span>{icon}</span>{!collapsed && label}</button>
+          <button key={t} title={label} className={'nav-item' + (!showProfile && activeTab === t ? ' active' : '')} onClick={() => { setShowProfile(false); setTab(t); }}><span>{icon}</span>{!collapsed && label}</button>
         ))}
         <div className="sidebar-bottom">
           <div className="theme-toggle">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>☀ Light</button>
             <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
           </div>
-          <button className="nav-item" title="Profile" onClick={() => { setShowProfile(!showProfile); document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>{!collapsed && 'Profile'}</button>
+          <button className={'nav-item' + (showProfile ? ' active' : '')} title="Profile" onClick={() => { setShowProfile(true); document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>{!collapsed && 'Profile'}</button>
           <button className="nav-item" title="Logout" onClick={() => supabase.auth.signOut()}><span>↩</span>{!collapsed && 'Logout'}</button>
           <div className="user-chip">
             <div className="avatar">{(profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>
@@ -266,7 +270,7 @@ function TeamApp() {
       </aside>
       <main className="main">
         <div className="topbar">
-          <b style={{ fontSize: 18 }}>{TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard'}</b>
+          <b style={{ fontSize: 18 }}>{showProfile ? 'Profile' : (TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard')}</b>
           <div style={{ position: 'relative' }} ref={notifRef}>
             <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}</button>
             {showNotifications && <div className="notif-panel" style={{ padding: 0, width: 'min(430px,92vw)', maxHeight: '78vh' }}>
@@ -335,26 +339,44 @@ function TeamApp() {
               <small>PROFILE</small>
               <h1><span className="chip">{initials}</span> {profile?.full_name || 'Niranjan Jogur'}</h1>
               <p>{session.user.email}</p>
-              <span className="chip">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span><span className="chip">Jogur Interior</span>
+              <span className="chip">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span><span className="chip">{perms.department || 'Jogur Interior'}</span>
               <p>● Email verified · member since {profile?.created_at ? fmtDate(profile.created_at) : '—'}</p>
               <div style={{ display: 'flex', gap: 34, flexWrap: 'wrap' }}>
                 <span><b style={{ fontSize: 32 }}>{myProjects.length}</b><br /><small>Project teams</small></span>
                 <span><b style={{ fontSize: 32 }}>{modules.length}</b><br /><small>Modules open to you</small></span>
               </div>
-              <button className="btn" style={{ float: 'right' }} onClick={() => setShowProfile(false)}>✕ Close profile</button>
+              <button className="btn" style={{ position: 'absolute', top: 22, right: 22, background: '#fff', color: '#111', border: 'none', borderRadius: 99, padding: '10px 20px' }}
+                onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '' })}>✎ Edit profile</button>
+              <div style={{ position: 'absolute', right: 22, bottom: 22, background: 'rgba(20,16,14,.88)', borderRadius: 18, padding: '16px 20px', display: 'flex', gap: 18, alignItems: 'center', color: '#fff' }}>
+                <span style={{ width: 74, height: 74, borderRadius: '50%', display: 'grid', placeItems: 'center', textAlign: 'center',
+                  background: `conic-gradient(#e91e63 ${Math.round(modules.length / TABS.length * 360)}deg, #4a4a4a 0deg)` }}>
+                  <span style={{ width: 58, height: 58, borderRadius: '50%', background: '#241f1c', display: 'grid', placeItems: 'center' }}>
+                    <span><b style={{ fontSize: 20 }}>{modules.length}</b><br /><small style={{ fontSize: 9 }}>OF {TABS.length}</small></span>
+                  </span>
+                </span>
+                <span><small style={{ letterSpacing: 1.2, opacity: .75 }}>MODULE ACCESS</small><br />
+                  <b>{modules.length} of {TABS.length} modules</b><br />
+                  <small>● Open to you&nbsp;&nbsp;<b>{modules.length}</b><br />● Not assigned&nbsp;&nbsp;<b>{TABS.length - modules.length}</b></small></span>
+              </div>
             </div>
 
             <div className="card" style={{ marginTop: 16 }}>
-              <small className="muted">INTRODUCTION</small><h2 style={{ marginTop: 2 }}>About</h2>
-              <p className="muted">A short introduction visible to your team</p>
-              <p>{isAdmin ? 'Founder, Jogur Interior — interior design & construction, Bengaluru.' : 'Team member, Jogur Interior.'}</p>
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
+                <span><small className="muted">INTRODUCTION</small><h2 style={{ marginTop: 2 }}>About</h2>
+                <p className="muted">A short introduction visible to your team</p></span>
+                <button className="btn" style={{ borderRadius: 99, padding: '8px 18px' }}
+                  onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '' })}>✎ Edit</button>
+              </div>
+              {perms.bio
+                ? <p>{perms.bio}</p>
+                : <p className="muted" style={{ border: '1px dashed var(--border)', borderRadius: 12, padding: '14px 16px' }}>No bio yet — tell your team about yourself.</p>}
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
               <div className="card">
                 <small className="muted">ORGANISATION</small><h2 style={{ marginTop: 2 }}>Your team</h2>
                 <p className="muted">Who you work with and who approves your requests</p>
-                <p>● Team: Jogur Interior · {isAdmin ? 'Admin' : (profile?.role || 'Team')}<br />
+                <p>● Team: {perms.department || 'Jogur Interior'}<br />
                    ● Manager: {isAdmin ? '— (you are Admin)' : 'Niranjan Jogur'}</p>
                 <h3>Your projects</h3>
                 {myProjects.length ? myProjects.map((x) => <p key={x.id}>📁 <b>{x.client_name}</b> <span className="muted">{x.quotation_no} · {projStatus(x)}</span></p>)
@@ -364,12 +386,12 @@ function TeamApp() {
                 <small className="muted">REACH</small><h2 style={{ marginTop: 2 }}>Contact</h2>
                 <p className="muted">How your team can reach you</p>
                 <p>✉ Email <span className="chip">Verified</span><br /><b>{session.user.email}</b><br /><small className="muted">Synced from your sign-in account</small></p>
-                <p>📞 Phone<br /><b>{isAdmin ? '+91 96066 57028' : 'Not provided'}</b></p>
+                <p>📞 Phone<br /><b>{perms.phone || (isAdmin ? '+91 96066 57028' : 'Not provided')}</b></p>
               </div>
               <div className="card">
                 <small className="muted">PERMISSIONS</small><h2 style={{ marginTop: 2 }}>Role &amp; access</h2>
                 <p>Role <span className="chip" style={{ float: 'right' }}>{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span></p>
-                <p>Department <b style={{ float: 'right' }}>Jogur Interior</b></p>
+                <p>Department <b style={{ float: 'right' }}>{perms.department || (isAdmin ? 'Admin — Jogur Interior' : 'Not assigned')}</b></p>
                 <p>Member since <b style={{ float: 'right' }}>{profile?.created_at ? fmtDate(profile.created_at) : '—'}</b></p>
                 <h3>Module access <small className="muted">{modules.length} open</small></h3>
                 <div className="row">{modules.map(([t, label]) => <span key={t} className="chip">✓ {label}</span>)}</div>
@@ -387,10 +409,38 @@ function TeamApp() {
             </div>
           </div>);
         })()}
+        {editProfile && (
+          <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 140, display: 'grid', placeItems: 'center', padding: 16 }}
+            onClick={() => setEditProfile(null)}>
+            <div className="card" style={{ width: 'min(520px,100%)' }} onClick={(e) => e.stopPropagation()}>
+              <div className="spread"><h2 style={{ margin: 0 }}>Edit profile</h2>
+                <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditProfile(null)}>✕</button></div>
+              <p className="muted">Update how your name, phone, and bio appear across the app.</p>
+              <label>Name</label>
+              <input value={editProfile.name} onChange={(e) => setEditProfile({ ...editProfile, name: e.target.value })} />
+              <label style={{ marginTop: 14 }}>Phone</label>
+              <input value={editProfile.phone} placeholder="Optional"
+                onChange={(e) => setEditProfile({ ...editProfile, phone: e.target.value })} />
+              <label style={{ marginTop: 14 }}>Bio <span style={{ float: 'right' }}>{editProfile.bio.length}/2000</span></label>
+              <textarea rows={4} maxLength={2000} value={editProfile.bio} placeholder="Tell your team about yourself"
+                onChange={(e) => setEditProfile({ ...editProfile, bio: e.target.value })} />
+              <div className="row" style={{ marginTop: 20, justifyContent: 'flex-end' }}>
+                <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setEditProfile(null)}>Cancel</button>
+                <button className="btn primary" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={async () => {
+                  const { error } = await supabase.from('profiles').update({
+                    full_name: editProfile.name.trim() || profile?.full_name,
+                    permissions: { ...(profile?.permissions || {}), phone: editProfile.phone.trim(), bio: editProfile.bio.trim() },
+                  }).eq('id', session.user.id);
+                  if (error) setError(error.message);
+                  else { setEditProfile(null); setNotice('Profile saved.'); loadData(); }
+                }}>Save changes</button>
+              </div>
+            </div>
+          </div>)}
         {(notice || error) && <div className={'toast ' + (error ? 'toast-error' : '')}>
           <span>{error || notice}</span>
           <button onClick={() => { setNotice(''); setError(''); }}>✕</button></div>}
-        {loading ? <p>Loading your projects…</p> : <>
+        {!showProfile && (loading ? <p>Loading your projects…</p> : <>
           {activeTab === 'dashboard' && <Dashboard {...ctx} />}
           {activeTab === 'savedProjects' && <SavedProjects {...ctx} />}
           {activeTab === 'quotation' && <Quotation {...ctx} />}
@@ -402,13 +452,13 @@ function TeamApp() {
           {activeTab === 'phases' && <Phases key={'phases-' + tabNonce} {...ctx} />}
           {activeTab === 'issues' && <Issues key={'issues-' + tabNonce} {...ctx} />}
           {activeTab === 'team' && isAdmin && <Team {...ctx} />}
-        </>}
+        </>)}
       </main>
       <nav className="bottom-nav">
         {visibleTabs.map(([t, label, icon]) => (
-          <button key={t} className={activeTab === t ? 'active' : ''} onClick={() => setTab(t)}><span>{icon}</span>{label.replace('Saved ', '').replace('My Rate ', 'Rate ')}</button>
+          <button key={t} className={!showProfile && activeTab === t ? 'active' : ''} onClick={() => { setShowProfile(false); setTab(t); }}><span>{icon}</span>{label.replace('Saved ', '').replace('My Rate ', 'Rate ')}</button>
         ))}
-        <button className={showProfile ? 'active' : ''} onClick={() => { setShowProfile(!showProfile); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>Profile</button>
+        <button className={showProfile ? 'active' : ''} onClick={() => { setShowProfile(true); document.querySelector('.main')?.scrollTo({ top: 0 }); }}><span>👤</span>Profile</button>
       </nav>
     </div>
   );
@@ -1565,6 +1615,8 @@ function Team({ data, loadData, setNotice, setError }) {
       <div className="card" key={p.id}>
         <h3>{p.full_name || p.email}</h3>
         <p className="muted">{p.email}<br />{p.is_admin ? 'Admin — full access' : p.role} · {p.is_active === false ? 'Inactive' : 'Active'}</p>
+        <p><span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
+          {p.permissions?.department || 'Department not assigned'}</span></p>
         <button className="btn primary" onClick={() => setEditing(JSON.parse(JSON.stringify(p)))}>Edit permissions</button>
       </div>))}</div>
 
@@ -1574,8 +1626,15 @@ function Team({ data, loadData, setNotice, setError }) {
         <div><label>Full name</label><input value={editing.full_name || ''} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></div>
         <div><label>Role</label><select value={editing.role || 'Custom'} onChange={(e) => {
           const role = e.target.value;
-          setEditing({ ...editing, role, permissions: ROLE_PRESETS[role] || editing.permissions });
+          const preset = ROLE_PRESETS[role] || editing.permissions;
+          setEditing({ ...editing, role, permissions: { ...preset,
+            department: editing.permissions?.department, phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
         }}>{Object.keys(ROLE_PRESETS).map((r) => <option key={r}>{r}</option>)}</select></div>
+        <div><label>Department</label><select value={editing.permissions?.department || ''}
+          onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, department: e.target.value } })}>
+          <option value="">Select department</option>
+          {DEPARTMENTS.map((dep) => <option key={dep}>{dep}</option>)}
+        </select></div>
       </div>
       <h3>Tabs they can see</h3>
       <div className="checks">{Object.entries(TAB_LABELS).map(([k, label]) => (
