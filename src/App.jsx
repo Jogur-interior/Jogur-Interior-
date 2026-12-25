@@ -1639,11 +1639,17 @@ function Team({ data, loadData, setNotice, setError }) {
           <option value="">Select department</option>
           {DEPARTMENTS.map((dep) => <option key={dep}>{dep}</option>)}
         </select></div>
-        <div><label>Department Head / Member</label><select value={editing.permissions?.departmentPosition || 'Department Member'}
-          onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, departmentPosition: e.target.value } })}>
-          <option>Department Member</option>
-          <option>Department Head</option>
-        </select></div>
+        <div><label>Department Head / Member</label>
+          <div className="row" style={{ flexWrap: 'nowrap' }}>
+            {['Department Head', 'Department Member'].map((pos) => (
+              <button key={pos} type="button"
+                className={'btn' + ((editing.permissions?.departmentPosition || 'Department Member') === pos ? ' primary' : '')}
+                style={{ flex: 1, borderRadius: 12, padding: '13px 8px' }}
+                onClick={() => setEditing({ ...editing, permissions: { ...editing.permissions, departmentPosition: pos } })}>
+                {(editing.permissions?.departmentPosition || 'Department Member') === pos ? '● ' : '○ '}{pos}
+              </button>))}
+          </div>
+        </div>
       </div>
       <h3>Tabs they can see</h3>
       <div className="checks">{Object.entries(TAB_LABELS).map(([k, label]) => (
