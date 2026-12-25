@@ -415,8 +415,10 @@ function TeamApp() {
                     <p style={{ margin: '4px 0' }}><span style={{ color: '#f44336' }}>●</span> Team: <b>{perms.department || 'Jogur Interior'}</b>
                       {perms.department ? ` · ${perms.departmentPosition || 'Department Member'}` : ''}</p>
                     <p style={{ margin: '10px 0' }}><span style={{ color: '#e91e63' }}>●</span> Manager: <b>{managerName}</b></p>
-                    <p style={{ margin: '10px 0' }}><span style={{ color: '#ff9800' }}>●</span> Department Head: <b>{deptHeadName}</b></p>
-                    <p style={{ margin: '10px 0' }}><span style={{ color: '#9c27b0' }}>●</span> Admin: <b>{adminName}</b></p>
+                    {(isAdmin || perms.departmentPosition === 'Department Head') && <>
+                      <p style={{ margin: '10px 0' }}><span style={{ color: '#ff9800' }}>●</span> Department Head: <b>{deptHeadName}</b></p>
+                      <p style={{ margin: '10px 0' }}><span style={{ color: '#9c27b0' }}>●</span> Admin: <b>{adminName}</b></p>
+                    </>}
                     <p className="muted" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, margin: '12px 0 4px', fontSize: 13.5 }}>
                       ⇄ Approval routing is off — anyone with the approve permission can approve.</p>
                   </div>
