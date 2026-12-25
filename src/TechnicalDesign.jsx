@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
+import { jsPDF } from 'jspdf';
 import { supabase } from './lib/supabaseClient';
 import { uid, fmtDate } from './lib/utils';
 
@@ -93,6 +94,9 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const [bulkText, setBulkText] = useState('');
   const [manual, setManual] = useState({ material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 });
   const [saving, setSaving] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [rootCause, setRootCause] = useState('');
+  const [additionalReason, setAdditionalReason] = useState('');
   const fileRef = useRef(null);
 
   const editorProj = editor ? projects.find((p) => p.id === editor.projectId) : null;
@@ -109,7 +113,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
 
   function openNew() {
     setEditor({ id: null, projectId: '', isNew: true, original: null });
-    setRows([]); setBomType(''); setRequiredDate(''); setAssignee(actor);
+    setRows([]); setBomType(''); setRequiredDate(''); setAssignee(actor); setRootCause(''); setAdditionalReason(''); setDetail(null);
     setProjSearch(''); setProjOpen(false); setActionsOpen(false); setSub('boms');
     window.scrollTo({ top: 0 });
   }
@@ -118,6 +122,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     setRows((rec.rows || []).map((r) => ({ ...blankRow(), ...r })));
     setBomType(rec.type || ''); setRequiredDate(rec.required_date || '');
     setAssignee(rec.assignee || rec.created_by || actor);
+    setRootCause(rec.root_cause || ''); setAdditionalReason(rec.additional_reason || ''); setDetail(null);
     setProjSearch(''); setProjOpen(false); setActionsOpen(false); setSub('boms');
     window.scrollTo({ top: 0 });
   }
@@ -161,7 +166,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     try {
       const now = new Date().toISOString();
       const orig = editor.original;
-      const changed = orig && (JSON.stringify(orig.rows || []) !== JSON.stringify(cleanRows) || orig.type !== bomType || (orig.required_date || '') !== requiredDate);
+      const changed = orig && (JSON.stringify(orig.rows || []) !== JSON.stringify(cleanRows) || orig.type !== bomType || (orig.required_date || '') !== requiredDate || (orig.root_cause || '') !== rootCause || (orig.additional_reason || '') !== additionalReason);
       let approval = orig?.approval || null;
       let workflow = orig?.workflow || '';
       if (requestApproval) { approval = { status: 'pending', by: actor, when: now }; workflow = ''; }
@@ -176,6 +181,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         assignee: assignee || actor, created_by: orig?.created_by || actor,
         created_at: orig?.created_at || now, updated_at: now,
         version: orig?.version || '1.0', rows: cleanRows, approval, workflow,
+        root_cause: editorKind === 'Additional' ? rootCause : '', additional_reason: editorKind === 'Additional' ? additionalReason : '',
       };
       await persistRecord(editorProj, record,
         requestApproval ? `📤 ${actor} requested BOM approval for ${editorProj.client_name} (${record.code})`
@@ -200,6 +206,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       await persistRecord(proj, record, status === 'approved' ? `✅ ${actor} approved BOM ${rec.code} of ${proj.client_name}` : `❌ ${actor} rejected BOM ${rec.code} of ${proj.client_name}`);
       setNotice(status === 'approved' ? 'BOM approved ✅ Ready for procurement.' : 'BOM rejected.');
       if (editor?.id === rec.id) setEditor({ ...editor, original: { ...record, proj } });
+      if (detail?.id === rec.id && detail?.proj?.id === proj.id) setDetail({ ...record, proj });
       loadData();
     } catch (e) { setError(e.message); }
   }
@@ -268,6 +275,45 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     setRows([...rows.filter((r) => r.material?.trim()), ...imported]);
     setBulkText(''); setBulkOpen(false);
     setNotice(`${imported.length} item(s) added — tap Save BOM.`);
+  }
+  function exportBomPdf(rec) {
+    const doc = new jsPDF();
+    const rowsPdf = rec.rows || [];
+    doc.setFillColor(20, 16, 12); doc.rect(0, 0, 210, 42, 'F');
+    doc.setTextColor(201, 162, 75); doc.setFontSize(17); doc.text('JOGUR INTERIOR', 14, 17);
+    doc.setTextColor(255, 255, 255); doc.setFontSize(13); doc.text('Bill of Materials', 14, 27);
+    doc.setFontSize(10); doc.text(`${rec.code}  |  Rev ${rec.version || '1.0'}  |  ${rec.type}  |  ${rec.kind}`, 14, 35);
+    doc.setTextColor(30, 30, 30); doc.setFontSize(11);
+    let y = 54;
+    const line = (label, value) => { doc.setFont(undefined, 'bold'); doc.text(label, 14, y); doc.setFont(undefined, 'normal'); doc.text(String(value || '-'), 62, y); y += 7; };
+    line('Project', rec.proj.client_name);
+    line('Project number', rec.proj.quotation_no);
+    line('Assignee', rec.assignee || rec.created_by);
+    line('Required date', rec.required_date ? fmtDate(rec.required_date) : '-');
+    line('Approval', statusOf(rec));
+    if (rec.kind === 'Additional') { line('Root cause', rec.root_cause); line('Reason', rec.additional_reason); }
+    y += 4;
+    doc.setFillColor(38, 34, 29); doc.rect(14, y - 6, 182, 9, 'F');
+    doc.setTextColor(255, 255, 255); doc.setFontSize(9);
+    doc.text('Material', 16, y); doc.text('Size', 92, y); doc.text('Unit', 116, y); doc.text('Qty', 134, y); doc.text('Rate', 150, y); doc.text('Amount', 172, y);
+    y += 8; doc.setTextColor(30, 30, 30);
+    rowsPdf.forEach((r) => {
+      if (y > 272) { doc.addPage(); y = 20; }
+      const amt = (Number(r.qty) || 0) * (Number(r.rate) || 0);
+      doc.text(String(r.material || '').slice(0, 42), 16, y);
+      doc.text(String(r.size || '-').slice(0, 14), 92, y);
+      doc.text(String(r.unit || 'Nos'), 116, y);
+      doc.text(String(r.qty ?? ''), 134, y);
+      doc.text('Rs. ' + (Number(r.rate) || 0).toLocaleString('en-IN'), 150, y);
+      doc.text('Rs. ' + amt.toLocaleString('en-IN'), 172, y);
+      if (r.specification) { y += 5; doc.setTextColor(110, 110, 110); doc.text(String(r.specification).slice(0, 80), 16, y); doc.setTextColor(30, 30, 30); }
+      y += 8;
+    });
+    const total = rowsPdf.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0);
+    y += 4; doc.setFont(undefined, 'bold'); doc.setFontSize(12);
+    doc.text('Estimated cost: Rs. ' + total.toLocaleString('en-IN'), 14, y);
+    doc.save(`${rec.code}-${rec.proj.client_name}.pdf`);
+    setNotice('BOM PDF downloaded.');
   }
   function requireSetup() {
     if (!editorProj || !bomType) { setError('Select a project and choose a BOM type first.'); window.scrollTo({ top: 0, behavior: 'smooth' }); return false; }
@@ -404,6 +450,18 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <small className="muted">{!editorProj || !bomType ? 'Pick a project and a BOM type to see this.' : 'It is decided when you send the BOM for approval.'}</small>
           </div>
         </div>
+        {editorKind === 'Additional' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 18, marginTop: 16 }}>
+          <div><label>Root cause</label>
+            <select value={rootCause} onChange={(e) => setRootCause(e.target.value)}>
+              <option value="">Select root cause</option>
+              {['Client', 'Design change', 'Site change', 'Material shortage', 'Other'].map((x) => <option key={x}>{x}</option>)}
+            </select></div>
+          <div><label>Reason for additional BOM</label>
+            <select value={additionalReason} onChange={(e) => setAdditionalReason(e.target.value)}>
+              <option value="">Select reason</option>
+              {['Client added a room or more work', 'Design revision', 'Site measurement change', 'Damaged or missing material', 'Other'].map((x) => <option key={x}>{x}</option>)}
+            </select></div>
+        </div>}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 14, marginTop: 16 }}>
@@ -623,7 +681,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         </tr></thead><tbody>
           {filtered.length === 0 ? <tr><td colSpan="8" className="muted" style={{ textAlign: 'center', padding: 30 }}>
             No BOMs here yet. Tap <b>+ Create BOM</b> and select a project.</td></tr> :
-          filtered.slice(0, perPage).map((rec) => { const st = statusOf(rec); const late = daysLate(rec.required_date); return <tr key={rec.proj.id + rec.id}>
+          filtered.slice(0, perPage).map((rec) => { const st = statusOf(rec); const late = daysLate(rec.required_date); return <tr key={rec.proj.id + rec.id} onClick={() => setDetail(rec)} style={{ cursor: 'pointer' }} title="Click to open BOM details">
             <td><b>{rec.code}</b><br /><small className="muted">👤 {rec.assignee || rec.created_by || '—'} · Rev {rec.version || '1.0'}</small></td>
             <td><b>{rec.proj.client_name}</b><br /><small className="muted">{rec.proj.quotation_no} · {rec.proj.project_type}</small></td>
             <td>{typeChip(rec.type)}<br /><span className="chip" style={{ margin: '6px 0 0', background: 'rgba(255,152,0,.16)', color: '#ffb74d', border: 'none' }}>{rec.kind}</span></td>
@@ -631,14 +689,11 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <td>{rec.required_date ? fmtDate(rec.required_date) : '—'}
               {late > 0 && st !== 'draft' && <><br /><small style={{ color: '#ff7b72' }}>Overdue · {late} day{late === 1 ? '' : 's'} late</small></>}</td>
             <td>▤ {rec.rows?.length || 0}</td><td>{fmtDate(rec.created_at)}</td>
-            <td><button className="btn" onClick={() => openRecord(rec)}>👁 Open full BOM</button>
-              {canApprove && st === 'pending' && <span className="row" style={{ marginTop: 6 }}>
-                <button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(rec, 'rejected')}>Reject</button>
-                <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(rec, 'approved')}>Approve</button></span>}
+            <td><button className="btn" onClick={(e) => { e.stopPropagation(); setDetail(rec); }}>👁 Open full BOM</button>
               {['draft', 'rejected'].includes(st) && <span className="row" style={{ marginTop: 6 }}>
-                <button className="btn" onClick={() => requestApproval(rec)}>Request Approval</button></span>}
+                <button className="btn" onClick={(e) => { e.stopPropagation(); requestApproval(rec); }}>Request Approval</button></span>}
               {st === 'approved' && rec.workflow !== 'in_procurement' && <span className="row" style={{ marginTop: 6 }}>
-                <button className="btn" onClick={() => sendToProcurement(rec)}>Send to procurement</button></span>}
+                <button className="btn" onClick={(e) => { e.stopPropagation(); sendToProcurement(rec); }}>Send to procurement</button></span>}
             </td>
           </tr>; })}
         </tbody></table></div>
@@ -694,7 +749,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 <span className="chip" style={{ margin: 0, background: 'rgba(255,152,0,.16)', color: '#ffb74d', border: 'none' }}>{rec.kind}</span> {overdueChip(rec)}<br />
                 <small className="muted">{rec.proj.client_name} · {rec.rows?.length || 0} items · Submitted by <b>{rec.approval?.by}</b> · {fmtDate(rec.approval?.when)}{rec.required_date ? ` · Required by ${fmtDate(rec.required_date)}` : ''}</small></span>
               <span className="row">
-                <button className="btn" onClick={() => openRecord(rec)}>👁 View</button>
+                <button className="btn" onClick={() => setDetail(rec)}>👁 View</button>
                 {canApprove && <><button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(rec, 'rejected')}>⊗ Reject</button>
                 <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(rec, 'approved')}>✓ Approve</button></>}
               </span>
@@ -730,7 +785,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <button className="btn" onClick={() => setSub('boms')}>View All →</button></div>
           {records.length === 0 ? <p className="muted">No BOMs yet. Tap + New BOM.</p> :
             [...records].sort((a, b) => new Date(b.updated_at || b.created_at) - new Date(a.updated_at || a.created_at)).slice(0, 5).map((rec) => (
-              <div key={rec.proj.id + rec.id} className="spread clickable" onClick={() => openRecord(rec)}
+              <div key={rec.proj.id + rec.id} className="spread clickable" onClick={() => setDetail(rec)}
                 style={{ padding: '12px 6px', borderBottom: '1px solid var(--border)', borderRadius: 10 }}>
                 <span><b>{rec.code}</b><br /><small className="muted">{rec.proj.client_name} · {fmtDate(rec.updated_at || rec.created_at)}</small></span>
                 <span className="row">
@@ -769,5 +824,65 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <button className="card clickable" style={{ textAlign: 'left', color: 'var(--text)' }} onClick={() => setSub('master')}><b style={{ fontSize: 18 }}>▦ Master Data</b><br /><small className="muted">Categories, brands, vendors, UOMs and more</small></button>
       </div>
     </>}
+
+    {detail && (() => {
+      const rec = detail; const st = statusOf(rec); const late = daysLate(rec.required_date);
+      const dRows = rec.rows || [];
+      const costed = dRows.filter((r) => Number(r.rate) > 0);
+      const estCost = costed.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0);
+      const qByUnit = dRows.reduce((m, r) => { m[r.unit || 'Nos'] = (m[r.unit || 'Nos'] || 0) + (Number(r.qty) || 0); return m; }, {});
+      const field = (label, value) => (
+        <div style={{ padding: '14px 4px', borderBottom: '1px dashed var(--border)' }}>
+          <small className="muted" style={{ fontSize: 14 }}>{label}</small>
+          <div style={{ fontWeight: 700, fontSize: 17, marginTop: 5 }}>{value}</div>
+        </div>);
+      const dChip = (text, color, bg) => <span className="chip" style={{ margin: 0, color, background: bg || 'transparent', borderColor: color, fontWeight: 700 }}>{text}</span>;
+      return (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 14 }} onClick={() => setDetail(null)}>
+          <div className="card" style={{ width: 'min(980px,100%)', maxHeight: '94vh', overflow: 'auto', padding: 0 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ padding: '24px 28px 8px' }}>
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
+                <span><h1 style={{ margin: 0, fontSize: 30 }}>{rec.proj.client_name}</h1>
+                  <p className="muted" style={{ margin: '8px 0 0' }}>{rec.code} &nbsp;·&nbsp; Rev {rec.version || '1.0'}</p></span>
+                <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 20 }} onClick={() => setDetail(null)}>✕</button>
+              </div>
+              <div className="row" style={{ marginTop: 22 }}>
+                {dChip('Approval: ' + (st === 'pending' ? 'Pending' : st === 'approved' ? 'Approved' : st === 'rejected' ? 'Rejected' : 'Not Submitted'),
+                  st === 'approved' ? '#00c9a7' : st === 'rejected' ? '#ff7b72' : '#ffb74d', 'rgba(255,152,0,.12)')}
+                {dChip('Type: ' + rec.type, '#ff5c8a', 'rgba(233,30,99,.12)')}
+                {dChip(rec.kind, '#ffb74d', 'rgba(255,152,0,.12)')}
+                {late > 0 && st !== 'approved' && <span className="chip" style={{ margin: 0, background: '#e91e63', color: '#fff', border: 'none', fontWeight: 800 }}>⚠ Overdue</span>}
+                {late <= 0 && late >= -2 && rec.required_date && st === 'pending' && dChip('◷ Urgent', '#ffb74d', 'rgba(255,152,0,.12)')}
+                {dChip('Lifecycle: ' + (isArchived(rec.proj) ? 'Archived' : 'Active'), 'var(--muted)')}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', columnGap: 44, marginTop: 10 }}>
+                {field('Project name', rec.proj.client_name)}
+                {field('Project number', rec.proj.quotation_no)}
+                {field('Assignee', rec.assignee || rec.created_by || '—')}
+                {field('Live lines', dRows.length)}
+                {field('Quantities by unit', Object.keys(qByUnit).length ? Object.entries(qByUnit).map(([u, n]) => `${n} ${u}`).join(' · ') : 'No quantities yet')}
+                {field('Created', fmtDate(rec.created_at))}
+                {field('Required date', <span>{rec.required_date ? fmtDate(rec.required_date) : '—'} {late > 0 && st !== 'approved' && <span className="chip" style={{ margin: '0 0 0 8px', background: '#e91e63', color: '#fff', border: 'none', fontWeight: 800 }}>⚠ Overdue</span>}</span>)}
+                {rec.kind === 'Additional' && field('Root cause', rec.root_cause || '—')}
+                {rec.kind === 'Additional' && field('Reason for additional BOM', rec.additional_reason || '—')}
+              </div>
+              <div style={{ background: 'var(--card2)', borderRadius: 16, padding: '18px 20px', margin: '20px 0 24px' }}>
+                <small className="muted" style={{ fontSize: 14 }}>Estimated cost{costed.length < dRows.length ? ' (partial)' : ''}</small>
+                <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>₹{estCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{costed.length} of {dRows.length} lines costed.{costed.length < dRows.length ? ` Cost unavailable for ${dRows.length - costed.length} line${dRows.length - costed.length === 1 ? '' : 's'}; excluded from estimate.` : ''}</p>
+              </div>
+            </div>
+            <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--card)', borderTop: '1px solid var(--border)', padding: '16px 24px', justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ border: 'none', background: 'transparent', borderRadius: 99, padding: '13px 24px' }} onClick={() => setDetail(null)}>Close</button>
+              <button className="btn" style={{ borderRadius: 99, padding: '13px 24px' }} onClick={() => exportBomPdf(rec)}>⬇ Export PDF</button>
+              <button className="btn" style={{ borderRadius: 99, padding: '13px 26px', background: '#fff', color: '#111', border: 'none' }} onClick={() => openRecord(rec)}>✎ Edit</button>
+              {canApprove && st === 'pending' && <>
+                <button className="btn" style={{ borderRadius: 99, padding: '13px 26px' }} onClick={() => decide(rec, 'rejected')}>✕ Reject</button>
+                <button className="btn primary" style={{ borderRadius: 99, padding: '13px 28px' }} onClick={() => decide(rec, 'approved')}>✓ Approve</button>
+              </>}
+            </div>
+          </div>
+        </div>);
+    })()}
   </>);
 }
