@@ -1774,6 +1774,9 @@ function Team({ data, loadData, setNotice, setError }) {
             : 'Department not assigned'}</span></p>
         <button className="btn primary" onClick={() => {
           const copy = JSON.parse(JSON.stringify(p));
+          const legacyRoles = { Designer: 'Design', 'Site Supervisor': 'Execution', Accounts: 'Procurement',
+            'View Only': 'Design', 'Team Head': 'Design', 'Technical Department Head': 'Technical Design', Custom: 'Design' };
+          if (!ROLE_PRESETS[copy.role]) copy.role = legacyRoles[copy.role] || 'Design';
           copy.permissions = copy.permissions || { tabs: {}, actions: {} };
           copy.permissions.tabs = copy.permissions.tabs || {};
           const t = copy.permissions.tabs;
@@ -1789,7 +1792,7 @@ function Team({ data, loadData, setNotice, setError }) {
       <h2>Edit: {editing.email}</h2>
       <div className="form-grid">
         <div><label>Full name</label><input value={editing.full_name || ''} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></div>
-        <div><label>Role</label><select value={editing.role || 'Custom'} onChange={(e) => {
+        <div><label>Role</label><select value={editing.role || 'Design'} onChange={(e) => {
           const role = e.target.value;
           const preset = ROLE_PRESETS[role] || editing.permissions;
           setEditing({ ...editing, role, permissions: { ...preset,
