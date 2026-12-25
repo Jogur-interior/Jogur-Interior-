@@ -184,6 +184,87 @@ const DEFAULT_MANUFACTURERS = [
   ['WSQ','Wood Square',['Wood Square']],
 ].map(([code, name, brands]) => ({ code, name, description: '', country: 'India', website: '', status: 'Active',
   brands: brands.map((b) => ({ code: b, name: b, description: '' })) }));
+const DEFAULT_UOMS = [
+  ['Amp','Ampere',''],['Box','Boxes',''],['Ft','Foot',''],['Gm','Grams',''],['Kg','Kilograms',''],
+  ['Length','Length','One full standard length of a profile (e.g. 3 m skirting)'],['M','Meter',''],
+  ['Mm','Millimeter',''],['Nos','Numbers',''],['Pkts','Packets',''],['Rolls','Rolls',''],
+  ['Sets','Sets',''],['Sheets','Sheets',''],['sqft','Square Feet',''],
+].map(([code, name, description]) => ({ code, name, description, status: 'Active' }));
+function parseDimension(name) {
+  const parts = name.split(' x ');
+  return { name, length: parts[0] || '', width: parts[1] || '', thickness: parts[2] || '', description: '', status: 'Active' };
+}
+const DEFAULT_DIMENSIONS = [
+  '1.5 M x 50 M',
+  '100 Kg',
+  '100 Mm',
+  '100 Mm x 75 Mm',
+  '10 Amp',
+  '10 Ft x 4 Ft x 25 Mm',
+  '10 Mm',
+  '110 Mm',
+  '110 Mm x 300 Mm',
+  '120 Kg',
+  '120 Mm',
+  '125 Mm',
+  '12 Mm',
+  '1350 Mm x 450 Mm',
+  '1350 Mm x 600 Mm',
+  '1350 Mm x 900 Mm',
+  '13 Ft x 3 Ft',
+  '150 Kg',
+  '150 Mm',
+  '175 Kg',
+  '180 Gm',
+  '200 Kg',
+  '200 Mm',
+  '2440 Mm x 1220 Mm',
+  '20 Gm',
+  '250 Mm',
+  '20 Mm',
+  '25 Mm',
+  '225 Mm',
+  '22 Mm',
+  '25 Mm x 25 Mm',
+  '25 Mm x 6 Mm',
+  '2900 Mm x 120 Mm x 12 Mm',
+  '25 Mm x 8 Mm',
+  '300 Mm',
+  '270 Gm',
+  '30 Mm',
+  '350 Mm',
+  '400 Gm',
+  '40 Kg',
+  '400 Mm',
+  '40 Mm',
+  '450 Mm',
+  '470 Mm',
+  '500 Mm',
+  '50 Kg',
+  '50 Mm',
+  '50 Mm x 50 Mm',
+  '50 Mm x 8 Mm',
+  '550 Mm',
+  '5 Amp',
+  '600 Mm',
+  '603 Mm x 461 Mm',
+  '60 Mm',
+  '5 M',
+  '60 N',
+  '650 Mm',
+  '6 Mm',
+  '800 Mm',
+  '8 Ft x 2.5 Ft x 6 Mm',
+  '8 Ft x 4 Ft',
+  '8 Ft x 4 Ft x 1.90 Mm',
+  '8 Ft x 4 Ft x 12 Mm',
+  '8 Ft x 4 Ft x 16 Mm',
+  '8 Ft x 4 Ft x 1 Mm',
+  '8 Ft x 4 Ft x 5.4 Mm',
+  '8 Ft x 6 Ft',
+  '900 Mm',
+  '90 Mm',
+].map(parseDimension);
 const blankRow = () => ({ id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 });
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const statusOf = (rec) => rec.approval?.status || 'draft';
@@ -363,6 +444,67 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       state: ven.state || '', paymentTerms: ven.paymentTerms || 'Due on Receipt' }
       : { code: '', name: '', gst: '', pan: '', contact: '', email: '', phone: '', address: '', city: '', state: '', paymentTerms: 'Due on Receipt' });
     setVenModal({ mode, originalCode: ven?.code || null });
+  }
+  const [uomOverride, setUomOverride] = useState(null);
+  const [uomModal, setUomModal] = useState(null);
+  const [uomForm, setUomForm] = useState({ code: '', name: '', description: '' });
+  const uoms = uomOverride || adminProfile?.permissions?.master_uoms || DEFAULT_UOMS;
+  async function submitUom() {
+    const code = uomForm.code.trim(); const name = uomForm.name.trim();
+    if (!code || !name) { setError('Code and Name are required.'); return; }
+    const duplicate = uoms.some((u) => u.code.toLowerCase() === code.toLowerCase() && u.code !== uomModal.originalCode);
+    if (duplicate) { setError(`UOM code ${code} already exists.`); return; }
+    const entry = { code, name, description: uomForm.description.trim(), status: 'Active' };
+    const next = uomModal.mode === 'add' ? [...uoms, entry]
+      : uoms.map((u) => u.code === uomModal.originalCode ? entry : u);
+    if (await saveMaster('master_uoms', next, uomModal.mode === 'add' ? `UOM ${name} added ✅` : `UOM ${name} updated ✅`, setUomOverride)) setUomModal(null);
+  }
+  async function deleteUom(uom) {
+    if (!window.confirm(`Delete UOM ${uom.code} — ${uom.name}?`)) return;
+    await saveMaster('master_uoms', uoms.filter((u) => u.code !== uom.code), `UOM ${uom.name} deleted.`, setUomOverride);
+  }
+  function openUomModal(mode, uom) {
+    if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+    setUomForm(uom ? { code: uom.code, name: uom.name, description: uom.description || '' }
+      : { code: '', name: '', description: '' });
+    setUomModal({ mode, originalCode: uom?.code || null });
+  }
+  const [dimOverride, setDimOverride] = useState(null);
+  const [dimModal, setDimModal] = useState(null);
+  const blankDim = { lengthValue: '', lengthUnit: '', widthValue: '', widthUnit: '', thicknessValue: '', thicknessUnit: '', description: '' };
+  const [dimForm, setDimForm] = useState(blankDim);
+  const dimensions = dimOverride || adminProfile?.permissions?.master_dimensions || DEFAULT_DIMENSIONS;
+  function splitPart(part) {
+    const m = String(part || '').match(/^([\d.]+)\s*(.*)$/);
+    return m ? [m[1], m[2]] : ['', ''];
+  }
+  function openDimModal(mode, dim) {
+    if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+    if (dim) {
+      const [lv, lu] = splitPart(dim.length); const [wv, wu] = splitPart(dim.width); const [tv, tu] = splitPart(dim.thickness);
+      setDimForm({ lengthValue: lv, lengthUnit: lu, widthValue: wv, widthUnit: wu, thicknessValue: tv, thicknessUnit: tu, description: dim.description || '' });
+    } else setDimForm(blankDim);
+    setDimModal({ mode, originalName: dim?.name || null });
+  }
+  async function submitDimension() {
+    const part = (v, u) => (v.trim() ? `${v.trim()}${u ? ' ' + u : ''}` : '');
+    const length = part(dimForm.lengthValue, dimForm.lengthUnit);
+    const width = part(dimForm.widthValue, dimForm.widthUnit);
+    const thickness = part(dimForm.thicknessValue, dimForm.thicknessUnit);
+    if (!length) { setError('Length value is required.'); return; }
+    const name = [length, width, thickness].filter(Boolean).join(' x ');
+    const duplicate = dimensions.some((d) => d.name.toLowerCase() === name.toLowerCase() && d.name !== dimModal.originalName);
+    if (duplicate) { setError(`Dimension ${name} already exists.`); return; }
+    const entry = { name, length, width, thickness, description: dimForm.description.trim(), status: 'Active' };
+    const next = dimModal.mode === 'add' ? [...dimensions, entry]
+      : dimensions.map((d) => d.name === dimModal.originalName ? entry : d);
+    if (await saveMaster('master_dimensions', next,
+      dimModal.mode === 'add' ? `Dimension ${name} added ✅` : `Dimension ${name} updated ✅`, setDimOverride)) setDimModal(null);
+  }
+  async function deleteDimension(dim) {
+    if (!window.confirm(`Delete dimension ${dim.name}?`)) return;
+    await saveMaster('master_dimensions', dimensions.filter((d) => d.name !== dim.name),
+      `Dimension ${dim.name} deleted.`, setDimOverride);
   }
   async function submitCategory() {
     const code = catForm.code.trim(); const name = catForm.name.trim();
@@ -1088,6 +1230,44 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               <p className="muted">Tap + Add Vendor to add your first vendor.</p>
             </div>
           : <p className="muted">{vendors.length} vendors</p>}
+      </> : masterSub === 'UOMs' ? <>
+        <div className="spread" style={{ marginTop: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>Manage units of measurement</p>
+          <button className="btn primary" style={{ borderRadius: 99, padding: '12px 22px' }}
+            onClick={() => openUomModal('add', null)}>+ Add UOM</button>
+        </div>
+        <div style={{ overflowX: 'auto', marginTop: 10 }}><table><thead><tr>
+          <th>Code</th><th>Name</th><th>Description</th><th>Status</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+          <tbody>{uoms.map((uom) => <tr key={uom.code}>
+            <td>{uom.code}</td><td>{uom.name}</td><td className="muted">{uom.description || '-'}</td>
+            <td><span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'rgba(0,201,167,.14)', border: 'none', fontWeight: 700 }}>{uom.status || 'Active'}</span></td>
+            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <button title="Edit UOM" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => openUomModal('edit', uom)}>✎</button>
+              <button title="Delete UOM" style={{ background: 'none', border: 'none', color: '#ff5c8a', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => deleteUom(uom)}>🗑</button>
+            </td></tr>)}</tbody></table></div>
+        <p className="muted">{uoms.length} units of measurement</p>
+      </> : masterSub === 'Dimensions' ? <>
+        <div className="spread" style={{ marginTop: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>Manage standard dimensions with length, width, and thickness (include unit in value, e.g. "18 mm", "8 ft")</p>
+          <button className="btn primary" style={{ borderRadius: 99, padding: '12px 22px' }}
+            onClick={() => openDimModal('add', null)}>+ Add Dimension</button>
+        </div>
+        <div style={{ overflowX: 'auto', marginTop: 10 }}><table><thead><tr>
+          <th>Name</th><th>Length</th><th>Width</th><th>Thickness</th><th>Status</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+          <tbody>{dimensions.map((dim) => <tr key={dim.name}>
+            <td>{dim.name}</td><td>{dim.length || <span className="muted">-</span>}</td>
+            <td>{dim.width || <span className="muted">-</span>}</td>
+            <td>{dim.thickness || <span className="muted">-</span>}</td>
+            <td><span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'rgba(0,201,167,.14)', border: 'none', fontWeight: 700 }}>{dim.status || 'Active'}</span></td>
+            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <button title="Edit dimension" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => openDimModal('edit', dim)}>✎</button>
+              <button title="Delete dimension" style={{ background: 'none', border: 'none', color: '#ff5c8a', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => deleteDimension(dim)}>🗑</button>
+            </td></tr>)}</tbody></table></div>
+        <p className="muted">{dimensions.length} dimensions</p>
       </> : <div style={{ textAlign: 'center', padding: '42px 16px' }}>
         <div style={{ fontSize: 44, opacity: .5 }}>▦</div>
         <h3>No {masterSub.toLowerCase()} yet</h3>
@@ -1321,6 +1501,71 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             </div>
           </div>
         </div>)}
+      {uomModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setUomModal(null)}>
+          <div className="card" style={{ width: 'min(560px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{uomModal.mode === 'add' ? 'Add Unit of Measurement' : 'Edit Unit of Measurement'}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{uomModal.mode === 'add' ? 'Add a new item to your master data.' : 'Update the details of this item.'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setUomModal(null)}>✕</button>
+            </div>
+            <div style={{ marginTop: 18 }}>
+              <label>Code</label>
+              <input autoFocus value={uomForm.code} placeholder="Enter code (e.g., WD, MDF)"
+                onChange={(e) => setUomForm({ ...uomForm, code: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Name</label>
+              <input value={uomForm.name} placeholder="Enter name"
+                onChange={(e) => setUomForm({ ...uomForm, name: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Description</label>
+              <textarea rows={3} value={uomForm.description} placeholder="Enter description (optional)"
+                onChange={(e) => setUomForm({ ...uomForm, description: e.target.value })} />
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setUomModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitUom}>
+                {uomModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
+      {dimModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setDimModal(null)}>
+          <div className="card" style={{ width: 'min(560px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{dimModal.mode === 'add' ? 'Add Dimension' : 'Edit Dimension'}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{dimModal.mode === 'add' ? 'Add a new item to your master data.' : 'Update the details of this item.'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setDimModal(null)}>✕</button>
+            </div>
+            {[['Length', 'lengthValue', 'lengthUnit'], ['Width', 'widthValue', 'widthUnit'], ['Thickness', 'thicknessValue', 'thicknessUnit']].map(([label, valueKey, unitKey]) => (
+              <div key={label} style={{ marginTop: 16 }}>
+                <label>{label}</label>
+                <span className="row" style={{ flexWrap: 'nowrap' }}>
+                  <input value={dimForm[valueKey]} placeholder="Value" style={{ flex: 1 }}
+                    onChange={(e) => setDimForm({ ...dimForm, [valueKey]: e.target.value })} />
+                  <select value={dimForm[unitKey]} style={{ width: 130 }}
+                    onChange={(e) => setDimForm({ ...dimForm, [unitKey]: e.target.value })}>
+                    <option value="">Unit</option>
+                    {uoms.map((u) => <option key={u.code} value={u.code}>{u.code}</option>)}
+                    {!uoms.some((u) => u.code === dimForm[unitKey]) && dimForm[unitKey] &&
+                      <option value={dimForm[unitKey]}>{dimForm[unitKey]}</option>}
+                  </select>
+                </span>
+              </div>))}
+            <div style={{ marginTop: 16 }}>
+              <label>Description</label>
+              <textarea rows={3} value={dimForm.description} placeholder="Enter description (optional)"
+                onChange={(e) => setDimForm({ ...dimForm, description: e.target.value })} />
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setDimModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitDimension}>
+                {dimModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
     </div>}
 
     {sub === 'boms' && <div>
@@ -1514,7 +1759,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <div className="spread"><span><small className="muted">ACTIVE RECORDS BY TYPE</small><h2 style={{ margin: '2px 0' }}>Master Data Overview</h2></span>
           <button className="btn" onClick={() => setSub('master')}>Manage →</button></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginTop: 12 }}>
-          {[['Categories', categories.length, '▦'], ['Material Types', materialTypes.length, '▤'], ['Manufacturers', manufacturers.length, '🏭'], ['Brands', manufacturers.reduce((a, m) => a + (m.brands || []).length, 0), '🏷'], ['Vendors', vendors.length, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
+          {[['Categories', categories.length, '▦'], ['Material Types', materialTypes.length, '▤'], ['Manufacturers', manufacturers.length, '🏭'], ['Brands', manufacturers.reduce((a, m) => a + (m.brands || []).length, 0), '🏷'], ['Vendors', vendors.length, '🚚'], ['UOMs', uoms.length, '📐']].map(([label, n, icon]) => (
             <div key={label} className="card"><span style={{ float: 'right', opacity: .7 }}>{icon}</span><div className="big">{n}</div><span className="muted">{label}</span></div>
           ))}
         </div>
