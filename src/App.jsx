@@ -1790,8 +1790,13 @@ function Team({ data, loadData, setNotice, setError }) {
         }}>Edit permissions</button>
       </div>))}</div>
 
-    {editing && <div className="card" style={{ marginTop: 18 }}>
-      <h2>Edit: {editing.email}</h2>
+    {editing && (
+    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', zIndex: 150, display: 'grid', placeItems: 'center', padding: 16 }}
+      onClick={() => setEditing(null)}>
+    <div className="card" style={{ width: 'min(980px,100%)', maxHeight: '92vh', overflow: 'auto' }}
+      onClick={(e) => e.stopPropagation()}>
+      <div className="spread"><h2 style={{ margin: 0 }}>Edit: {editing.email}</h2>
+        <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditing(null)}>✕</button></div>
       <div className="form-grid">
         <div><label>Full name</label><input value={editing.full_name || ''} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></div>
         <div><label>Role</label><select value={editing.role || 'Designer'} onChange={(e) => {
@@ -1834,6 +1839,7 @@ function Team({ data, loadData, setNotice, setError }) {
         <button className="btn primary" onClick={() => saveProfile(editing)}>Save User</button>
         <button className="btn" onClick={() => setEditing(null)}>Cancel</button>
       </div>
-    </div>}
+    </div>
+    </div>)}
   </>);
 }
