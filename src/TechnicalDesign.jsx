@@ -124,6 +124,66 @@ const DEFAULT_MATERIAL_TYPES = [
   ['WS','Door Sensor','Electricals & Lights'],
   ['WT','Wall Trim','Surface Finishes'],
 ].map(([code, name, category]) => ({ code, name, description: '', category, status: 'Active' }));
+const DEFAULT_MANUFACTURERS = [
+  ['3M','3M',[]],
+  ['ATE','Action TESA',['Action TESA']],
+  ['ADL','ADAVANCE FLUTES',['ADV FLUTES']],
+  ['ADV','Advance Laminates',['Advance']],
+  ['AIR','Airolam Laminates',['Airolam']],
+  ['ARC','Archidply',['Archidply']],
+  ['ARI','Aristo India',['Aristo']],
+  ['Artis','Artis',['Artis']],
+  ['AXM','Aximica Laminate',['Aximica']],
+  ['BM','Blum',['Blum']],
+  ['BSH','Bosch',[]],
+  ['CEN','Century',['Century','Century Club Prime','Century Sainik / Maxima']],
+  ['CRB','Cross Bond',['Cross Bond']],
+  ['Dorby','Dorby',['Dorby']],
+  ['E3','E3',['E3']],
+  ['EB','Ebco',['Ebco','Livsmart','Zipco']],
+  ['EUR','Europa',['Europa']],
+  ['EXZ','Excluzio',['Excluzio']],
+  ['FET','Feather Laminates',['Feather']],
+  ['Galaxy','Galaxy Laminate',['Galaxy']],
+  ['GI','Ganesh Impex',['Ganesh Impex']],
+  ['GRN','Greenlam Laminates',['Greenlam']],
+  ['GREEN','Greenpanel',['Greenpanel']],
+  ['GRE','Greenply',['Greenply']],
+  ['HAF','Hafele',['Hafele']],
+  ['HRM','Harmonus',['Harmonus']],
+  ['HE','Hettich',["Blaupunkt's",'Hettich']],
+  ['Hi','Hikoki',[]],
+  ['ILA','ILAM Laminates',['ILAM']],
+  ['KAN','Kanachur',['Kanachur']],
+  ['LG','Legrand',['Legrand']],
+  ['MER','Merino',['Merino']],
+  ['MRE','Merino Laminates',['Merino Lam']],
+  ['NH','Nandini',['Nandini Hardware Fittings']],
+  ['NST','New Star',['New Star']],
+  ['NAHP','Nimmi',['Apace Exclusive Handles','Nimmi']],
+  ['Oliviya','Oliviya',['Oliviya']],
+  ['OSF','Omex Solid Surface',['Omex']],
+  ['OZ','Ozone',['Ozone']],
+  ['PH','Philips',['Philips']],
+  ['PI','Pidilite',['Fevicol','Feviseal']],
+  ['PN','Plyneer',['Plyneer']],
+  ['PMPL','PM Plus',['PM Plus']],
+  ['PS','Poins',['Poins An exclusive furniture fittings']],
+  ['RANG','Rang',[]],
+  ['RST','Red Star',['Red Star']],
+  ['RE','Rehau',['Easy Line','REHAU']],
+  ['RT','Royal Touch',['Royal Touch']],
+  ['SGB','Saint Gobain',['Saint Gobain']],
+  ['Stylam','Stylam Laminate',['Stylam']],
+  ['COR','Surfaces',[]],
+  ['TERRA','Terra',['Terra']],
+  ['TRO','Trojan',['Trojan']],
+  ['Virat Link','Virat Link',['Virat Link']],
+  ['VIR','Virgo Laminates',['Virgo']],
+  ['WI','Wipro',[]],
+  ['WSQ','Wood Square',['Wood Square']],
+].map(([code, name, brands]) => ({ code, name, description: '', country: 'India', website: '', status: 'Active',
+  brands: brands.map((b) => ({ code: b, name: b, description: '' })) }));
 const blankRow = () => ({ id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 });
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const statusOf = (rec) => rec.approval?.status || 'draft';
@@ -217,6 +277,50 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     if (!window.confirm(`Delete material type ${mat.code} — ${mat.name}?`)) return;
     await saveMaster('master_material_types', materialTypes.filter((m) => m.code !== mat.code),
       `Material type ${mat.name} deleted.`, setMatOverride);
+  }
+  const [mfrOverride, setMfrOverride] = useState(null);
+  const [mfrModal, setMfrModal] = useState(null);
+  const [mfrForm, setMfrForm] = useState({ code: '', name: '', description: '', country: '', website: '' });
+  const [brandModal, setBrandModal] = useState(null); // {mode, fromCode, originalName}
+  const [brandForm, setBrandForm] = useState({ code: '', name: '', description: '', manufacturer: '' });
+  const manufacturers = mfrOverride || adminProfile?.permissions?.master_manufacturers || DEFAULT_MANUFACTURERS;
+  const saveManufacturers = (next, message) => saveMaster('master_manufacturers', next, message, setMfrOverride);
+  async function submitManufacturer() {
+    const code = mfrForm.code.trim(); const name = mfrForm.name.trim();
+    if (!code || !name) { setError('Code and Name are required.'); return; }
+    const duplicate = manufacturers.some((m) => m.code.toLowerCase() === code.toLowerCase() && m.code !== mfrModal.originalCode);
+    if (duplicate) { setError(`Manufacturer code ${code} already exists.`); return; }
+    const entry = { code, name, description: mfrForm.description.trim(), country: mfrForm.country.trim() || 'India',
+      website: mfrForm.website.trim(), status: 'Active' };
+    const next = mfrModal.mode === 'add' ? [...manufacturers, { ...entry, brands: [] }]
+      : manufacturers.map((m) => m.code === mfrModal.originalCode ? { ...m, ...entry } : m);
+    if (await saveManufacturers(next, mfrModal.mode === 'add' ? `Manufacturer ${name} added ✅` : `Manufacturer ${name} updated ✅`)) setMfrModal(null);
+  }
+  async function deleteManufacturer(mfr) {
+    if (!window.confirm(`Delete manufacturer ${mfr.code} — ${mfr.name}? Its brands will also be removed.`)) return;
+    await saveManufacturers(manufacturers.filter((m) => m.code !== mfr.code), `Manufacturer ${mfr.name} deleted.`);
+  }
+  async function submitBrand() {
+    const code = brandForm.code.trim(); const name = brandForm.name.trim();
+    if (!code || !name) { setError('Code and Name are required.'); return; }
+    if (!brandForm.manufacturer) { setError('Please select a Manufacturer.'); return; }
+    const entry = { code, name, description: brandForm.description.trim() };
+    let next = manufacturers.map((m) => ({ ...m, brands: [...(m.brands || [])] }));
+    if (brandModal.mode === 'edit') {
+      const from = next.find((m) => m.code === brandModal.fromCode);
+      if (from) from.brands = from.brands.filter((b) => b.name !== brandModal.originalName);
+    }
+    const target = next.find((m) => m.code === brandForm.manufacturer);
+    if (!target) { setError('Manufacturer not found.'); return; }
+    if (target.brands.some((b) => b.name.toLowerCase() === name.toLowerCase())) { setError(`Brand ${name} already exists for this manufacturer.`); return; }
+    target.brands.push(entry);
+    if (await saveManufacturers(next, brandModal.mode === 'add' ? `Brand ${name} added ✅` : `Brand ${name} updated ✅`)) setBrandModal(null);
+  }
+  async function deleteBrand(mfr, brand) {
+    if (!window.confirm(`Delete brand ${brand.name} from ${mfr.name}?`)) return;
+    const next = manufacturers.map((m) => m.code === mfr.code
+      ? { ...m, brands: (m.brands || []).filter((b) => b.name !== brand.name) } : m);
+    await saveManufacturers(next, `Brand ${brand.name} deleted.`);
   }
   async function submitCategory() {
     const code = catForm.code.trim(); const name = catForm.name.trim();
@@ -857,6 +961,47 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 onClick={() => deleteMaterialType(mat)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{materialTypes.length} material types</p>
+      </> : masterSub === 'Manufacturers' ? <>
+        <div className="spread" style={{ marginTop: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>Manage manufacturers and their brands</p>
+          <span className="row">
+            <button className="btn" style={{ borderRadius: 99, padding: '12px 22px' }}
+              onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+                setBrandForm({ code: '', name: '', description: '', manufacturer: '' });
+                setBrandModal({ mode: 'add', fromCode: null, originalName: null }); }}>+ Add Brand</button>
+            <button className="btn primary" style={{ borderRadius: 99, padding: '12px 22px' }}
+              onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+                setMfrForm({ code: '', name: '', description: '', country: '', website: '' });
+                setMfrModal({ mode: 'add', originalCode: null }); }}>+ Add Manufacturer</button>
+          </span>
+        </div>
+        <div style={{ overflowX: 'auto', marginTop: 10 }}><table><thead><tr>
+          <th>Code</th><th>Manufacturer</th><th>Brands</th><th>Country</th><th>Website</th><th>Status</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+          <tbody>{manufacturers.map((mfr) => <tr key={mfr.code}>
+            <td>{mfr.code}</td><td>{mfr.name}</td>
+            <td>{(mfr.brands || []).length ? <span className="row" style={{ gap: 6 }}>
+              {mfr.brands.map((b) => <span key={b.name} className="chip" style={{ margin: 0, color: '#ff5c8a', background: 'rgba(229,57,53,.14)', border: 'none' }}>
+                {b.name}
+                <button title="Edit brand" style={{ background: 'none', border: 'none', color: '#ff5c8a', cursor: 'pointer', padding: '0 2px' }}
+                  onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+                    setBrandForm({ code: b.code || b.name, name: b.name, description: b.description || '', manufacturer: mfr.code });
+                    setBrandModal({ mode: 'edit', fromCode: mfr.code, originalName: b.name }); }}>✎</button>
+                <button title="Delete brand" style={{ background: 'none', border: 'none', color: '#ff5c8a', cursor: 'pointer', padding: '0 2px' }}
+                  onClick={() => deleteBrand(mfr, b)}>🗑</button>
+              </span>)}
+            </span> : <span className="muted">No brands</span>}</td>
+            <td>{mfr.country || '-'}</td>
+            <td>{mfr.website ? <a href={mfr.website.startsWith('http') ? mfr.website : `https://${mfr.website}`} target="_blank" rel="noreferrer">{mfr.website}</a> : <span className="muted">-</span>}</td>
+            <td><span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'rgba(0,201,167,.14)', border: 'none', fontWeight: 700 }}>{mfr.status || 'Active'}</span></td>
+            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <button title="Edit manufacturer" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+                  setMfrForm({ code: mfr.code, name: mfr.name, description: mfr.description || '', country: mfr.country || '', website: mfr.website || '' });
+                  setMfrModal({ mode: 'edit', originalCode: mfr.code }); }}>✎</button>
+              <button title="Delete manufacturer" style={{ background: 'none', border: 'none', color: '#ff5c8a', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => deleteManufacturer(mfr)}>🗑</button>
+            </td></tr>)}</tbody></table></div>
+        <p className="muted">{manufacturers.length} manufacturers · {manufacturers.reduce((a, m) => a + (m.brands || []).length, 0)} brands</p>
       </> : <div style={{ textAlign: 'center', padding: '42px 16px' }}>
         <div style={{ fontSize: 44, opacity: .5 }}>▦</div>
         <h3>No {masterSub.toLowerCase()} yet</h3>
@@ -934,6 +1079,83 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setMatModal(null)}>Cancel</button>
               <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitMaterialType}>
                 {matModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
+      {mfrModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setMfrModal(null)}>
+          <div className="card" style={{ width: 'min(560px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{mfrModal.mode === 'add' ? 'Add Manufacturer' : 'Edit Manufacturer'}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{mfrModal.mode === 'add' ? 'Add a new item to your master data.' : 'Update the details of this item.'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setMfrModal(null)}>✕</button>
+            </div>
+            <div style={{ marginTop: 18 }}>
+              <label>Code</label>
+              <input autoFocus value={mfrForm.code} placeholder="Enter code (e.g., WD, MDF)"
+                onChange={(e) => setMfrForm({ ...mfrForm, code: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Name</label>
+              <input value={mfrForm.name} placeholder="Enter name"
+                onChange={(e) => setMfrForm({ ...mfrForm, name: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Description</label>
+              <textarea rows={3} value={mfrForm.description} placeholder="Enter description (optional)"
+                onChange={(e) => setMfrForm({ ...mfrForm, description: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Country</label>
+              <input value={mfrForm.country} placeholder="Enter country (e.g., India, Germany)"
+                onChange={(e) => setMfrForm({ ...mfrForm, country: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Website</label>
+              <input value={mfrForm.website} placeholder="Enter website URL (e.g., https://example.com)"
+                onChange={(e) => setMfrForm({ ...mfrForm, website: e.target.value })} />
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setMfrModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitManufacturer}>
+                {mfrModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
+      {brandModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setBrandModal(null)}>
+          <div className="card" style={{ width: 'min(560px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{brandModal.mode === 'add' ? 'Add Brand' : 'Edit Brand'}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{brandModal.mode === 'add' ? 'Add a new item to your master data.' : 'Update the details of this item.'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setBrandModal(null)}>✕</button>
+            </div>
+            <div style={{ marginTop: 18 }}>
+              <label>Code</label>
+              <input autoFocus value={brandForm.code} placeholder="Enter code (e.g., WD, MDF)"
+                onChange={(e) => setBrandForm({ ...brandForm, code: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Name</label>
+              <input value={brandForm.name} placeholder="Enter name"
+                onChange={(e) => setBrandForm({ ...brandForm, name: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Description</label>
+              <textarea rows={3} value={brandForm.description} placeholder="Enter description (optional)"
+                onChange={(e) => setBrandForm({ ...brandForm, description: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Manufacturer</label>
+              <select value={brandForm.manufacturer} onChange={(e) => setBrandForm({ ...brandForm, manufacturer: e.target.value })}>
+                <option value="">Select manufacturer</option>
+                {manufacturers.map((m) => <option key={m.code} value={m.code}>{m.name}</option>)}
+              </select>
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setBrandModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitBrand}>
+                {brandModal.mode === 'add' ? 'Create' : 'Update'}</button>
             </div>
           </div>
         </div>)}
@@ -1130,7 +1352,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <div className="spread"><span><small className="muted">ACTIVE RECORDS BY TYPE</small><h2 style={{ margin: '2px 0' }}>Master Data Overview</h2></span>
           <button className="btn" onClick={() => setSub('master')}>Manage →</button></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginTop: 12 }}>
-          {[['Categories', categories.length, '▦'], ['Material Types', materialTypes.length, '▤'], ['Manufacturers', 0, '🏭'], ['Brands', 0, '🏷'], ['Vendors', 0, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
+          {[['Categories', categories.length, '▦'], ['Material Types', materialTypes.length, '▤'], ['Manufacturers', manufacturers.length, '🏭'], ['Brands', manufacturers.reduce((a, m) => a + (m.brands || []).length, 0), '🏷'], ['Vendors', 0, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
             <div key={label} className="card"><span style={{ float: 'right', opacity: .7 }}>{icon}</span><div className="big">{n}</div><span className="muted">{label}</span></div>
           ))}
         </div>
