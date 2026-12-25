@@ -147,7 +147,7 @@ function TeamApp() {
   const perms = isAdmin
     ? { ...(profile?.permissions || {}),
         tabs: { dashboard: true, savedProjects: true, quotation: true, documents: true, technical: true, design: true, bom: true, payments: true, tasks: true, phases: true, issues: true, rateLibrary: true, team: true },
-        actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true, approveBom: true, editBom: true, manageTeam: true, archiveProjects: true, editTasks: true, whatsappClient: true } }
+        actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true, approveBom: true, editBom: true, viewBom: true, manageTeam: true, archiveProjects: true, editTasks: true, whatsappClient: true } }
     : (profile?.permissions || DEFAULT_PERMISSIONS);
   const canTab = (t) => {
     if (isAdmin) return true;
@@ -1739,7 +1739,7 @@ const TAB_LABELS = { dashboard: 'Dashboard', savedProjects: 'Projects', quotatio
   rateLibrary: 'My Rate Library', team: 'Team' };
 const ACTION_LABELS = { viewQuotation: 'View quotation', editQuotation: 'Edit quotation', createClientLink: 'Create client link',
   download: 'Download PDF/files', upload: 'Upload files', delete: 'Delete', editPayments: 'Add/Edit payments', editRates: 'Edit rates',
-  approveBom: 'Approve / Reject BOM', editBom: 'Create / Edit BOM', manageTeam: 'Manage team access',
+  approveBom: 'Approve / Reject BOM', editBom: 'Create / Edit BOM', viewBom: 'View BOM', manageTeam: 'Manage team access',
   archiveProjects: 'Archive projects', editTasks: 'Add/Edit tasks, phases & issues', whatsappClient: 'WhatsApp client messages' };
 
 function Team({ data, loadData, setNotice, setError }) {
