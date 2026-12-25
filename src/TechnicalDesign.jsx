@@ -95,6 +95,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const [manual, setManual] = useState({ material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 });
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [rowMenu, setRowMenu] = useState(null); // {rec, top, left}
   const [rootCause, setRootCause] = useState('');
   const [additionalReason, setAdditionalReason] = useState('');
   const fileRef = useRef(null);
@@ -231,6 +232,36 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     } catch (e) { setError(e.message); }
   }
 
+  async function deleteRecord(rec) {
+    if (!isAdmin) { setError('Only Admin can delete a BOM.'); return; }
+    if (!window.confirm(`Delete BOM ${rec.code} for ${rec.proj.client_name}? This cannot be undone.`)) return;
+    try {
+      const proj = rec.proj;
+      const remaining = recordsFor(proj).filter((r) => r.id !== rec.id).map(({ proj: _p, legacy: _l, ...r }) => r);
+      const last = remaining[remaining.length - 1];
+      const activity = [...(proj.data?.activity || []), { id: uid(), text: `🗑 ${actor} deleted BOM ${rec.code} of ${proj.client_name}`, when: new Date().toISOString() }].slice(-50);
+      const nextData = { ...proj.data, bom_list: remaining, activity, updated_by_name: actor,
+        bom_approval: last?.approval || { status: 'draft', by: actor, when: new Date().toISOString() },
+        bom_meta: last ? { type: last.type, kind: last.kind, required_date: last.required_date, assignee: last.assignee, created_by: last.created_by, version: last.version } : {} };
+      const { error } = await supabase.from('projects').update({ data: nextData, updated_at: new Date().toISOString() }).eq('id', proj.id);
+      if (error) throw error;
+      const f = folderOf(proj);
+      if (f) {
+        const mirrorRows = remaining.flatMap((r) => (r.rows || []).map((row) => ({ ...row, bom_code: r.code, bom_type: r.type })));
+        const existingBom = data.boms.find((x) => x.folder_id === f.id);
+        if (existingBom) {
+          const res = remaining.length
+            ? await supabase.from('boms').update({ rows: mirrorRows, updated_at: new Date().toISOString() }).eq('id', existingBom.id)
+            : await supabase.from('boms').delete().eq('id', existingBom.id);
+          if (res.error) throw res.error;
+        }
+      }
+      setRowMenu(null);
+      if (detail?.id === rec.id) setDetail(null);
+      setNotice(`BOM ${rec.code} deleted.`);
+      loadData();
+    } catch (e) { setError(e.message || 'Could not delete BOM.'); }
+  }
   function exportExcel() {
     const clean = rows.filter((r) => r.material?.trim());
     if (!clean.length) { setError('No items to export yet. Save your changes before exporting.'); return; }
@@ -689,7 +720,15 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <td>{rec.required_date ? fmtDate(rec.required_date) : '—'}
               {late > 0 && st !== 'draft' && <><br /><small style={{ color: '#ff7b72' }}>Overdue · {late} day{late === 1 ? '' : 's'} late</small></>}</td>
             <td>▤ {rec.rows?.length || 0}</td><td>{fmtDate(rec.created_at)}</td>
-            <td><button className="btn" onClick={(e) => { e.stopPropagation(); setDetail(rec); }}>👁 Open full BOM</button>
+            <td><span className="row" style={{ flexWrap: 'nowrap' }}>
+              <button className="btn" onClick={(e) => { e.stopPropagation(); setDetail(rec); }}>👁 Open full BOM</button>
+              {(st !== 'approved' || isAdmin) && <button className="dots" title="More options" onClick={(e) => {
+                e.stopPropagation();
+                const r = e.currentTarget.getBoundingClientRect();
+                setRowMenu(rowMenu?.rec?.id === rec.id && rowMenu?.rec?.proj?.id === rec.proj.id ? null
+                  : { rec, top: Math.min(r.bottom + 6, window.innerHeight - 140), left: Math.max(10, r.right - 190) });
+              }}>⋮</button>}
+              </span>
               {['draft', 'rejected'].includes(st) && <span className="row" style={{ marginTop: 6 }}>
                 <button className="btn" onClick={(e) => { e.stopPropagation(); requestApproval(rec); }}>Request Approval</button></span>}
               {st === 'approved' && rec.workflow !== 'in_procurement' && <span className="row" style={{ marginTop: 6 }}>
@@ -825,6 +864,16 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       </div>
     </>}
 
+
+    {rowMenu && <>
+      <div style={{ position: 'fixed', inset: 0, zIndex: 125 }} onClick={() => setRowMenu(null)} />
+      <div className="card-menu-list" style={{ position: 'fixed', top: rowMenu.top, left: rowMenu.left, zIndex: 126, minWidth: 190 }}>
+        {statusOf(rowMenu.rec) !== 'approved' &&
+          <button onClick={() => { const rec = rowMenu.rec; setRowMenu(null); openRecord(rec); }}>✎ Edit BOM</button>}
+        {isAdmin &&
+          <button className="danger-text" onClick={() => deleteRecord(rowMenu.rec)}>🗑 Delete BOM</button>}
+      </div>
+    </>}
     {detail && (() => {
       const rec = detail; const st = statusOf(rec); const late = daysLate(rec.required_date);
       const dRows = rec.rows || [];
@@ -875,7 +924,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--card)', borderTop: '1px solid var(--border)', padding: '16px 24px', justifyContent: 'flex-end' }}>
               <button className="btn" style={{ border: 'none', background: 'transparent', borderRadius: 99, padding: '13px 24px' }} onClick={() => setDetail(null)}>Close</button>
               <button className="btn" style={{ borderRadius: 99, padding: '13px 24px' }} onClick={() => exportBomPdf(rec)}>⬇ Export PDF</button>
-              <button className="btn" style={{ borderRadius: 99, padding: '13px 26px', background: '#fff', color: '#111', border: 'none' }} onClick={() => openRecord(rec)}>✎ Edit</button>
+              {st !== 'approved' && <button className="btn" style={{ borderRadius: 99, padding: '13px 26px', background: '#fff', color: '#111', border: 'none' }} onClick={() => openRecord(rec)}>✎ Edit</button>}
               {canApprove && st === 'pending' && <>
                 <button className="btn" style={{ borderRadius: 99, padding: '13px 26px' }} onClick={() => decide(rec, 'rejected')}>✕ Reject</button>
                 <button className="btn primary" style={{ borderRadius: 99, padding: '13px 28px' }} onClick={() => decide(rec, 'approved')}>✓ Approve</button>
