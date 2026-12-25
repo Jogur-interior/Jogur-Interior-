@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import { supabase } from './lib/supabaseClient';
@@ -734,6 +734,17 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const [projSearch, setProjSearch] = useState('');
   const [projOpen, setProjOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
+  // Clicking anywhere outside an open dropdown/menu closes it automatically.
+  useEffect(() => {
+    const closeAll = (e) => {
+      if (e.target.closest && e.target.closest('[data-popup]')) return;
+      setOpenFilter(null); setCatColsOpen(false); setViewsOpen(false);
+      setVenColsOpen(false); setRowMenu(null); setActionsOpen(false); setProjOpen(false);
+    };
+    document.addEventListener('mousedown', closeAll);
+    document.addEventListener('touchstart', closeAll);
+    return () => { document.removeEventListener('mousedown', closeAll); document.removeEventListener('touchstart', closeAll); };
+  }, []);
   const [addOpen, setAddOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkText, setBulkText] = useState('');
@@ -1059,7 +1070,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <h1 style={{ margin: 0 }}>BOM: {editor.isNew ? 'New BOM' : editor.original?.code || 'BOM'}</h1>
         <span className="row">
           <button className="btn" onClick={closeEditor}>← Back</button>
-          <span style={{ position: 'relative' }}>
+          <span data-popup style={{ position: 'relative' }}>
             <button className="btn" onClick={() => setActionsOpen(!actionsOpen)}>Actions ▾</button>
             {actionsOpen && <span className="card-menu-list" style={{ top: 50 }}>
               <button onClick={() => { setActionsOpen(false); saveEditor(false); }}>💾 Save BOM</button>
@@ -1079,10 +1090,10 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           <div style={{ position: 'relative' }}>
             <label>Project *</label>
             <button className="btn" style={{ width: '100%', textAlign: 'left', borderRadius: 99, padding: '13px 18px' }}
-              disabled={!editor.isNew} onClick={() => setProjOpen(!projOpen)}>
+              data-popup disabled={!editor.isNew} onClick={() => setProjOpen(!projOpen)}>
               {editorProj ? `${editorProj.quotation_no} — ${editorProj.client_name} (${editorProj.project_type})` : 'Select a project'} <span style={{ float: 'right' }}>⌄</span>
             </button>
-            {projOpen && editor.isNew && <div className="card" style={{ position: 'absolute', zIndex: 90, left: 0, right: 0, top: 78, padding: 10, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
+            {projOpen && editor.isNew && <div data-popup className="card" style={{ position: 'absolute', zIndex: 90, left: 0, right: 0, top: 78, padding: 10, boxShadow: '0 24px 60px rgba(0,0,0,.5)' }}>
               <input autoFocus placeholder="🔍 Search projects…" value={projSearch} onChange={(e) => setProjSearch(e.target.value)} />
               <div style={{ maxHeight: 280, overflow: 'auto', marginTop: 8 }}>
                 {projOptions.length === 0 ? <p className="muted" style={{ padding: 10 }}>No projects found. Create a quotation first.</p> :
@@ -1308,12 +1319,11 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           ['brand', 'Brand', catFilterBrand, setCatFilterBrand,
             [...new Set(allBrands)].map((b) => [b, b, catalogItems.filter((it) => it.brand === b).length])],
         ].map(([key, label, value, setter, options]) => (
-          <span key={key} style={{ position: 'relative' }}>
+          <span key={key} data-popup style={{ position: 'relative' }}>
             <button className="btn" style={{ borderRadius: 99, padding: '12px 20px', fontWeight: 700 }}
               onClick={() => { setOpenFilter(openFilter === key ? null : key); setFilterSearch(''); }}>
               {label}: {value || 'All'} ▾</button>
             {openFilter === key && <>
-              <span style={{ position: 'fixed', inset: 0, zIndex: 120 }} onClick={() => setOpenFilter(null)} />
               <span className="card-menu-list" style={{ position: 'absolute', left: 0, top: 'calc(100% + 8px)', zIndex: 121, width: 280, display: 'block', padding: 12 }}>
                 <input autoFocus placeholder={`Search ${label.toLowerCase()}…`} value={filterSearch}
                   onChange={(e) => setFilterSearch(e.target.value)} />
@@ -1418,13 +1428,12 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               {['Newest first (default)', 'Best match', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Rate: Low to High', 'Rate: High to Low']
                 .map((o) => <option key={o}>{o}</option>)}
             </select></span>
-          <span style={{ position: 'relative' }}>
+          <span data-popup style={{ position: 'relative' }}>
             <button className="btn" style={{ borderRadius: 99, padding: '12px 20px', fontWeight: 700 }}
               onClick={() => { setCatColsOpen(!catColsOpen); setViewsOpen(false); }}>
               ▥ Columns <span className="chip" style={{ margin: '0 0 0 6px', color: '#fff', background: '#e91e63', border: 'none', fontWeight: 800 }}>{catCols.length}</span>
             </button>
             {catColsOpen && <>
-              <span style={{ position: 'fixed', inset: 0, zIndex: 120 }} onClick={() => setCatColsOpen(false)} />
               <span className="card-menu-list" style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 8px)', zIndex: 121, minWidth: 230, display: 'block', padding: '10px 14px' }}>
                 <small className="muted" style={{ display: 'block', marginBottom: 8 }}>Show catalog columns</small>
                 {CATALOG_COLUMNS.map(([key, label]) => (
@@ -1436,11 +1445,10 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               </span>
             </>}
           </span>
-          <span style={{ position: 'relative' }}>
+          <span data-popup style={{ position: 'relative' }}>
             <button className="btn" style={{ borderRadius: 99, padding: '12px 20px', fontWeight: 700 }}
               onClick={() => { setViewsOpen(!viewsOpen); setCatColsOpen(false); }}>Saved views ({savedViews.length})</button>
             {viewsOpen && <>
-              <span style={{ position: 'fixed', inset: 0, zIndex: 120 }} onClick={() => setViewsOpen(false)} />
               <span className="card-menu-list" style={{ position: 'absolute', right: 0, bottom: 'calc(100% + 8px)', zIndex: 121, minWidth: 240, display: 'block', padding: '10px 14px' }}>
                 {savedViews.length === 0 && <small className="muted" style={{ display: 'block', marginBottom: 8 }}>No saved views yet.</small>}
                 {savedViews.map((view) => (
@@ -1714,12 +1722,11 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <div className="spread" style={{ marginTop: 20 }}>
           <p className="muted" style={{ margin: 0 }}>Manage your vendors. Click any row for full details.</p>
           <span className="row">
-            <span style={{ position: 'relative' }}>
+            <span data-popup style={{ position: 'relative' }}>
               <button className="btn" style={{ borderRadius: 99, padding: '12px 20px' }} onClick={() => setVenColsOpen(!venColsOpen)}>
                 ▥ Columns <span className="chip" style={{ margin: '0 0 0 6px', color: '#fff', background: '#e91e63', border: 'none', fontWeight: 800 }}>{venCols.length}</span>
               </button>
               {venColsOpen && <>
-                <span style={{ position: 'fixed', inset: 0, zIndex: 120 }} onClick={() => setVenColsOpen(false)} />
                 <span className="card-menu-list" style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 121, minWidth: 230, display: 'block', padding: '10px 14px' }}>
                   <small className="muted" style={{ display: 'block', marginBottom: 8 }}>Show vendor columns</small>
                   {VENDOR_COLUMNS.map(([key, label]) => (
@@ -2155,7 +2162,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             <td>▤ {rec.rows?.length || 0}</td><td>{fmtDate(rec.created_at)}</td>
             <td><span className="row" style={{ flexWrap: 'nowrap' }}>
               <button className="btn" onClick={(e) => { e.stopPropagation(); setDetail(rec); }}>👁 Open full BOM</button>
-              {(st !== 'approved' || isAdmin) && <button className="dots" title="More options" onClick={(e) => {
+              {(st !== 'approved' || isAdmin) && <button data-popup className="dots" title="More options" onClick={(e) => {
                 e.stopPropagation();
                 const r = e.currentTarget.getBoundingClientRect();
                 setRowMenu(rowMenu?.rec?.id === rec.id && rowMenu?.rec?.proj?.id === rec.proj.id ? null
@@ -2299,8 +2306,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
 
 
     {rowMenu && <>
-      <div style={{ position: 'fixed', inset: 0, zIndex: 125 }} onClick={() => setRowMenu(null)} />
-      <div className="card-menu-list" style={{ position: 'fixed', top: rowMenu.top, left: rowMenu.left, zIndex: 126, minWidth: 190 }}>
+      <div data-popup className="card-menu-list" style={{ position: 'fixed', top: rowMenu.top, left: rowMenu.left, zIndex: 126, minWidth: 190 }}>
         {statusOf(rowMenu.rec) !== 'approved' &&
           <button onClick={() => { const rec = rowMenu.rec; setRowMenu(null); openRecord(rec); }}>✎ Edit BOM</button>}
         {isAdmin &&
