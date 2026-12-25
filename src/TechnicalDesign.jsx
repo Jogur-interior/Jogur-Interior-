@@ -510,10 +510,10 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     ['image', 'Image'], ['sku', 'SKU'], ['name', 'Item Name'], ['article', 'Article No'],
     ['category', 'Category'], ['materialType', 'Material Type'], ['dimensions', 'Dimensions'],
     ['thickness', 'Thickness'], ['uom', 'UOM'], ['brand', 'Brand'], ['manufacturer', 'Manufacturer'],
-    ['vendor', 'Vendor'], ['rate', 'Rate ₹'], ['status', 'Status'],
+    ['vendor', 'Vendor'], ['rate', 'Rate ₹'], ['hsn', 'HSN Code'], ['status', 'Status'],
   ];
   const blankItem = { name: '', sku: '', article: '', category: '', materialType: '', brand: '', manufacturer: '',
-    vendor: '', dimensions: '', thickness: '', uom: 'Nos', rate: 0, standard: false, description: '' };
+    vendor: '', dimensions: '', thickness: '', uom: 'Nos', rate: 0, standard: false, description: '', hsn: '', favourite: false };
   const [itemOverride, setItemOverride] = useState(null);
   const [itemModal, setItemModal] = useState(null);
   const [itemForm, setItemForm] = useState(blankItem);
@@ -529,6 +529,18 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const [catFilterManufacturer, setCatFilterManufacturer] = useState('');
   const [catFilterUom, setCatFilterUom] = useState('');
   const [catFilterVendor, setCatFilterVendor] = useState('');
+  const [openFilter, setOpenFilter] = useState(null);
+  const [filterSearch, setFilterSearch] = useState('');
+  const [catFilterStatus, setCatFilterStatus] = useState('All items');
+  const [catFilterDuplicates, setCatFilterDuplicates] = useState('All items');
+  const [catFilterCompanions, setCatFilterCompanions] = useState('All items');
+  const [catFilterMissing, setCatFilterMissing] = useState('All');
+  const [dimFilters, setDimFilters] = useState({
+    length: { match: 'Exactly', unit: 'mm', value: '' },
+    width: { match: 'Exactly', unit: 'mm', value: '' },
+    thickness: { match: 'Exactly', unit: 'mm', value: '' },
+  });
+  const [itemDetail, setItemDetail] = useState(null);
   const [catSort, setCatSort] = useState('Newest first (default)');
   const [catCols, setCatCols] = useState(['image', 'sku', 'name', 'article', 'materialType', 'thickness', 'uom', 'brand', 'vendor', 'status']);
   const [catColsOpen, setCatColsOpen] = useState(false);
@@ -540,12 +552,17 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const allBrands = manufacturers.flatMap((m) => (m.brands || []).map((b) => b.name));
   function itemMatches(item, query, searchIn, match) {
     if (!query.trim()) return true;
-    const fields = { Everything: [item.name, item.sku, item.article, item.brand, item.dimensions, item.category, item.materialType],
-      Name: [item.name], SKU: [item.sku], 'Article number': [item.article], Brand: [item.brand], Dimensions: [item.dimensions] };
-    const hay = (fields[searchIn] || fields.Everything).filter(Boolean).join(' ').toLowerCase();
+    const fields = { Everything: [item.name, item.sku, item.article, item.brand, item.manufacturer, item.vendor,
+        item.description, item.materialType, item.dimensions, item.hsn, item.category],
+      'SKU / article number': [item.sku, item.article], 'Item name': [item.name], Brand: [item.brand],
+      Manufacturer: [item.manufacturer], Vendor: [item.vendor], Description: [item.description],
+      'Material type': [item.materialType], Dimensions: [item.dimensions], 'HSN code': [item.hsn] };
+    const values = (fields[searchIn] || fields.Everything).filter(Boolean).map((v) => String(v).toLowerCase());
+    const hay = values.join(' ');
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     if (match === 'Exact phrase') return hay.includes(query.toLowerCase().trim());
-    if (match === 'Any word') return words.some((w) => hay.includes(w));
+    if (match === 'Exact field value') return values.some((v) => v === query.toLowerCase().trim());
+    if (match === 'Any words') return words.some((w) => hay.includes(w));
     return words.every((w) => hay.includes(w));
   }
   const visibleItems = catalogItems
@@ -557,12 +574,54 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
     .filter((it) => !catFilterManufacturer || it.manufacturer === catFilterManufacturer)
     .filter((it) => !catFilterUom || it.uom === catFilterUom)
     .filter((it) => !catFilterVendor || it.vendor === catFilterVendor)
+    .filter((it) => catFilterStatus === 'All items' || (it.status || 'Active') === catFilterStatus)
+    .filter((it) => {
+      if (catFilterDuplicates === 'All items') return true;
+      const key = (it.sku || it.name || '').toLowerCase();
+      const count = catalogItems.filter((x) => (x.sku || x.name || '').toLowerCase() === key).length;
+      return catFilterDuplicates === 'Duplicates only' ? count > 1 : count === 1;
+    })
+    .filter((it) => catFilterCompanions === 'All items'
+      || catalogItems.filter((x) => x.materialType && x.materialType === it.materialType).length > 1)
+    .filter((it) => {
+      if (catFilterMissing === 'All') return true;
+      const field = { 'Missing SKU': 'sku', 'Missing Brand': 'brand', 'Missing Vendor': 'vendor',
+        'Missing Dimensions': 'dimensions', 'Missing Rate': 'rate', 'Missing HSN code': 'hsn' }[catFilterMissing];
+      return field ? !it[field] : true;
+    })
+    .filter((it) => {
+      const toMm = (part) => {
+        const m = String(part || '').match(/([\d.]+)\s*(mm|ft|m)?/i);
+        if (!m) return null;
+        const v = parseFloat(m[1]); const u = (m[2] || 'mm').toLowerCase();
+        return u === 'ft' ? v * 304.8 : u === 'm' ? v * 1000 : v;
+      };
+      const parts = String(it.dimensions || '').split(' x ');
+      const itemDims = { length: parts[0], width: parts[1], thickness: it.thickness || parts[2] };
+      return ['length', 'width', 'thickness'].every((key) => {
+        const f = dimFilters[key];
+        if (!f.value) return true;
+        const target = toMm(`${f.value} ${f.unit}`); const actual = toMm(itemDims[key]);
+        if (actual === null || target === null) return false;
+        if (f.match === 'At least') return actual >= target - 0.01;
+        if (f.match === 'At most') return actual <= target + 0.01;
+        return Math.abs(actual - target) < 0.6;
+      });
+    })
     .sort((a, b) => {
-      if (catSort === 'Oldest first') return (a.created_at || '').localeCompare(b.created_at || '');
-      if (catSort === 'Name A–Z') return a.name.localeCompare(b.name);
-      if (catSort === 'Name Z–A') return b.name.localeCompare(a.name);
-      if (catSort === 'Rate: Low to High') return (a.rate || 0) - (b.rate || 0);
-      if (catSort === 'Rate: High to Low') return (b.rate || 0) - (a.rate || 0);
+      const effectiveSort = catSearch.trim() && catSort === 'Newest first (default)' ? 'Best match' : catSort;
+      if (effectiveSort === 'Best match') {
+        const score = (it) => catSearch.toLowerCase().split(/\s+/).filter(Boolean)
+          .reduce((acc, w) => acc + ((it.name || '').toLowerCase().includes(w) ? 3 : 0)
+            + ((it.sku || '').toLowerCase().includes(w) ? 2 : 0)
+            + (JSON.stringify(it).toLowerCase().includes(w) ? 1 : 0), 0);
+        return score(b) - score(a);
+      }
+      if (effectiveSort === 'Oldest first') return (a.created_at || '').localeCompare(b.created_at || '');
+      if (effectiveSort === 'Name A–Z') return a.name.localeCompare(b.name);
+      if (effectiveSort === 'Name Z–A') return b.name.localeCompare(a.name);
+      if (effectiveSort === 'Rate: Low to High') return (a.rate || 0) - (b.rate || 0);
+      if (effectiveSort === 'Rate: High to Low') return (b.rate || 0) - (a.rate || 0);
       return (b.created_at || '').localeCompare(a.created_at || '');
     });
   function openItemModal(mode, item) {
@@ -586,6 +645,11 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   async function deleteItem(item) {
     if (!window.confirm(`Delete item ${item.name} from catalog?`)) return;
     await saveMaster('master_items', catalogItems.filter((it) => it.id !== item.id), `Item ${item.name} deleted.`, setItemOverride);
+  }
+  async function toggleItemField(item, field, value, message) {
+    if (!isAdmin) { setError('Only Admin can change catalog items.'); return; }
+    const next = catalogItems.map((it) => it.id === item.id ? { ...it, [field]: value } : it);
+    await saveMaster('master_items', next, message, setItemOverride);
   }
   async function importCatalogItems(file) {
     if (!isAdmin) { setError('Only Admin can import catalog items.'); return; }
@@ -612,7 +676,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           brand: pick(row, ['brand']), manufacturer: pick(row, ['manufacturer']), vendor: pick(row, ['vendor']),
           dimensions: pick(row, ['dimensions', 'dimension', 'size']), thickness: pick(row, ['thickness']),
           uom: pick(row, ['uom', 'unit']) || 'Nos', rate: Number(pick(row, ['rate', 'price', 'rate ₹'])) || 0,
-          description: pick(row, ['description', 'specification']), status: 'Active' });
+          description: pick(row, ['description', 'specification']), hsn: pick(row, ['hsn code', 'hsn']), status: 'Active' });
       });
       if (!added.length) { setError('No new items found in that file. Check the column names.'); return; }
       await saveMaster('master_items', [...catalogItems, ...added], `${added.length} items imported to catalog ✅`, setItemOverride);
@@ -1224,11 +1288,11 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
             onChange={(e) => setCatSearch(e.target.value)} /></span>
         <span style={{ flex: 1, minWidth: 150 }}><label>Search in</label>
           <select value={catSearchIn} onChange={(e) => setCatSearchIn(e.target.value)}>
-            {['Everything', 'Name', 'SKU', 'Article number', 'Brand', 'Dimensions'].map((o) => <option key={o}>{o}</option>)}
+            {['Everything', 'SKU / article number', 'Item name', 'Brand', 'Manufacturer', 'Vendor', 'Description', 'Material type', 'Dimensions', 'HSN code'].map((o) => <option key={o}>{o}</option>)}
           </select></span>
         <span style={{ flex: 1, minWidth: 150 }}><label>Match</label>
           <select value={catMatch} onChange={(e) => setCatMatch(e.target.value)}>
-            {['All words', 'Any word', 'Exact phrase'].map((o) => <option key={o}>{o}</option>)}
+            {['All words', 'Any words', 'Exact phrase', 'Exact field value'].map((o) => <option key={o}>{o}</option>)}
           </select></span>
         <label className="btn" style={{ borderRadius: 99, padding: '13px 22px', cursor: 'pointer' }}>⬆ Import Items
           <input type="file" accept=".xlsx,.xls,.csv" style={{ display: 'none' }}
@@ -1237,21 +1301,36 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           onClick={() => openItemModal('add', null)}>+ Add Item</button>
       </div>
       <div className="row" style={{ marginTop: 18, alignItems: 'flex-end' }}>
-        <select style={{ width: 'auto', borderRadius: 99, padding: '12px 18px', fontWeight: 700 }} value={catFilterCategory}
-          onChange={(e) => setCatFilterCategory(e.target.value)}>
-          <option value="">Category: All</option>
-          {categories.map((c) => <option key={c.code} value={c.name}>Category: {c.name}</option>)}
-        </select>
-        <select style={{ width: 'auto', borderRadius: 99, padding: '12px 18px', fontWeight: 700 }} value={catFilterMaterial}
-          onChange={(e) => setCatFilterMaterial(e.target.value)}>
-          <option value="">Material type: All</option>
-          {materialTypes.map((m) => <option key={m.code} value={m.name}>Material type: {m.name}</option>)}
-        </select>
-        <select style={{ width: 'auto', borderRadius: 99, padding: '12px 18px', fontWeight: 700 }} value={catFilterBrand}
-          onChange={(e) => setCatFilterBrand(e.target.value)}>
-          <option value="">Brand: All</option>
-          {[...new Set(allBrands)].map((b) => <option key={b} value={b}>Brand: {b}</option>)}
-        </select>
+        {[['category', 'Category', catFilterCategory, setCatFilterCategory,
+            categories.map((c) => [c.name, c.name, catalogItems.filter((it) => it.category === c.name).length])],
+          ['material', 'Material type', catFilterMaterial, setCatFilterMaterial,
+            materialTypes.map((m) => [m.code, m.name, catalogItems.filter((it) => it.materialType === m.name).length])],
+          ['brand', 'Brand', catFilterBrand, setCatFilterBrand,
+            [...new Set(allBrands)].map((b) => [b, b, catalogItems.filter((it) => it.brand === b).length])],
+        ].map(([key, label, value, setter, options]) => (
+          <span key={key} style={{ position: 'relative' }}>
+            <button className="btn" style={{ borderRadius: 99, padding: '12px 20px', fontWeight: 700 }}
+              onClick={() => { setOpenFilter(openFilter === key ? null : key); setFilterSearch(''); }}>
+              {label}: {value || 'All'} ▾</button>
+            {openFilter === key && <>
+              <span style={{ position: 'fixed', inset: 0, zIndex: 120 }} onClick={() => setOpenFilter(null)} />
+              <span className="card-menu-list" style={{ position: 'absolute', left: 0, top: 'calc(100% + 8px)', zIndex: 121, width: 280, display: 'block', padding: 12 }}>
+                <input autoFocus placeholder={`Search ${label.toLowerCase()}…`} value={filterSearch}
+                  onChange={(e) => setFilterSearch(e.target.value)} />
+                <span style={{ display: 'block', maxHeight: 300, overflow: 'auto', marginTop: 8 }}>
+                  {options.filter(([display, val]) => `${display} ${val}`.toLowerCase().includes(filterSearch.toLowerCase()))
+                    .map(([display, val, count]) => (
+                      <button key={val} onClick={() => { setter(val); setOpenFilter(null); }}
+                        style={{ display: 'flex', width: '100%', justifyContent: 'space-between', gap: 10, background: 'none', border: 'none',
+                          color: value === val ? '#ff5c8a' : 'var(--text)', cursor: 'pointer', padding: '8px 6px', fontSize: 14, textAlign: 'left' }}>
+                        <span>○ {display}</span><span className="muted">{count}</span>
+                      </button>))}
+                </span>
+                <button style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', padding: '8px 6px', fontSize: 13 }}
+                  onClick={() => { setter(''); setOpenFilter(null); }}>Clear {label.toLowerCase()}</button>
+              </span>
+            </>}
+          </span>))}
         <span><label>Standard</label>
           <select value={catStandard} onChange={(e) => setCatStandard(e.target.value)}>
             {['All items', 'Standard items', 'Custom items'].map((o) => <option key={o}>{o}</option>)}
@@ -1259,30 +1338,84 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <button className="btn" style={{ borderRadius: 99, padding: '12px 20px', fontWeight: 700 }}
           onClick={() => setCatMoreOpen(!catMoreOpen)}>More filters ▾</button>
       </div>
-      {catMoreOpen && <div className="row" style={{ marginTop: 14 }}>
-        <span style={{ flex: 1, minWidth: 170 }}><label>Manufacturer</label>
-          <select value={catFilterManufacturer} onChange={(e) => setCatFilterManufacturer(e.target.value)}>
-            <option value="">All manufacturers</option>
-            {manufacturers.map((m) => <option key={m.code} value={m.name}>{m.name}</option>)}
-          </select></span>
-        <span style={{ flex: 1, minWidth: 140 }}><label>UOM</label>
-          <select value={catFilterUom} onChange={(e) => setCatFilterUom(e.target.value)}>
-            <option value="">All UOMs</option>
-            {uoms.map((u) => <option key={u.code} value={u.code}>{u.code} — {u.name}</option>)}
-          </select></span>
-        <span style={{ flex: 1, minWidth: 170 }}><label>Vendor</label>
-          <select value={catFilterVendor} onChange={(e) => setCatFilterVendor(e.target.value)}>
-            <option value="">All vendors</option>
-            {vendors.map((v) => <option key={v.code} value={v.name}>{v.name}</option>)}
-          </select></span>
-        <button className="btn" onClick={() => { setCatFilterManufacturer(''); setCatFilterUom(''); setCatFilterVendor(''); }}>Clear</button>
+      {catMoreOpen && <div style={{ marginTop: 16 }}>
+        <div className="row">
+          <select style={{ width: 'auto', borderRadius: 99, padding: '12px 18px', fontWeight: 700 }} value={catFilterVendor}
+            onChange={(e) => setCatFilterVendor(e.target.value)}>
+            <option value="">Vendor: All</option>
+            {vendors.map((v) => <option key={v.code} value={v.name}>Vendor: {v.name}</option>)}
+          </select>
+          <select style={{ width: 'auto', borderRadius: 99, padding: '12px 18px', fontWeight: 700 }} value={catFilterManufacturer}
+            onChange={(e) => setCatFilterManufacturer(e.target.value)}>
+            <option value="">Manufacturer: All</option>
+            {manufacturers.map((m) => <option key={m.code} value={m.name}>Manufacturer: {m.name}</option>)}
+          </select>
+          <select style={{ width: 'auto', borderRadius: 99, padding: '12px 18px', fontWeight: 700 }} value={catFilterUom}
+            onChange={(e) => setCatFilterUom(e.target.value)}>
+            <option value="">Base UOM: All</option>
+            {uoms.map((u) => <option key={u.code} value={u.code}>Base UOM: {u.code}</option>)}
+          </select>
+          <span><label>Status</label>
+            <select value={catFilterStatus} onChange={(e) => setCatFilterStatus(e.target.value)}>
+              {['All items', 'Active', 'Inactive'].map((o) => <option key={o}>{o}</option>)}
+            </select></span>
+          <span><label>Duplicates</label>
+            <select value={catFilterDuplicates} onChange={(e) => setCatFilterDuplicates(e.target.value)}>
+              {['All items', 'Duplicates only', 'No duplicates'].map((o) => <option key={o}>{o}</option>)}
+            </select></span>
+          <span><label>Companions</label>
+            <select value={catFilterCompanions} onChange={(e) => setCatFilterCompanions(e.target.value)}>
+              {['All items', 'With companions'].map((o) => <option key={o}>{o}</option>)}
+            </select></span>
+          <span><label>Missing fields</label>
+            <select value={catFilterMissing} onChange={(e) => setCatFilterMissing(e.target.value)}>
+              {['All', 'Missing SKU', 'Missing Brand', 'Missing Vendor', 'Missing Dimensions', 'Missing Rate', 'Missing HSN code']
+                .map((o) => <option key={o}>{o}</option>)}
+            </select></span>
+        </div>
+        <div className="grid" style={{ marginTop: 16 }}>
+          {[['length', 'Length'], ['width', 'Width'], ['thickness', 'Thickness']].map(([key, label]) => (
+            <span key={key} style={{ border: '1px solid var(--border)', borderRadius: 14, padding: 14 }}>
+              <b>{label}</b>
+              <span className="row" style={{ marginTop: 10, flexWrap: 'nowrap' }}>
+                <span style={{ flex: 1 }}><label>{label.toLowerCase()} match</label>
+                  <select value={dimFilters[key].match}
+                    onChange={(e) => setDimFilters({ ...dimFilters, [key]: { ...dimFilters[key], match: e.target.value } })}>
+                    {['Exactly', 'At least', 'At most'].map((o) => <option key={o}>{o}</option>)}
+                  </select></span>
+                <span style={{ flex: 1 }}><label>{label.toLowerCase()} unit</label>
+                  <select value={dimFilters[key].unit}
+                    onChange={(e) => setDimFilters({ ...dimFilters, [key]: { ...dimFilters[key], unit: e.target.value } })}>
+                    {['mm', 'ft', 'm'].map((o) => <option key={o}>{o}</option>)}
+                  </select></span>
+              </span>
+              <input style={{ marginTop: 10 }} placeholder="Any value" value={dimFilters[key].value}
+                onChange={(e) => setDimFilters({ ...dimFilters, [key]: { ...dimFilters[key], value: e.target.value } })} />
+            </span>))}
+        </div>
+        <p className="muted" style={{ marginTop: 10 }}>Dimensions convert between units. Unless catalog values use mm; missing or unrecognized dimensions do not match. Selecting several missing fields requires all of them to be missing.</p>
       </div>}
       <div className="spread" style={{ marginTop: 20, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
-        <b>{visibleItems.length} of {catalogItems.length} items</b>
+        <span>
+          <b>{visibleItems.length} of {catalogItems.length} items</b>
+          {catSearch.trim() && <span className="row" style={{ marginTop: 8 }}>
+            <span className="chip" style={{ margin: 0 }}>Search: {catSearch}
+              <button style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', marginLeft: 6 }}
+                onClick={() => setCatSearch('')}>×</button></span>
+            <button style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer' }}
+              onClick={() => { setCatSearch(''); setCatFilterCategory(''); setCatFilterMaterial(''); setCatFilterBrand('');
+                setCatStandard('All items'); setCatFilterManufacturer(''); setCatFilterUom(''); setCatFilterVendor('');
+                setCatFilterStatus('All items'); setCatFilterDuplicates('All items'); setCatFilterCompanions('All items');
+                setCatFilterMissing('All');
+                setDimFilters({ length: { match: 'Exactly', unit: 'mm', value: '' },
+                  width: { match: 'Exactly', unit: 'mm', value: '' }, thickness: { match: 'Exactly', unit: 'mm', value: '' } }); }}>
+              Clear all</button>
+          </span>}
+        </span>
         <span className="row" style={{ alignItems: 'flex-end' }}>
           <span><label>Sort</label>
             <select value={catSort} onChange={(e) => setCatSort(e.target.value)}>
-              {['Newest first (default)', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Rate: Low to High', 'Rate: High to Low']
+              {['Newest first (default)', 'Best match', 'Oldest first', 'Name A–Z', 'Name Z–A', 'Rate: Low to High', 'Rate: High to Low']
                 .map((o) => <option key={o}>{o}</option>)}
             </select></span>
           <span style={{ position: 'relative' }}>
@@ -1329,16 +1462,44 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
         <tbody>{visibleItems.length === 0
           ? <tr><td colSpan={catCols.length + 1} className="muted" style={{ textAlign: 'center', padding: 28 }}>
-              {catalogItems.length === 0 ? 'No items in catalog yet. Tap + Add Item or Import Items.' : 'No items match your search/filters.'}</td></tr>
+              {catalogItems.length === 0
+                ? <>No items in catalog yet. Tap + Add Item or Import Items.</>
+                : <span style={{ display: 'block', padding: '18px 0' }}>
+                    <span style={{ display: 'block', fontSize: 42, opacity: .5 }}>⬡</span>
+                    <b style={{ color: 'var(--text)', fontSize: 17 }}>No items found</b>
+                    <span style={{ display: 'block', margin: '6px 0 14px' }}>Try adjusting your search or filters</span>
+                    <button className="btn" style={{ borderRadius: 99, padding: '10px 22px' }}
+                      onClick={() => { setCatSearch(''); setCatFilterCategory(''); setCatFilterMaterial(''); setCatFilterBrand(''); }}>
+                      Clear filters</button>
+                  </span>}</td></tr>
           : visibleItems.map((item) => <tr key={item.id}>
               {CATALOG_COLUMNS.filter(([key]) => catCols.includes(key)).map(([key]) => (
                 <td key={key}>{key === 'image' ? '⬡'
-                  : key === 'status' ? <span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'rgba(0,201,167,.14)', border: 'none', fontWeight: 700 }}>{item.status || 'Active'}</span>
+                  : key === 'sku' ? <span style={{ color: '#ff5c8a', fontWeight: 600 }}>{item.sku || '-'}</span>
+                  : key === 'article' ? <span style={{ color: '#ff9800', fontWeight: 600 }}>{item.article || '-'}</span>
+                  : key === 'status' ? <span className="row" style={{ flexWrap: 'nowrap', gap: 8 }}>
+                      <button title={(item.status || 'Active') === 'Active' ? 'Make Inactive' : 'Make Active'}
+                        onClick={() => toggleItemField(item, 'status', (item.status || 'Active') === 'Active' ? 'Inactive' : 'Active',
+                          `${item.name} is now ${(item.status || 'Active') === 'Active' ? 'Inactive' : 'Active'}.`)}
+                        style={{ width: 44, height: 24, borderRadius: 99, border: 'none', cursor: 'pointer', position: 'relative',
+                          background: (item.status || 'Active') === 'Active' ? '#e53935' : 'var(--card2)' }}>
+                        <span style={{ position: 'absolute', top: 3, width: 18, height: 18, borderRadius: '50%', background: '#fff',
+                          left: (item.status || 'Active') === 'Active' ? 23 : 3 }} />
+                      </button>
+                      <span style={{ color: (item.status || 'Active') === 'Active' ? '#00c9a7' : 'var(--muted)', fontWeight: 600 }}>
+                        {item.status || 'Active'}</span>
+                    </span>
                   : key === 'rate' ? (item.rate ? inr(item.rate) : <span className="muted">-</span>)
                   : (item[key] || <span className="muted">-</span>)}</td>))}
               <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                <button title="Edit item" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                <button title="View item" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 16, cursor: 'pointer', padding: '4px 6px' }}
+                  onClick={() => setItemDetail(item)}>👁</button>
+                <button title="Edit item" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 6px' }}
                   onClick={() => openItemModal('edit', item)}>✎</button>
+                <button title={item.favourite ? 'Remove favourite' : 'Mark favourite'}
+                  style={{ background: 'none', border: 'none', color: item.favourite ? '#ffc107' : 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 6px' }}
+                  onClick={() => toggleItemField(item, 'favourite', !item.favourite,
+                    item.favourite ? `${item.name} removed from favourites.` : `${item.name} marked favourite ⭐`)}>☆</button>
                 <button title="Delete item" style={{ background: 'none', border: 'none', color: '#ff5c8a', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
                   onClick={() => deleteItem(item)}>🗑</button>
               </td></tr>)}
@@ -1401,6 +1562,9 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 <select value={itemForm.uom} onChange={(e) => setItemForm({ ...itemForm, uom: e.target.value })}>
                   {uoms.map((u) => <option key={u.code} value={u.code}>{u.code} — {u.name}</option>)}
                 </select></span>
+              <span><label>HSN Code</label>
+                <input value={itemForm.hsn || ''} placeholder="Enter HSN code"
+                  onChange={(e) => setItemForm({ ...itemForm, hsn: e.target.value })} /></span>
               <span><label>Rate ₹</label>
                 <input type="number" value={itemForm.rate} placeholder="0"
                   onChange={(e) => setItemForm({ ...itemForm, rate: e.target.value })} /></span>
@@ -1419,6 +1583,33 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setItemModal(null)}>Cancel</button>
               <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitItem}>
                 {itemModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
+      {itemDetail && !itemModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setItemDetail(null)}>
+          <div className="card" style={{ width: 'min(680px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{itemDetail.name}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{itemDetail.sku || 'No SKU'} · {itemDetail.status || 'Active'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setItemDetail(null)}>✕</button>
+            </div>
+            <div className="grid" style={{ marginTop: 18 }}>
+              {[['Article No', itemDetail.article], ['Category', itemDetail.category], ['Material Type', itemDetail.materialType],
+                ['Brand', itemDetail.brand], ['Manufacturer', itemDetail.manufacturer], ['Vendor', itemDetail.vendor],
+                ['Dimensions', itemDetail.dimensions], ['Thickness', itemDetail.thickness], ['UOM', itemDetail.uom],
+                ['Rate', itemDetail.rate ? inr(itemDetail.rate) : ''], ['HSN Code', itemDetail.hsn],
+                ['Standard item', itemDetail.standard ? 'Yes' : 'No'], ['Description', itemDetail.description],
+              ].map(([label, value]) => (
+                <span key={label} style={{ border: '1px dashed var(--border)', borderRadius: 12, padding: '12px 14px' }}>
+                  <small className="muted">{label}</small>
+                  <div style={{ marginTop: 4, fontWeight: 600 }}>{value || '—'}</div>
+                </span>))}
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setItemDetail(null)}>Close</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 26px' }}
+                onClick={() => openItemModal('edit', itemDetail)}>✎ Edit</button>
             </div>
           </div>
         </div>)}
