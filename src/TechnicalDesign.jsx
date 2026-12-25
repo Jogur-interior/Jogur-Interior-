@@ -18,6 +18,112 @@ const DEFAULT_CATEGORIES = [
   ['SF','Surface Finishes',''],['SFc','Shop Floor','Shop Floor'],['SS','Sliding Shutters',''],
   ['SSM','Tubes, Pipes & Sheets',''],['STN','Stationery','Consumable'],['WD','Wood & Boards',''],
 ].map(([code, name, scope]) => ({ code, name, description: '', scope, status: 'Active' }));
+const DEFAULT_MATERIAL_TYPES = [
+  ['AB','Anchor Bolt','Fasteners'],
+  ['AEB','Acrylic Edge Banding','Edgeband'],
+  ['ANB','Angle Brackets','Fasteners'],
+  ['APB','Acrylic Prelam Board','Wood & Boards'],
+  ['ARS','Aristo','Sliding Shutters'],
+  ['ASH','Acrylic Sheet','Surface Finishes'],
+  ['BB','Block Board','Wood & Boards'],
+  ['BED','Bed Fittings','Accessories'],
+  ['BP','Barcode Printer','Shop Floor'],
+  ['BRK','Brackets','Hardware'],
+  ['BTS','Bits & Blades','Shop Floor'],
+  ['BWP','BWP Plywood','Wood & Boards'],
+  ['CAH','C Arc Handel','Handles'],
+  ['CANE','Cane','Surface Finishes'],
+  ['CC','Cabinet Connectors','Fasteners'],
+  ['CEB','Colour Edge Banding','Edgeband'],
+  ['CH','Concealed Handles','Handles'],
+  ['CHM','Chimney','Appliances'],
+  ['CL','Clamps','Plumbing'],
+  ['Cn','Corian','Solid Surface'],
+  ['COB','COB Lights','Electricals & Lights'],
+  ['CON','Consumables','Others'],
+  ['CRT','Curtain','Others'],
+  ['CS','PVC Casing','Electricals & Lights'],
+  ['DH','D Handles','Handles'],
+  ['DL','Decorative Louver','Surface Finishes'],
+  ['DLP','Decorative Lamps','Electricals & Lights'],
+  ['DP','Decorative Panels','Surface Finishes'],
+  ['DPS','Decorative Profiles & Strips','Surface Finishes'],
+  ['DR','Driver','Electricals & Lights'],
+  ['DSH','Designer Handles','Handles'],
+  ['EL','Electrical','Maintenance'],
+  ['FDM','Folding Door Mechanism','Hardware'],
+  ['FEB','Fabric Edge Banding','Edgeband'],
+  ['FH','FOLDING HANDLE','Handles'],
+  ['FLP','Flexi Ply','Wood & Boards'],
+  ['GL','Glue','Shop Floor'],
+  ['GP','Gola Profile','Handles'],
+  ['Gr','Grid Disk','Shop Consumables'],
+  ['GT','Grit Paper','Shop Floor'],
+  ['HA','Handles','Handles'],
+  ['HDH','HDHMR','Wood & Boards'],
+  ['HGB','Hanger and Brackets','Hardware'],
+  ['HI','Hinges','Hardware'],
+  ['HOB','Hob','Appliances'],
+  ['HOT','Others','Hardware'],
+  ['HW','Handel washer','Handles'],
+  ['JN','PVC Junction Box','Electricals & Lights'],
+  ['KA','Kitchen Accessories','Accessories'],
+  ['KNB','Knobs','Handles'],
+  ['LAM','Laminates','Surface Finishes'],
+  ['Lan','Lan Wire','Shop Consumables'],
+  ['LI','Lights','Electricals & Lights'],
+  ['LO','Locks','Hardware'],
+  ['LP','Light Profiles','Electricals & Lights'],
+  ['LU','Lubricants','Shop Consumables'],
+  ['LV','Levelers and Bushes','Hardware'],
+  ['MB','Marine Board','Wood & Boards'],
+  ['MCB','MCB & Switchgear','Electricals & Lights'],
+  ['MDF','Interior Grade MDF','Wood & Boards'],
+  ['MFC','Caps','Fasteners'],
+  ['MIN','Mini Fix','Fasteners'],
+  ['MRP','MR Plywood','Wood & Boards'],
+  ['MST','MS Tubes & Pipes','Tubes, Pipes & Sheets'],
+  ['NB','Nuts and Bolts','Fasteners'],
+  ['NH','Nylon Hamer','Hardware'],
+  ['NL','Nails','Fasteners'],
+  ['PA','Puja Accessories','Accessories'],
+  ['PH','Profile Handles','Handles'],
+  ['PI','PVC Connectors','Electricals & Lights'],
+  ['PM','Packing Materials','Shop Consumables'],
+  ['PMB','Prelam Marine Board','Wood & Boards'],
+  ['PMD','Prelam MDF Board','Wood & Boards'],
+  ['PPB','Prelam PB','Wood & Boards'],
+  ['PSL','Premium Sofa Legs','Hardware'],
+  ['PTO','Push-To Open Mechanism','Hardware'],
+  ['PVP','PVC Pipes','Electricals & Lights'],
+  ['QC','Quadro Channels','Hardware'],
+  ['RL','Rope Light','Electricals & Lights'],
+  ['RM','Rubberwood','Wood & Boards'],
+  ['SA','Shelf Accessories','Others'],
+  ['SC','Screws','Fasteners'],
+  ['SD','Shade Net','Shop Consumables'],
+  ['SEN','Sensor','Electricals & Lights'],
+  ['SFL','Surface Lights','Electricals & Lights'],
+  ['SKC','Skirting and Connectors','Hardware'],
+  ['SL','LED Strip Lights','Electricals & Lights'],
+  ['SP','Switch Plates','Electricals & Lights'],
+  ['SPH','Shelf Pins/Holders','Hardware'],
+  ['SST','SS Tube','Tubes, Pipes & Sheets'],
+  ['SW','Switches','Electricals & Lights'],
+  ['TC','Telescopic Channels','Hardware'],
+  ['TV','TV-Unit','Others'],
+  ['VEN','Veneer','Surface Finishes'],
+  ['VG','Ventilation Grills','Hardware'],
+  ['WA','Wardrobe Accessories','Accessories'],
+  ['WDH','Wooden Handel','Handles'],
+  ['WDL','Wooden Legs','Others'],
+  ['WH','Wardrobe Handles','Handles'],
+  ['WP','Wall Plugs','Fasteners'],
+  ['WPR','Wallpaper','Surface Finishes'],
+  ['WR','Wires','Electricals & Lights'],
+  ['WS','Door Sensor','Electricals & Lights'],
+  ['WT','Wall Trim','Surface Finishes'],
+].map(([code, name, category]) => ({ code, name, description: '', category, status: 'Active' }));
 const blankRow = () => ({ id: uid(), material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 });
 const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const statusOf = (rec) => rec.approval?.status || 'draft';
@@ -81,14 +187,36 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   const [catForm, setCatForm] = useState({ code: '', name: '', description: '', scope: '' });
   const adminProfile = (data.profiles || []).find((x) => x.is_admin);
   const categories = catOverride || adminProfile?.permissions?.master_categories || DEFAULT_CATEGORIES;
-  async function saveCategories(next, message) {
-    if (!isAdmin) { setError('Only Admin can add, edit or delete categories.'); return false; }
+  async function saveMaster(key, next, message, setOverride) {
+    if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return false; }
     if (!adminProfile) { setError('Admin profile not found. Refresh and try again.'); return false; }
     const { error } = await supabase.from('profiles')
-      .update({ permissions: { ...(adminProfile.permissions || {}), master_categories: next } })
+      .update({ permissions: { ...(adminProfile.permissions || {}), [key]: next } })
       .eq('id', adminProfile.id);
     if (error) { setError(error.message); return false; }
-    setCatOverride(next); setNotice(message); loadData(); return true;
+    setOverride(next); setNotice(message); loadData(); return true;
+  }
+  const saveCategories = (next, message) => saveMaster('master_categories', next, message, setCatOverride);
+  const [matOverride, setMatOverride] = useState(null);
+  const [matModal, setMatModal] = useState(null);
+  const [matForm, setMatForm] = useState({ code: '', name: '', description: '', category: '' });
+  const materialTypes = matOverride || adminProfile?.permissions?.master_material_types || DEFAULT_MATERIAL_TYPES;
+  async function submitMaterialType() {
+    const code = matForm.code.trim(); const name = matForm.name.trim();
+    if (!code || !name) { setError('Code and Name are required.'); return; }
+    if (!matForm.category) { setError('Please select a Category.'); return; }
+    const duplicate = materialTypes.some((m) => m.code.toLowerCase() === code.toLowerCase() && m.code !== matModal.originalCode);
+    if (duplicate) { setError(`Material type code ${code} already exists.`); return; }
+    const entry = { code, name, description: matForm.description.trim(), category: matForm.category, status: 'Active' };
+    const next = matModal.mode === 'add' ? [...materialTypes, entry]
+      : materialTypes.map((m) => m.code === matModal.originalCode ? entry : m);
+    if (await saveMaster('master_material_types', next,
+      matModal.mode === 'add' ? `Material type ${name} added ✅` : `Material type ${name} updated ✅`, setMatOverride)) setMatModal(null);
+  }
+  async function deleteMaterialType(mat) {
+    if (!window.confirm(`Delete material type ${mat.code} — ${mat.name}?`)) return;
+    await saveMaster('master_material_types', materialTypes.filter((m) => m.code !== mat.code),
+      `Material type ${mat.name} deleted.`, setMatOverride);
   }
   async function submitCategory() {
     const code = catForm.code.trim(); const name = catForm.name.trim();
@@ -708,6 +836,27 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 onClick={() => deleteCategory(cat)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{categories.length} categories</p>
+      </> : masterSub === 'Material Types' ? <>
+        <div className="spread" style={{ marginTop: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>Manage material types within categories</p>
+          <button className="btn primary" style={{ borderRadius: 99, padding: '12px 22px' }}
+            onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+              setMatForm({ code: '', name: '', description: '', category: '' }); setMatModal({ mode: 'add', originalCode: null }); }}>+ Add Material Type</button>
+        </div>
+        <div style={{ overflowX: 'auto', marginTop: 10 }}><table><thead><tr>
+          <th>Code</th><th>Name</th><th>Category</th><th>Description</th><th>Status</th><th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+          <tbody>{materialTypes.map((mat) => <tr key={mat.code}>
+            <td>{mat.code}</td><td>{mat.name}</td><td>{mat.category}</td><td className="muted">{mat.description || '-'}</td>
+            <td><span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'rgba(0,201,167,.14)', border: 'none', fontWeight: 700 }}>{mat.status || 'Active'}</span></td>
+            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <button title="Edit material type" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => { if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+                  setMatForm({ code: mat.code, name: mat.name, description: mat.description || '', category: mat.category || '' });
+                  setMatModal({ mode: 'edit', originalCode: mat.code }); }}>✎</button>
+              <button title="Delete material type" style={{ background: 'none', border: 'none', color: '#ff5c8a', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={() => deleteMaterialType(mat)}>🗑</button>
+            </td></tr>)}</tbody></table></div>
+        <p className="muted">{materialTypes.length} material types</p>
       </> : <div style={{ textAlign: 'center', padding: '42px 16px' }}>
         <div style={{ fontSize: 44, opacity: .5 }}>▦</div>
         <h3>No {masterSub.toLowerCase()} yet</h3>
@@ -748,6 +897,43 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setCatModal(null)}>Cancel</button>
               <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitCategory}>
                 {catModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
+      {matModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setMatModal(null)}>
+          <div className="card" style={{ width: 'min(560px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{matModal.mode === 'add' ? 'Add Material Type' : 'Edit Material Type'}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{matModal.mode === 'add' ? 'Add a new item to your master data.' : 'Update the details of this item.'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setMatModal(null)}>✕</button>
+            </div>
+            <div style={{ marginTop: 18 }}>
+              <label>Code</label>
+              <input autoFocus value={matForm.code} placeholder="Enter code (e.g., WD, MDF)"
+                onChange={(e) => setMatForm({ ...matForm, code: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Name</label>
+              <input value={matForm.name} placeholder="Enter name"
+                onChange={(e) => setMatForm({ ...matForm, name: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Description</label>
+              <textarea rows={3} value={matForm.description} placeholder="Enter description (optional)"
+                onChange={(e) => setMatForm({ ...matForm, description: e.target.value })} />
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Category</label>
+              <select value={matForm.category} onChange={(e) => setMatForm({ ...matForm, category: e.target.value })}>
+                <option value="">Select category</option>
+                {categories.map((c) => <option key={c.code} value={c.name}>{c.name}</option>)}
+              </select>
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setMatModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitMaterialType}>
+                {matModal.mode === 'add' ? 'Create' : 'Update'}</button>
             </div>
           </div>
         </div>)}
@@ -944,7 +1130,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <div className="spread"><span><small className="muted">ACTIVE RECORDS BY TYPE</small><h2 style={{ margin: '2px 0' }}>Master Data Overview</h2></span>
           <button className="btn" onClick={() => setSub('master')}>Manage →</button></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginTop: 12 }}>
-          {[['Categories', categories.length, '▦'], ['Material Types', 0, '▤'], ['Manufacturers', 0, '🏭'], ['Brands', 0, '🏷'], ['Vendors', 0, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
+          {[['Categories', categories.length, '▦'], ['Material Types', materialTypes.length, '▤'], ['Manufacturers', 0, '🏭'], ['Brands', 0, '🏷'], ['Vendors', 0, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
             <div key={label} className="card"><span style={{ float: 'right', opacity: .7 }}>{icon}</span><div className="big">{n}</div><span className="muted">{label}</span></div>
           ))}
         </div>
