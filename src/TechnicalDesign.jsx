@@ -322,6 +322,48 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       ? { ...m, brands: (m.brands || []).filter((b) => b.name !== brand.name) } : m);
     await saveManufacturers(next, `Brand ${brand.name} deleted.`);
   }
+  const VENDOR_COLUMNS = [
+    ['code', 'Code'], ['name', 'Name'], ['gst', 'GST Number'], ['pan', 'PAN Number'],
+    ['contact', 'Contact Person'], ['email', 'Email'], ['phone', 'Phone'], ['address', 'Address'],
+    ['city', 'City'], ['state', 'State'], ['paymentTerms', 'Payment Terms'],
+  ];
+  const [venOverride, setVenOverride] = useState(null);
+  const [venModal, setVenModal] = useState(null);
+  const [venDetail, setVenDetail] = useState(null);
+  const [venForm, setVenForm] = useState({ code: '', name: '', gst: '', pan: '', contact: '', email: '', phone: '', address: '', city: '', state: '', paymentTerms: 'Due on Receipt' });
+  const [venCols, setVenCols] = useState(['code', 'name', 'gst', 'contact', 'phone', 'city', 'paymentTerms']);
+  const [venColsOpen, setVenColsOpen] = useState(false);
+  const vendors = venOverride || adminProfile?.permissions?.master_vendors || [];
+  const saveVendors = (next, message) => saveMaster('master_vendors', next, message, setVenOverride);
+  async function submitVendor() {
+    const name = venForm.name.trim();
+    if (!name) { setError('Vendor Name is required.'); return; }
+    let code = venForm.code.trim();
+    if (!code) {
+      const nums = vendors.map((v) => parseInt(String(v.code).replace(/\D/g, ''), 10)).filter((n) => !Number.isNaN(n));
+      code = `VEN-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`;
+    }
+    const duplicate = vendors.some((v) => v.code.toLowerCase() === code.toLowerCase() && v.code !== venModal.originalCode);
+    if (duplicate) { setError(`Vendor code ${code} already exists.`); return; }
+    const entry = { ...venForm, code, name, status: 'Active' };
+    const next = venModal.mode === 'add' ? [...vendors, entry]
+      : vendors.map((v) => v.code === venModal.originalCode ? entry : v);
+    if (await saveVendors(next, venModal.mode === 'add' ? `Vendor ${name} added ✅` : `Vendor ${name} updated ✅`)) {
+      setVenModal(null); setVenDetail(null);
+    }
+  }
+  async function deleteVendor(ven) {
+    if (!window.confirm(`Delete vendor ${ven.code} — ${ven.name}?`)) return;
+    if (await saveVendors(vendors.filter((v) => v.code !== ven.code), `Vendor ${ven.name} deleted.`)) setVenDetail(null);
+  }
+  function openVendorModal(mode, ven) {
+    if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return; }
+    setVenForm(ven ? { code: ven.code, name: ven.name, gst: ven.gst || '', pan: ven.pan || '', contact: ven.contact || '',
+      email: ven.email || '', phone: ven.phone || '', address: ven.address || '', city: ven.city || '',
+      state: ven.state || '', paymentTerms: ven.paymentTerms || 'Due on Receipt' }
+      : { code: '', name: '', gst: '', pan: '', contact: '', email: '', phone: '', address: '', city: '', state: '', paymentTerms: 'Due on Receipt' });
+    setVenModal({ mode, originalCode: ven?.code || null });
+  }
   async function submitCategory() {
     const code = catForm.code.trim(); const name = catForm.name.trim();
     if (!code || !name) { setError('Code and Name are required.'); return; }
@@ -1002,6 +1044,50 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
                 onClick={() => deleteManufacturer(mfr)}>🗑</button>
             </td></tr>)}</tbody></table></div>
         <p className="muted">{manufacturers.length} manufacturers · {manufacturers.reduce((a, m) => a + (m.brands || []).length, 0)} brands</p>
+      </> : masterSub === 'Vendors' ? <>
+        <div className="spread" style={{ marginTop: 20 }}>
+          <p className="muted" style={{ margin: 0 }}>Manage your vendors. Click any row for full details.</p>
+          <span className="row">
+            <span style={{ position: 'relative' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 20px' }} onClick={() => setVenColsOpen(!venColsOpen)}>
+                ▥ Columns <span className="chip" style={{ margin: '0 0 0 6px', color: '#fff', background: '#e91e63', border: 'none', fontWeight: 800 }}>{venCols.length}</span>
+              </button>
+              {venColsOpen && <>
+                <span style={{ position: 'fixed', inset: 0, zIndex: 120 }} onClick={() => setVenColsOpen(false)} />
+                <span className="card-menu-list" style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 121, minWidth: 230, display: 'block', padding: '10px 14px' }}>
+                  <small className="muted" style={{ display: 'block', marginBottom: 8 }}>Show vendor columns</small>
+                  {VENDOR_COLUMNS.map(([key, label]) => (
+                    <label key={key} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '6px 0', cursor: 'pointer', fontSize: 14 }}>
+                      <input type="checkbox" style={{ width: 'auto' }} checked={venCols.includes(key)}
+                        onChange={(e) => setVenCols(e.target.checked ? [...venCols, key] : venCols.filter((c) => c !== key))} />
+                      {label}
+                    </label>))}
+                </span>
+              </>}
+            </span>
+            <button className="btn primary" style={{ borderRadius: 99, padding: '12px 22px' }}
+              onClick={() => openVendorModal('add', null)}>+ Add Vendor</button>
+          </span>
+        </div>
+        <div style={{ overflowX: 'auto', marginTop: 10 }}><table><thead><tr>
+          {VENDOR_COLUMNS.filter(([key]) => venCols.includes(key)).map(([key, label]) => <th key={key}>{label}</th>)}
+          <th style={{ textAlign: 'right' }}>Actions</th></tr></thead>
+          <tbody>{vendors.map((ven) => <tr key={ven.code} onClick={() => setVenDetail(ven)} style={{ cursor: 'pointer' }}>
+            {VENDOR_COLUMNS.filter(([key]) => venCols.includes(key)).map(([key]) =>
+              <td key={key}>{ven[key] || <span className="muted">—</span>}</td>)}
+            <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <button title="Edit vendor" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={(e) => { e.stopPropagation(); openVendorModal('edit', ven); }}>✎</button>
+              <button title="Delete vendor" style={{ background: 'none', border: 'none', color: '#ff5c8a', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}
+                onClick={(e) => { e.stopPropagation(); deleteVendor(ven); }}>🗑</button>
+            </td></tr>)}</tbody></table></div>
+        {vendors.length === 0
+          ? <div style={{ textAlign: 'center', padding: '38px 16px' }}>
+              <div style={{ fontSize: 44, opacity: .5 }}>👥</div>
+              <h3>No vendors yet</h3>
+              <p className="muted">Tap + Add Vendor to add your first vendor.</p>
+            </div>
+          : <p className="muted">{vendors.length} vendors</p>}
       </> : <div style={{ textAlign: 'center', padding: '42px 16px' }}>
         <div style={{ fontSize: 44, opacity: .5 }}>▦</div>
         <h3>No {masterSub.toLowerCase()} yet</h3>
@@ -1156,6 +1242,82 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
               <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setBrandModal(null)}>Cancel</button>
               <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitBrand}>
                 {brandModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
+      {venModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setVenModal(null)}>
+          <div className="card" style={{ width: 'min(620px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{venModal.mode === 'add' ? 'Add Vendor' : 'Edit Vendor'}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{venModal.mode === 'add' ? 'Add a new vendor to your master data.' : 'Update the details of this vendor.'}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setVenModal(null)}>✕</button>
+            </div>
+            <div className="grid" style={{ marginTop: 18 }}>
+              <span><label>Code</label>
+                <input value={venForm.code} placeholder="Leave blank for auto code (VEN-001)"
+                  onChange={(e) => setVenForm({ ...venForm, code: e.target.value })} /></span>
+              <span><label>Name *</label>
+                <input autoFocus value={venForm.name} placeholder="Enter vendor name"
+                  onChange={(e) => setVenForm({ ...venForm, name: e.target.value })} /></span>
+              <span><label>GST Number</label>
+                <input value={venForm.gst} placeholder="Enter GST number"
+                  onChange={(e) => setVenForm({ ...venForm, gst: e.target.value })} /></span>
+              <span><label>PAN Number</label>
+                <input value={venForm.pan} placeholder="Enter PAN number"
+                  onChange={(e) => setVenForm({ ...venForm, pan: e.target.value })} /></span>
+              <span><label>Contact Person</label>
+                <input value={venForm.contact} placeholder="Enter contact person"
+                  onChange={(e) => setVenForm({ ...venForm, contact: e.target.value })} /></span>
+              <span><label>Phone</label>
+                <input value={venForm.phone} placeholder="Enter phone number"
+                  onChange={(e) => setVenForm({ ...venForm, phone: e.target.value })} /></span>
+              <span><label>Email</label>
+                <input value={venForm.email} placeholder="Enter email"
+                  onChange={(e) => setVenForm({ ...venForm, email: e.target.value })} /></span>
+              <span><label>City</label>
+                <input value={venForm.city} placeholder="Enter city"
+                  onChange={(e) => setVenForm({ ...venForm, city: e.target.value })} /></span>
+              <span><label>State</label>
+                <input value={venForm.state} placeholder="Enter state"
+                  onChange={(e) => setVenForm({ ...venForm, state: e.target.value })} /></span>
+              <span><label>Payment Terms</label>
+                <select value={venForm.paymentTerms} onChange={(e) => setVenForm({ ...venForm, paymentTerms: e.target.value })}>
+                  <option>Due on Receipt</option><option>Net 15</option><option>Net 30</option><option>Net 45</option><option>Advance</option>
+                </select></span>
+            </div>
+            <div style={{ marginTop: 14 }}>
+              <label>Address</label>
+              <textarea rows={2} value={venForm.address} placeholder="Enter address (optional)"
+                onChange={(e) => setVenForm({ ...venForm, address: e.target.value })} />
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setVenModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitVendor}>
+                {venModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            </div>
+          </div>
+        </div>)}
+      {venDetail && !venModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setVenDetail(null)}>
+          <div className="card" style={{ width: 'min(620px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread" style={{ alignItems: 'flex-start' }}>
+              <span><h2 style={{ margin: 0 }}>{venDetail.name}</h2>
+                <p className="muted" style={{ margin: '6px 0 0' }}>{venDetail.code}</p></span>
+              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setVenDetail(null)}>✕</button>
+            </div>
+            <div className="grid" style={{ marginTop: 18 }}>
+              {VENDOR_COLUMNS.filter(([key]) => key !== 'code' && key !== 'name').map(([key, label]) => (
+                <span key={key} style={{ border: '1px dashed var(--border)', borderRadius: 12, padding: '12px 14px' }}>
+                  <small className="muted">{label}</small>
+                  <div style={{ marginTop: 4, fontWeight: 600 }}>{venDetail[key] || '—'}</div>
+                </span>))}
+            </div>
+            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setVenDetail(null)}>Close</button>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => openVendorModal('edit', venDetail)}>✎ Edit</button>
+              {isAdmin && <button className="btn" style={{ borderRadius: 99, padding: '12px 26px', color: '#ff5c8a' }}
+                onClick={() => deleteVendor(venDetail)}>🗑 Delete</button>}
             </div>
           </div>
         </div>)}
@@ -1352,7 +1514,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
         <div className="spread"><span><small className="muted">ACTIVE RECORDS BY TYPE</small><h2 style={{ margin: '2px 0' }}>Master Data Overview</h2></span>
           <button className="btn" onClick={() => setSub('master')}>Manage →</button></div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginTop: 12 }}>
-          {[['Categories', categories.length, '▦'], ['Material Types', materialTypes.length, '▤'], ['Manufacturers', manufacturers.length, '🏭'], ['Brands', manufacturers.reduce((a, m) => a + (m.brands || []).length, 0), '🏷'], ['Vendors', 0, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
+          {[['Categories', categories.length, '▦'], ['Material Types', materialTypes.length, '▤'], ['Manufacturers', manufacturers.length, '🏭'], ['Brands', manufacturers.reduce((a, m) => a + (m.brands || []).length, 0), '🏷'], ['Vendors', vendors.length, '🚚'], ['UOMs', units.length, '📐']].map(([label, n, icon]) => (
             <div key={label} className="card"><span style={{ float: 'right', opacity: .7 }}>{icon}</span><div className="big">{n}</div><span className="muted">{label}</span></div>
           ))}
         </div>
