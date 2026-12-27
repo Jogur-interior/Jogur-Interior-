@@ -138,6 +138,7 @@ function TeamApp() {
   const [showProfile, setShowProfile] = useState(false);
   const [editProfile, setEditProfile] = useState(null);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ji-sidebar') === '1');
+  const [mobileNav, setMobileNav] = useState(false);
   const notifRef = useRef(null);
   useEffect(() => { if (!showNotifications) return; const close = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); }; document.addEventListener('mousedown', close); document.addEventListener('touchstart', close); return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [showNotifications]);
   useEffect(() => { if (!notice && !error) return; const id = setTimeout(() => { setNotice(''); setError(''); }, 7000); return () => clearTimeout(id); }, [notice, error]);
@@ -272,20 +273,21 @@ function TeamApp() {
 
   return (
     <div className="layout">
-      <aside className={"sidebar" + (collapsed ? " collapsed" : "")}>
-        <div className="logo"><div className="logo-mark">JI</div>{!collapsed && <div><b>Jogur Interior</b><small>Team App</small></div>}
+      {mobileNav && <div className="nav-backdrop" onClick={() => setMobileNav(false)} />}
+      <aside className={"sidebar" + (collapsed ? " collapsed" : "") + (mobileNav ? " mobile-open" : "")}>
+        <div className="logo"><div className="logo-mark">JI</div><div className="logo-text"><b>Jogur Interior</b><small>Team App</small></div>
           <button className="collapse-btn" title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             onClick={() => { const v = !collapsed; setCollapsed(v); localStorage.setItem('ji-sidebar', v ? '1' : '0'); }}>{collapsed ? '›' : '‹'}</button></div>
         {visibleTabs.map(([t, label, icon]) => (
-          <button key={t} title={label} className={'nav-item' + (!showProfile && activeTab === t ? ' active' : '')} onClick={() => { setShowProfile(false); setTab(t); }}><span>{icon}</span>{!collapsed && label}</button>
+          <button key={t} title={label} className={'nav-item' + (!showProfile && activeTab === t ? ' active' : '')} onClick={() => { setShowProfile(false); setTab(t); setMobileNav(false); }}><span>{icon}</span>{label}</button>
         ))}
         <div className="sidebar-bottom">
           <div className="theme-toggle">
             <button className={theme === 'light' ? 'on' : ''} onClick={() => setTheme('light')}>☀ Light</button>
             <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
           </div>
-          <button className={'nav-item' + (showProfile ? ' active' : '')} title="Profile" onClick={() => { setShowProfile(true); document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>{!collapsed && 'Profile'}</button>
-          <button className="nav-item" title="Logout" onClick={() => supabase.auth.signOut()}><span>↩</span>{!collapsed && 'Logout'}</button>
+          <button className={'nav-item' + (showProfile ? ' active' : '')} title="Profile" onClick={() => { setShowProfile(true); setMobileNav(false); document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>Profile</button>
+          <button className="nav-item" title="Logout" onClick={() => supabase.auth.signOut()}><span>↩</span>Logout</button>
           <div className="user-chip">
             <div className="avatar">{(profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>
             <div style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile?.full_name || session.user.email}</b>
@@ -295,7 +297,8 @@ function TeamApp() {
       </aside>
       <main className="main">
         <div className="topbar">
-          <b style={{ fontSize: 18 }}>{showProfile ? 'Profile' : (TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard')}</b>
+          <button className="hamburger" aria-label="Open menu" onClick={() => setMobileNav(true)}>☰</button>
+          <b style={{ fontSize: 18, flex: 1 }}>{showProfile ? 'Profile' : (TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard')}</b>
           <div style={{ position: 'relative' }} ref={notifRef}>
             <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}</button>
             {showNotifications && <div className="notif-panel" style={{ padding: 0, width: 'min(430px,92vw)', maxHeight: '78vh' }}>
