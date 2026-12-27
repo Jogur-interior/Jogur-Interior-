@@ -6,7 +6,7 @@ import { STARTER_RATES, blankProject, roomsFromPackage, projectTotals, QUICK_MAT
 import { downloadQuotationPdf, downloadBomPdf } from './lib/pdf';
 import { Dashboard, PHASES } from './Dashboard';
 import { TechnicalDesign } from './TechnicalDesign';
-import { Procurement } from './Procurement';
+import { Procurement, PurchaseProcurement } from './Procurement';
 import { askDelete, DeleteConfirmHost } from './lib/deleteConfirm';
 
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
@@ -46,7 +46,7 @@ const DEPARTMENTS = ['Sales Department', 'Design Department', 'Technical Design 
 
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['quotation', 'Quotation', '✎'],
-  ['documents', 'Documents', '🗂'], ['technical', 'Technical Design', '✎'], ['procurement', 'Procurement', '🛒'], ['payments', 'Payments', '₹'],
+  ['documents', 'Documents', '🗂'], ['technical', 'Technical Design', '✎'], ['procurement', 'Store Management', '🛒'], ['purchase', 'Procurement', '🧾'], ['payments', 'Payments', '₹'],
   ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['issues', 'Issues', '⚠'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
 
@@ -149,7 +149,7 @@ function TeamApp() {
   const isAdmin = Boolean(profile?.is_admin);
   const perms = isAdmin
     ? { ...(profile?.permissions || {}),
-        tabs: { dashboard: true, savedProjects: true, quotation: true, documents: true, technical: true, procurement: true, design: true, bom: true, payments: true, tasks: true, phases: true, issues: true, rateLibrary: true, team: true },
+        tabs: { dashboard: true, savedProjects: true, quotation: true, documents: true, technical: true, procurement: true, purchase: true, design: true, bom: true, payments: true, tasks: true, phases: true, issues: true, rateLibrary: true, team: true },
         actions: { viewQuotation: true, editQuotation: true, createClientLink: true, download: true, upload: true, delete: true, editPayments: true, editRates: true, approveBom: true, editBom: true, viewBom: true, manageTeam: true, archiveProjects: true, editTasks: true, whatsappClient: true } }
     : (profile?.permissions || DEFAULT_PERMISSIONS);
   const canTab = (t) => {
@@ -566,6 +566,7 @@ function TeamApp() {
           {activeTab === 'documents' && <Folders kind="documents" {...ctx} />}
           {activeTab === 'technical' && <TechnicalDesign {...ctx} />}
           {activeTab === 'procurement' && <Procurement {...ctx} />}
+          {activeTab === 'purchase' && <PurchaseProcurement {...ctx} />}
           {activeTab === 'payments' && <Payments {...ctx} />}
           {activeTab === 'rateLibrary' && <RateLibrary {...ctx} />}
           {activeTab === 'tasks' && <Tasks key={'tasks-' + tabNonce} {...ctx} />}
@@ -1781,7 +1782,7 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
 }
 
 const TAB_LABELS = { dashboard: 'Dashboard', savedProjects: 'Projects', quotation: 'Quotation', documents: 'Documents',
-  technical: 'Technical Design', procurement: 'Procurement', payments: 'Payments', tasks: 'Tasks', phases: 'Phases', issues: 'Issues',
+  technical: 'Technical Design', procurement: 'Store Management', purchase: 'Procurement', payments: 'Payments', tasks: 'Tasks', phases: 'Phases', issues: 'Issues',
   rateLibrary: 'My Rate Library', team: 'Team' };
 const ACTION_LABELS = { viewQuotation: 'View quotation', editQuotation: 'Edit quotation', createClientLink: 'Create client link',
   download: 'Download PDF/files', upload: 'Upload files', delete: 'Delete', editPayments: 'Add/Edit payments', editRates: 'Edit rates',
