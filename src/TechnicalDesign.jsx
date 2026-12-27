@@ -1098,9 +1098,9 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 || (editor.original.additional_note || '') !== additionalNote;
               const canSaveDraft = Boolean(editorProj && bomType && itemCount > 0 && !saving);
               const canSend = Boolean(canSaveDraft && requiredDate && editorStatus !== 'pending' && editorStatus !== 'approved' && (editorKind !== 'Additional' || additionalReason));
-              const helper = itemCount === 0 ? 'Before approval: Add at least one item to send for approval'
-                : !requiredDate ? 'Before approval: Pick the required date to send for approval'
-                : editorKind === 'Additional' && !additionalReason ? 'Before approval: Pick the reason for the additional BOM'
+              const helper = itemCount === 0 ? '0 items added — add at least one item to send for approval'
+                : !requiredDate ? `${itemCount} item${itemCount === 1 ? '' : 's'} added — pick the required date to send for approval`
+                : editorKind === 'Additional' && !additionalReason ? `${itemCount} item${itemCount === 1 ? '' : 's'} added — pick the reason for the additional BOM`
                 : editorStatus === 'pending' ? 'This BOM is already sent for approval'
                 : editorStatus === 'approved' ? 'This BOM is approved'
                 : `${itemCount} item${itemCount === 1 ? '' : 's'} added — ready to save or send for approval`;
