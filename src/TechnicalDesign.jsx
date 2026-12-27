@@ -758,6 +758,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const [rowMenu, setRowMenu] = useState(null); // {rec, top, left}
   const [rootCause, setRootCause] = useState('');
   const [additionalReason, setAdditionalReason] = useState('');
+  const [additionalNote, setAdditionalNote] = useState('');
   const fileRef = useRef(null);
 
   const editorProj = editor ? projects.find((p) => p.id === editor.projectId) : null;
@@ -774,7 +775,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
 
   function openNew() {
     setEditor({ id: null, projectId: '', isNew: true, original: null });
-    setRows([]); setBomType(''); setRequiredDate(''); setAssignee(actor); setRootCause(''); setAdditionalReason(''); setDetail(null);
+    setRows([]); setBomType(''); setRequiredDate(''); setAssignee(actor); setRootCause(''); setAdditionalReason(''); setAdditionalNote(''); setDetail(null);
     setProjSearch(''); setProjOpen(false); setActionsOpen(false); setSub('boms');
     window.scrollTo({ top: 0 });
   }
@@ -783,7 +784,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     setRows((rec.rows || []).map((r) => ({ ...blankRow(), ...r })));
     setBomType(rec.type || ''); setRequiredDate(rec.required_date || '');
     setAssignee(rec.assignee || rec.created_by || actor);
-    setRootCause(rec.root_cause || ''); setAdditionalReason(rec.additional_reason || ''); setDetail(null);
+    setRootCause(rec.root_cause || ''); setAdditionalReason(rec.additional_reason || ''); setAdditionalNote(rec.additional_note || ''); setDetail(null);
     setProjSearch(''); setProjOpen(false); setActionsOpen(false); setSub('boms');
     window.scrollTo({ top: 0 });
   }
@@ -823,11 +824,12 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (requestApproval && !requiredDate) { setError('Pick the required date before you send this BOM for approval.'); return false; }
     const cleanRows = rows.filter((r) => r.material?.trim());
     if (requestApproval && cleanRows.length === 0) { setError('Add at least one item before requesting approval.'); return false; }
+    if (requestApproval && editorKind === 'Additional' && !additionalReason) { setError('Pick the reason for the additional BOM before you send it for approval.'); window.scrollTo({ top: 0, behavior: 'smooth' }); return false; }
     setSaving(true);
     try {
       const now = new Date().toISOString();
       const orig = editor.original;
-      const changed = orig && (JSON.stringify(orig.rows || []) !== JSON.stringify(cleanRows) || orig.type !== bomType || (orig.required_date || '') !== requiredDate || (orig.root_cause || '') !== rootCause || (orig.additional_reason || '') !== additionalReason);
+      const changed = orig && (JSON.stringify(orig.rows || []) !== JSON.stringify(cleanRows) || orig.type !== bomType || (orig.required_date || '') !== requiredDate || (orig.root_cause || '') !== rootCause || (orig.additional_reason || '') !== additionalReason || (orig.additional_note || '') !== additionalNote);
       let approval = orig?.approval || null;
       let workflow = orig?.workflow || '';
       if (requestApproval) { approval = { status: 'pending', by: actor, when: now }; workflow = ''; }
@@ -842,7 +844,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
         assignee: assignee || actor, created_by: orig?.created_by || actor,
         created_at: orig?.created_at || now, updated_at: now,
         version: orig?.version || '1.0', rows: cleanRows, approval, workflow,
-        root_cause: editorKind === 'Additional' ? rootCause : '', additional_reason: editorKind === 'Additional' ? additionalReason : '',
+        root_cause: editorKind === 'Additional' ? rootCause : '', additional_reason: editorKind === 'Additional' ? additionalReason : '', additional_note: editorKind === 'Additional' ? additionalNote : '',
       };
       await persistRecord(editorProj, record,
         requestApproval ? `📤 ${actor} requested BOM approval for ${editorProj.client_name} (${record.code})`
@@ -990,7 +992,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     line('Assignee', rec.assignee || rec.created_by);
     line('Required date', rec.required_date ? fmtDate(rec.required_date) : '-');
     line('Approval', statusOf(rec));
-    if (rec.kind === 'Additional') { line('Root cause', rec.root_cause); line('Reason', rec.additional_reason); }
+    if (rec.kind === 'Additional') { line('Reason for additional BOM', rec.additional_reason); if (rec.additional_note) line('Note', rec.additional_note); if (rec.root_cause) line('Root cause', rec.root_cause); }
     y += 4;
     doc.setFillColor(38, 34, 29); doc.rect(14, y - 6, 182, 9, 'F');
     doc.setTextColor(255, 255, 255); doc.setFontSize(9);
@@ -1092,11 +1094,13 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 || (editor.original.type || '') !== bomType
                 || (editor.original.required_date || '') !== requiredDate
                 || (editor.original.root_cause || '') !== rootCause
-                || (editor.original.additional_reason || '') !== additionalReason;
+                || (editor.original.additional_reason || '') !== additionalReason
+                || (editor.original.additional_note || '') !== additionalNote;
               const canSaveDraft = Boolean(editorProj && bomType && itemCount > 0 && !saving);
-              const canSend = Boolean(canSaveDraft && requiredDate && editorStatus !== 'pending' && editorStatus !== 'approved');
+              const canSend = Boolean(canSaveDraft && requiredDate && editorStatus !== 'pending' && editorStatus !== 'approved' && (editorKind !== 'Additional' || additionalReason));
               const helper = itemCount === 0 ? 'Before approval: Add at least one item to send for approval'
                 : !requiredDate ? 'Before approval: Pick the required date to send for approval'
+                : editorKind === 'Additional' && !additionalReason ? 'Before approval: Pick the reason for the additional BOM'
                 : editorStatus === 'pending' ? 'This BOM is already sent for approval'
                 : editorStatus === 'approved' ? 'This BOM is approved'
                 : `${itemCount} item${itemCount === 1 ? '' : 's'} added — ready to save or send for approval`;
@@ -1171,17 +1175,22 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
             <small className="muted">{!editorProj || !bomType ? 'Pick a project and a BOM type to see this.' : 'It is decided when you send the BOM for approval.'}</small>
           </div>
         </div>
-        {editorKind === 'Additional' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 18, marginTop: 16 }}>
-          <div><label>Root cause</label>
-            <select value={rootCause} onChange={(e) => setRootCause(e.target.value)}>
-              <option value="">Select root cause</option>
-              {['Client', 'Design change', 'Site change', 'Material shortage', 'Other'].map((x) => <option key={x}>{x}</option>)}
-            </select></div>
-          <div><label>Reason for additional BOM</label>
-            <select value={additionalReason} onChange={(e) => setAdditionalReason(e.target.value)}>
-              <option value="">Select reason</option>
-              {['Client added a room or more work', 'Design revision', 'Site measurement change', 'Damaged or missing material', 'Other'].map((x) => <option key={x}>{x}</option>)}
-            </select></div>
+        {editorKind === 'Additional' && editorProj && bomType && <div style={{ marginTop: 20 }}>
+          <div style={{ maxWidth: 640 }}>
+            <label style={{ fontSize: 15, color: 'var(--text)', fontWeight: 700 }}>Reason for the additional BOM *</label>
+            <select value={additionalReason} onChange={(e) => setAdditionalReason(e.target.value)}
+              style={{ borderRadius: 12, padding: '14px 16px', fontSize: 16 }}>
+              <option value="">Pick a reason</option>
+              {['Client added a room or more work', 'Design revision', 'Site measurement change', 'Damaged or missing material', 'Client change', 'Site change', 'Material shortage', 'Other'].map((x) => <option key={x}>{x}</option>)}
+            </select>
+            <small className="muted" style={{ display: 'block', marginTop: 8 }}>This is an additional BOM. Pick the reason before you send it for approval.</small>
+          </div>
+          <div style={{ marginTop: 18 }}>
+            <label style={{ fontSize: 15, color: 'var(--text)', fontWeight: 700 }}>Note (optional)</label>
+            <textarea value={additionalNote} onChange={(e) => setAdditionalNote(e.target.value)} rows={3}
+              placeholder="Anything the approver should know about this reason"
+              style={{ borderRadius: 12, padding: '14px 16px', fontSize: 16, resize: 'vertical' }} />
+          </div>
         </div>}
       </div>
 
@@ -2387,6 +2396,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 {field('Required date', <span>{rec.required_date ? fmtDate(rec.required_date) : '—'} {late > 0 && st !== 'approved' && <span className="chip" style={{ margin: '0 0 0 8px', background: '#e91e63', color: '#fff', border: 'none', fontWeight: 800 }}>⚠ Overdue</span>}</span>)}
                 {rec.kind === 'Additional' && field('Root cause', rec.root_cause || '—')}
                 {rec.kind === 'Additional' && field('Reason for additional BOM', rec.additional_reason || '—')}
+                {rec.kind === 'Additional' && rec.additional_note && field('Note', rec.additional_note)}
               </div>
               <div style={{ background: 'var(--card2)', borderRadius: 16, padding: '18px 20px', margin: '20px 0 24px' }}>
                 <small className="muted" style={{ fontSize: 14 }}>Estimated cost{costed.length < dRows.length ? ' (partial)' : ''}</small>
