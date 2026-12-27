@@ -282,7 +282,7 @@ function daysLate(dateStr) {
   return Math.round((today - d) / 864e5);
 }
 
-export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, isAdmin, profile }) {
+export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, setError, isAdmin, profile }) {
   const actor = profile?.full_name || window.__actor || profile?.email || 'Team member';
   const canApprove = isAdmin || Boolean(profile?.permissions?.actions?.approveBom)
     || /technical.*head|department head/i.test(profile?.role || '')
@@ -295,7 +295,7 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
   // Older single BOMs (boms table + bom_approval) are shown as one record.
   const recordsFor = (proj) => {
     const list = proj.data?.bom_list;
-    if (Array.isArray(list) && list.length) return list.map((r) => ({ ...r, proj }));
+    if (Array.isArray(list)) return list.map((r) => ({ ...r, proj }));
     const f = folderOf(proj);
     const b = f && data.boms.find((x) => x.folder_id === f.id);
     const meta = proj.data?.bom_meta || {};
@@ -900,8 +900,14 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
       const last = remaining[remaining.length - 1];
       const activity = [...(proj.data?.activity || []), { id: uid(), text: `🗑 ${actor} deleted BOM ${rec.code} of ${proj.client_name}`, when: new Date().toISOString() }].slice(-50);
       const nextData = { ...proj.data, bom_list: remaining, activity, updated_by_name: actor,
-        bom_approval: last?.approval || { status: 'draft', by: actor, when: new Date().toISOString() },
+        bom_approval: last?.approval || null,
         bom_meta: last ? { type: last.type, kind: last.kind, required_date: last.required_date, assignee: last.assignee, created_by: last.created_by, version: last.version } : {} };
+      // Remove from screen immediately - no page refresh needed.
+      setRowMenu(null);
+      if (detail?.id === rec.id) setDetail(null);
+      if (editor?.id === rec.id) setEditor(null);
+      if (setData) setData((prev) => ({ ...prev,
+        projects: prev.projects.map((x) => x.id === proj.id ? { ...x, data: nextData } : x) }));
       const { error } = await supabase.from('projects').update({ data: nextData, updated_at: new Date().toISOString() }).eq('id', proj.id);
       if (error) throw error;
       const f = folderOf(proj);
@@ -915,11 +921,9 @@ export function TechnicalDesign({ data, loadData, setTab, setNotice, setError, i
           if (res.error) throw res.error;
         }
       }
-      setRowMenu(null);
-      if (detail?.id === rec.id) setDetail(null);
       setNotice(`BOM ${rec.code} deleted.`);
-      loadData();
-    } catch (e) { setError(e.message || 'Could not delete BOM.'); }
+      await loadData();
+    } catch (e) { setError(e.message || 'Could not delete BOM.'); loadData(); }
   }
   function exportExcel() {
     const clean = rows.filter((r) => r.material?.trim());
