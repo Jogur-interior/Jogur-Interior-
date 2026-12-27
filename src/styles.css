@@ -164,3 +164,23 @@ body{overflow:hidden}
 .banner h1,.banner h2,.banner p,.banner small,.banner b{color:#ffffff}
 .banner .muted{color:rgba(255,255,255,.82)}
 .banner .chip{color:#ffffff;border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.16)}
+
+
+/* Mobile: sidebar on the LEFT side, not below (2026-12-27) */
+@media(max-width:820px){
+  .bottom-nav{display:none !important}
+  .layout{flex-direction:row}
+  .sidebar{display:flex !important;width:76px;flex:0 0 76px;padding:14px 7px;height:100dvh;overflow-y:auto}
+  .sidebar .logo{flex-direction:column;gap:6px;padding:2px 0 12px;align-items:center}
+  .sidebar .logo>div:not(.logo-mark){display:none}
+  .sidebar .collapse-btn{display:none}
+  .sidebar .nav-item{flex-direction:column;gap:3px;align-items:center;text-align:center;padding:9px 2px;font-size:10.5px;line-height:1.15;margin:1px 0}
+  .sidebar .nav-item span{font-size:19px;line-height:1}
+  .sidebar-bottom{bottom:-14px;padding:8px 0 2px}
+  .sidebar .theme-toggle{flex-direction:column;border-radius:14px}
+  .sidebar .theme-toggle button{padding:7px 2px;font-size:10.5px}
+  .sidebar .user-chip{justify-content:center;padding:8px 4px}
+  .sidebar .user-chip>div:last-child{display:none}
+  .main{padding:16px 12px 24px;height:100dvh}
+  .toast{bottom:22px;right:12px}
+}

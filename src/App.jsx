@@ -160,9 +160,25 @@ function TeamApp() {
   const can = (a) => Boolean(perms.actions?.[a]);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: d }) => { setSession(d.session); setAuthLoading(false); });
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-    return () => sub.subscription.unsubscribe();
+    let alive = true;
+    (async () => {
+      const { data: d } = await supabase.auth.getSession();
+      if (d.session) { if (alive) { setSession(d.session); setAuthLoading(false); } return; }
+      // No live session in memory: try one refresh from the saved login before showing Login.
+      try {
+        const { data: r } = await supabase.auth.refreshSession();
+        if (alive) setSession(r.session || null);
+      } catch (e) { if (alive) setSession(null); }
+      if (alive) setAuthLoading(false);
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      if (event === 'SIGNED_OUT') { setSession(null); return; }
+      if (s) setSession(s); // never clear a good login on a transient empty event
+    });
+    const wake = () => { if (document.visibilityState === 'visible') supabase.auth.getSession().then(({ data: d }) => { if (d.session) setSession(d.session); }); };
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('focus', wake);
+    return () => { alive = false; sub.subscription.unsubscribe(); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
   }, []);
 
   useEffect(() => { if (session?.user) loadProfileAndData(session.user); }, [session?.user?.id]);
@@ -213,7 +229,7 @@ function TeamApp() {
       <label>Password</label><input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
       <div style={{ height: 18 }} />
       <button className="btn primary" style={{ width: '100%', padding: 14 }}>Login</button>
-      <p className="muted" style={{ textAlign: 'center' }}>Your interiors, exactly as promised.<br />+91 96066 57028</p>
+      <p className="muted" style={{ textAlign: 'center' }}>You will stay logged in on this phone/browser until you tap Logout.<br />Your interiors, exactly as promised.<br />+91 96066 57028</p>
     </form></div>
   );
   if (profile && profile.is_active === false) return (
