@@ -518,7 +518,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   ];
   const blankItem = { name: '', sku: '', article: '', category: '', materialType: '', brand: '', manufacturer: '',
     vendor: '', dimensions: '', thickness: '', uom: '', rate: 0, standard: false, description: '', hsn: '', favourite: false,
-    purchaseUom: '', unitsPerPack: '', minOrderQty: '', companions: [], preferredVendors: [], standardDescription: '' };
+    purchaseUom: '', unitsPerPack: '', minOrderQty: '', companions: [], preferredVendors: [], standardDescription: '', gstRate: '', image: '' };
   const [itemOverride, setItemOverride] = useState(null);
   const [itemModal, setItemModal] = useState(null);
   const [itemForm, setItemForm] = useState(blankItem);
@@ -528,6 +528,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const [skuCatSearch, setSkuCatSearch] = useState('');
   const [itemFieldOpen, setItemFieldOpen] = useState('');
   const [itemFieldSearch, setItemFieldSearch] = useState('');
+  const [itemDraftRestored, setItemDraftRestored] = useState(false);
   const [catSearch, setCatSearch] = useState('');
   const [bomCatSearch, setBomCatSearch] = useState('');
   const [bomSelected, setBomSelected] = useState({});
@@ -643,15 +644,31 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     });
   function openItemModal(mode, item) {
     if (!isAdmin) { setError('Only Admin can add, edit or delete catalog items.'); return; }
-    setItemForm(item ? { ...blankItem, ...item } : blankItem);
+    if (mode === 'add') {
+      try {
+        const draft = JSON.parse(localStorage.getItem('ji-catalog-item-draft') || 'null');
+        if (draft && (draft.name || draft.category || draft.materialType)) {
+          setItemForm({ ...blankItem, ...draft }); setItemDraftRestored(true);
+        } else { setItemForm(blankItem); setItemDraftRestored(false); }
+      } catch { setItemForm(blankItem); setItemDraftRestored(false); }
+    } else { setItemForm(item ? { ...blankItem, ...item } : blankItem); setItemDraftRestored(false); }
     setItemModal({ mode, originalId: item?.id || null });
   }
+  useEffect(() => {
+    if (itemModal?.mode === 'add') {
+      try { localStorage.setItem('ji-catalog-item-draft', JSON.stringify(itemForm)); } catch { /* image may be large */ }
+    }
+  }, [itemForm, itemModal]);
   async function submitItem() {
     const name = itemForm.name.trim();
     if (!name) { setError('Item Name is required.'); return; }
     if (!itemForm.category) { setError('SKU Category is required.'); return; }
-    if (!itemForm.materialType) { setError('Material Type is required.'); return; }
+    const categoryMaterialTypes = materialTypes.filter((m) => m.category === itemForm.category);
+    if (categoryMaterialTypes.length > 0 && !itemForm.materialType) {
+      setError(`Select Material Type for ${itemForm.category} first, then create the item.`); return;
+    }
     if (!itemForm.uom) { setError('UOM is required.'); return; }
+    if (itemForm.gstRate === '' || itemForm.gstRate === undefined) { setError('Select GST Rate.'); return; }
     let sku = itemForm.sku.trim();
     if (!sku) {
       const catCode = categories.find((c) => c.name === itemForm.category)?.code || 'GEN';
@@ -668,7 +685,10 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
         : (catalogItems.find((it) => it.id === itemModal.originalId)?.created_at || new Date().toISOString()) };
     const next = itemModal.mode === 'add' ? [...catalogItems, entry]
       : catalogItems.map((it) => it.id === itemModal.originalId ? entry : it);
-    if (await saveMaster('master_items', next, itemModal.mode === 'add' ? `Item ${name} added ✅` : `Item ${name} updated ✅`, setItemOverride)) setItemModal(null);
+    if (await saveMaster('master_items', next, itemModal.mode === 'add' ? `Item ${name} added ✅` : `Item ${name} updated ✅`, setItemOverride)) {
+      try { localStorage.removeItem('ji-catalog-item-draft'); } catch { /* ignore */ }
+      setItemDraftRestored(false); setItemModal(null);
+    }
   }
   async function deleteItem(item) {
     if (!(await askDelete({ title: 'Delete Item', message: `Delete item ${item.name} from catalog?` + ' This cannot be undone.', confirmLabel: 'Delete Item' }))) return;
@@ -1664,6 +1684,13 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setItemModal(null)}>✕</button>
               </div>
 
+              {itemModal.mode === 'add' && itemDraftRestored && (
+                <div className="spread" style={{ marginTop: 16, padding: '12px 16px', borderRadius: 12, border: '1px solid #00c9a7', background: 'rgba(0,201,167,.10)' }}>
+                  <small>Draft restored from your last session. Re-attach the image if needed.</small>
+                  <button type="button" className="btn" style={{ border: 'none', background: 'transparent', color: '#00c9a7', fontWeight: 700 }}
+                    onClick={() => { setItemForm(blankItem); setItemDraftRestored(false);
+                      try { localStorage.removeItem('ji-catalog-item-draft'); } catch { /* ignore */ } }}>Start fresh</button>
+                </div>)}
               <div style={{ display: 'grid', gap: 18, marginTop: 22 }}>
                 <span style={{ position: 'relative' }} data-popup>
                   <label>SKU Category <span style={{ color: '#e91e63' }}>*</span></label>
@@ -1699,7 +1726,9 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                     onClick={() => { setMatTypeOpen(!matTypeOpen); setSkuCatOpen(false); setMatTypeSearch(''); }}>
                     {itemForm.materialType
                       ? `${itemForm.materialType} (${materialTypes.find((m) => m.name === itemForm.materialType)?.code || ''})`
-                      : itemForm.category ? 'Select material type' : 'Select SKU Category first'}
+                      : !itemForm.category ? 'Select SKU Category first'
+                      : materialTypes.some((m) => m.category === itemForm.category) ? 'Select material type'
+                      : `No Material Type for ${itemForm.category} — item can be created directly`}
                     <span style={{ float: 'right' }}>⌄</span>
                   </button>
                   {matTypeOpen && itemForm.category && (() => {
@@ -1868,21 +1897,69 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                   {vendors.length === 0 && <small className="muted" style={{ display: 'block', marginTop: 8 }}>No vendors yet — add in Master Data → Vendors.</small>}
                 </div>
 
+                <span><label>Vendor</label>
+                  <select value={itemForm.vendor} style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, vendor: e.target.value })}>
+                    <option value="">Select vendor (optional)</option>
+                    {vendors.map((v) => <option key={v.code} value={v.name}>{v.name}</option>)}
+                  </select></span>
+
+                <span><label>GST Rate (%) <span style={{ color: '#e91e63' }}>*</span></label>
+                  <select value={itemForm.gstRate || ''} style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, gstRate: e.target.value })}>
+                    <option value="">Select GST rate</option>
+                    {[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}
+                  </select>
+                  <small className="muted" style={{ display: 'block', marginTop: 6 }}>Indian GST rate applicable to this item</small></span>
+
+                <span><label>HSN/SAC Code</label>
+                  <input value={itemForm.hsn || ''} placeholder="e.g. 9403 or 996511" style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, hsn: e.target.value })} />
+                  <small className="muted" style={{ display: 'block', marginTop: 6 }}>4–8 digit code for GST classification</small></span>
+
+                <span><label>Description</label>
+                  <textarea rows={3} value={itemForm.description} placeholder="Enter description (optional)"
+                    onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} /></span>
+
+                <div>
+                  <label>Item Image</label>
+                  <div style={{ border: '1px dashed var(--border)', borderRadius: 14, padding: '26px 16px', textAlign: 'center' }}>
+                    {itemForm.image
+                      ? <><img src={itemForm.image} alt="Item" style={{ maxWidth: 180, maxHeight: 140, borderRadius: 10, display: 'block', margin: '0 auto 12px' }} />
+                          <button type="button" className="btn" style={{ borderRadius: 99 }}
+                            onClick={() => setItemForm({ ...itemForm, image: '' })}>Remove Image</button></>
+                      : <><div style={{ fontSize: 34, opacity: .6 }}>🖼</div>
+                          <label className="btn" style={{ borderRadius: 99, display: 'inline-block', marginTop: 10, cursor: 'pointer' }}>
+                            ⬆ Upload Image
+                            <input type="file" accept="image/png,image/jpeg,image/gif" style={{ display: 'none' }}
+                              onChange={(e) => {
+                                const file = e.target.files[0]; e.target.value = '';
+                                if (!file) return;
+                                if (file.size > 5 * 1024 * 1024) { setError('Image is more than 5MB. Pick a smaller image.'); return; }
+                                const img = new Image();
+                                img.onload = () => {
+                                  const scale = Math.min(1, 480 / Math.max(img.width, img.height));
+                                  const canvas = document.createElement('canvas');
+                                  canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+                                  canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                                  setItemForm((f) => ({ ...f, image: canvas.toDataURL('image/jpeg', 0.82) }));
+                                  URL.revokeObjectURL(img.src);
+                                };
+                                img.src = URL.createObjectURL(file);
+                              }} />
+                          </label>
+                          <small className="muted" style={{ display: 'block', marginTop: 10 }}>PNG, JPG, GIF up to 5MB</small></>}
+                  </div>
+                </div>
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                   <span><label>Thickness</label>
                     <input value={itemForm.thickness} placeholder="e.g. 18 Mm"
                       onChange={(e) => setItemForm({ ...itemForm, thickness: e.target.value })} /></span>
-                  <span><label>HSN Code (Optional)</label>
-                    <input value={itemForm.hsn || ''} placeholder="Enter HSN code"
-                      onChange={(e) => setItemForm({ ...itemForm, hsn: e.target.value })} /></span>
                   <span><label>Rate ₹</label>
                     <input type="number" value={itemForm.rate} placeholder="0"
                       onChange={(e) => setItemForm({ ...itemForm, rate: e.target.value })} /></span>
                 </div>
-
-                <span><label>Item Description (Optional)</label>
-                  <textarea rows={2} value={itemForm.description} placeholder="Enter description (optional)"
-                    onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} /></span>
 
                 <div>
                   <div className="spread">
