@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { jsPDF } from 'jspdf';
 import { supabase } from './lib/supabaseClient';
 import { uid, fmtDate } from './lib/utils';
+import { askDelete } from './lib/deleteConfirm';
 
 const isArchived = (proj) => Boolean(proj?.data?.archived);
 const TYPES = [
@@ -358,7 +359,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       matModal.mode === 'add' ? `Material type ${name} added ✅` : `Material type ${name} updated ✅`, setMatOverride)) setMatModal(null);
   }
   async function deleteMaterialType(mat) {
-    if (!window.confirm(`Delete material type ${mat.code} — ${mat.name}?`)) return;
+    if (!(await askDelete({ title: 'Delete Material Type', message: `Delete material type ${mat.code} — ${mat.name}?` + ' This cannot be undone.', confirmLabel: 'Delete' }))) return;
     await saveMaster('master_material_types', materialTypes.filter((m) => m.code !== mat.code),
       `Material type ${mat.name} deleted.`, setMatOverride);
   }
@@ -381,7 +382,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (await saveManufacturers(next, mfrModal.mode === 'add' ? `Manufacturer ${name} added ✅` : `Manufacturer ${name} updated ✅`)) setMfrModal(null);
   }
   async function deleteManufacturer(mfr) {
-    if (!window.confirm(`Delete manufacturer ${mfr.code} — ${mfr.name}? Its brands will also be removed.`)) return;
+    if (!(await askDelete({ title: 'Delete Manufacturer', message: `Delete manufacturer ${mfr.code} — ${mfr.name}? Its brands will also be removed.` + ' This cannot be undone.', confirmLabel: 'Delete' }))) return;
     await saveManufacturers(manufacturers.filter((m) => m.code !== mfr.code), `Manufacturer ${mfr.name} deleted.`);
   }
   async function submitBrand() {
@@ -401,7 +402,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (await saveManufacturers(next, brandModal.mode === 'add' ? `Brand ${name} added ✅` : `Brand ${name} updated ✅`)) setBrandModal(null);
   }
   async function deleteBrand(mfr, brand) {
-    if (!window.confirm(`Delete brand ${brand.name} from ${mfr.name}?`)) return;
+    if (!(await askDelete({ title: 'Delete Brand', message: `Delete brand ${brand.name} from ${mfr.name}?` + ' This cannot be undone.', confirmLabel: 'Delete Brand' }))) return;
     const next = manufacturers.map((m) => m.code === mfr.code
       ? { ...m, brands: (m.brands || []).filter((b) => b.name !== brand.name) } : m);
     await saveManufacturers(next, `Brand ${brand.name} deleted.`);
@@ -437,7 +438,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     }
   }
   async function deleteVendor(ven) {
-    if (!window.confirm(`Delete vendor ${ven.code} — ${ven.name}?`)) return;
+    if (!(await askDelete({ title: 'Delete Vendor', message: `Delete vendor ${ven.code} — ${ven.name}?` + ' This cannot be undone.', confirmLabel: 'Delete Vendor' }))) return;
     if (await saveVendors(vendors.filter((v) => v.code !== ven.code), `Vendor ${ven.name} deleted.`)) setVenDetail(null);
   }
   function openVendorModal(mode, ven) {
@@ -463,7 +464,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (await saveMaster('master_uoms', next, uomModal.mode === 'add' ? `UOM ${name} added ✅` : `UOM ${name} updated ✅`, setUomOverride)) setUomModal(null);
   }
   async function deleteUom(uom) {
-    if (!window.confirm(`Delete UOM ${uom.code} — ${uom.name}?`)) return;
+    if (!(await askDelete({ title: 'Delete UOM', message: `Delete UOM ${uom.code} — ${uom.name}?` + ' This cannot be undone.', confirmLabel: 'Delete UOM' }))) return;
     await saveMaster('master_uoms', uoms.filter((u) => u.code !== uom.code), `UOM ${uom.name} deleted.`, setUomOverride);
   }
   function openUomModal(mode, uom) {
@@ -505,7 +506,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       dimModal.mode === 'add' ? `Dimension ${name} added ✅` : `Dimension ${name} updated ✅`, setDimOverride)) setDimModal(null);
   }
   async function deleteDimension(dim) {
-    if (!window.confirm(`Delete dimension ${dim.name}?`)) return;
+    if (!(await askDelete({ title: 'Delete Dimension', message: `Delete dimension ${dim.name}?` + ' This cannot be undone.', confirmLabel: 'Delete' }))) return;
     await saveMaster('master_dimensions', dimensions.filter((d) => d.name !== dim.name),
       `Dimension ${dim.name} deleted.`, setDimOverride);
   }
@@ -646,7 +647,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (await saveMaster('master_items', next, itemModal.mode === 'add' ? `Item ${name} added ✅` : `Item ${name} updated ✅`, setItemOverride)) setItemModal(null);
   }
   async function deleteItem(item) {
-    if (!window.confirm(`Delete item ${item.name} from catalog?`)) return;
+    if (!(await askDelete({ title: 'Delete Item', message: `Delete item ${item.name} from catalog?` + ' This cannot be undone.', confirmLabel: 'Delete Item' }))) return;
     await saveMaster('master_items', catalogItems.filter((it) => it.id !== item.id), `Item ${item.name} deleted.`, setItemOverride);
   }
   async function toggleItemField(item, field, value, message) {
@@ -714,7 +715,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (await saveCategories(next, catModal.mode === 'add' ? `Category ${name} added ✅` : `Category ${name} updated ✅`)) setCatModal(null);
   }
   async function deleteCategory(cat) {
-    if (!window.confirm(`Delete category ${cat.code} — ${cat.name}?`)) return;
+    if (!(await askDelete({ title: 'Delete Category', message: `Delete category ${cat.code} — ${cat.name}?` + ' This cannot be undone.', confirmLabel: 'Delete' }))) return;
     await saveCategories(categories.filter((c) => c.code !== cat.code), `Category ${cat.name} deleted.`);
   }
   // BOM list filters
@@ -755,7 +756,6 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState(null);
   const [rowMenu, setRowMenu] = useState(null); // {rec, top, left}
-  const [deleteConfirm, setDeleteConfirm] = useState(null); // BOM record awaiting delete warning
   const [rootCause, setRootCause] = useState('');
   const [additionalReason, setAdditionalReason] = useState('');
   const fileRef = useRef(null);
@@ -892,13 +892,13 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     } catch (e) { setError(e.message); }
   }
 
-  function deleteRecord(rec) {
+  async function deleteRecord(rec) {
     if (!isAdmin) { setError('Only Admin can delete a BOM.'); return; }
     setRowMenu(null);
-    setDeleteConfirm(rec);
+    if (!(await askDelete({ title: 'Delete BOM', message: `Delete ${rec.code} and its lines? This cannot be undone.`, confirmLabel: 'Delete BOM' }))) return;
+    await performDelete(rec);
   }
   async function performDelete(rec) {
-    setDeleteConfirm(null);
     try {
       const proj = rec.proj;
       const remaining = recordsFor(proj).filter((r) => r.id !== rec.id).map(({ proj: _p, legacy: _l, ...r }) => r);
@@ -1211,7 +1211,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
               <td><input type="number" value={r.qty} style={{ width: 76 }} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, qty: Number(e.target.value) } : x))} /></td>
               <td><input type="number" value={r.rate} style={{ width: 96 }} onChange={(e) => setRows(rows.map((x, j) => j === i ? { ...x, rate: Number(e.target.value) } : x))} /></td>
               <td><b>{inr((Number(r.qty) || 0) * (Number(r.rate) || 0))}</b></td>
-              <td><button className="btn" onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</button></td>
+              <td><button className="btn" title="Delete item" onClick={async () => { if (await askDelete({ title: 'Delete Item', message: `Delete item "${r.material || 'this item'}"? This cannot be undone.`, confirmLabel: 'Delete Item' })) setRows(rows.filter((_, j) => j !== i)); }}>✕</button></td>
             </tr>)}
           </tbody></table></div>
           <div className="spread" style={{ marginTop: 14 }}>
@@ -1468,7 +1468,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                     <button style={{ background: 'none', border: 'none', color: 'var(--text)', cursor: 'pointer', fontSize: 14, padding: 0 }}
                       onClick={() => applyCatalogView(view)}>{view.name}</button>
                     <button title="Delete view" style={{ background: 'none', border: 'none', color: '#ff5c8a', cursor: 'pointer' }}
-                      onClick={() => { const next = savedViews.filter((v) => v.name !== view.name);
+                      onClick={async () => { if (!(await askDelete({ title: 'Delete View', message: `Delete saved view "${view.name}"? This cannot be undone.`, confirmLabel: 'Delete View' }))) return; const next = savedViews.filter((v) => v.name !== view.name);
                         setSavedViews(next); localStorage.setItem('ji-catalog-views', JSON.stringify(next)); }}>🗑</button>
                   </span>))}
                 <button className="btn primary" style={{ width: '100%', marginTop: 10 }} onClick={saveCatalogView}>+ Save current view</button>
@@ -2384,21 +2384,5 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
           </div>
         </div>);
     })()}
-      {deleteConfirm && (
-      <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 200, display: 'grid', placeItems: 'center', padding: 16 }}
-        onClick={() => setDeleteConfirm(null)}>
-        <div role="alertdialog" aria-label="Delete BOM" onClick={(e) => e.stopPropagation()}
-          style={{ width: 'min(560px,100%)', background: '#242424', color: '#fff', border: '1px solid rgba(255,255,255,.18)', borderRadius: 18, padding: '30px 34px', boxShadow: '0 30px 80px rgba(0,0,0,.6)' }}>
-          <h2 style={{ margin: '0 0 14px', fontSize: 26 }}>Delete BOM</h2>
-          <p style={{ margin: 0, color: '#bdbdbd', fontSize: 16, lineHeight: 1.5 }}>Delete {deleteConfirm.code} and its lines? This cannot be undone.</p>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 14, marginTop: 28, flexWrap: 'wrap' }}>
-            <button className="btn" style={{ borderRadius: 99, padding: '13px 30px', background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,.55)' }}
-              onClick={() => setDeleteConfirm(null)}>Cancel</button>
-            <button className="btn" style={{ borderRadius: 99, padding: '13px 30px', background: '#e91e63', color: '#fff', border: 'none', fontWeight: 800 }}
-              onClick={() => performDelete(deleteConfirm)}>Delete BOM</button>
-          </div>
-        </div>
-      </div>
-    )}
-  </>);
+    </>);
 }

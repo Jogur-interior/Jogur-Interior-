@@ -6,6 +6,7 @@ import { STARTER_RATES, blankProject, roomsFromPackage, projectTotals, QUICK_MAT
 import { downloadQuotationPdf, downloadBomPdf } from './lib/pdf';
 import { Dashboard, PHASES } from './Dashboard';
 import { TechnicalDesign } from './TechnicalDesign';
+import { askDelete, DeleteConfirmHost } from './lib/deleteConfirm';
 
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
 const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
@@ -271,7 +272,8 @@ function TeamApp() {
   const activeTab = canTab(tab) ? tab : (visibleTabs[0]?.[0] || 'dashboard');
   const ctx = { data, setData, loadData, profile, isAdmin, perms, can, canTab, setTab, setNotice, setError };
 
-  return (
+  return (<>
+    <DeleteConfirmHost />
     <div className="layout">
       {mobileNav && <div className="nav-backdrop" onClick={() => setMobileNav(false)} />}
       <aside className={"sidebar" + (collapsed ? " collapsed" : "") + (mobileNav ? " mobile-open" : "")}>
@@ -577,7 +579,7 @@ function TeamApp() {
         <button className={showProfile ? 'active' : ''} onClick={() => { setShowProfile(true); document.querySelector('.main')?.scrollTo({ top: 0 }); }}><span>👤</span>Profile</button>
       </nav>
     </div>
-  );
+    </>);
 }
 
 function paymentSummary(data, projectId, approvedFallback) {
@@ -843,7 +845,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
       <div className="progress" style={{ marginTop: 14, background: 'rgba(255,255,255,.25)' }}><div style={{ width: pct + '%' }} /></div></div>
     <div className="row" style={{ marginBottom: 16 }}>
       {canEdit && tasks.length === 0 && <button className="btn primary" onClick={() => saveTasks(defaultTasks(), 'All tasks added for this project.')}>+ Add all tasks</button>}
-      {canEdit && tasks.length > 0 && <button className="btn" onClick={() => { if (confirm('Reset tasks to the standard list? Current task status will be lost.')) saveTasks(defaultTasks(), 'Tasks reset.'); }}>Reset task list</button>}
+      {canEdit && tasks.length > 0 && <button className="btn" onClick={async () => { if (await askDelete({ title: 'Reset Task List', message: 'Reset tasks to the standard list? Current task status will be lost. This cannot be undone.', confirmLabel: 'Reset Tasks' })) saveTasks(defaultTasks(), 'Tasks reset.'); }}>Reset task list</button>}
     </div>
     {tasks.length === 0 ? <div className="card"><p className="muted">No tasks for this project yet. Tap <b>+ Add all tasks</b> — Design, Technical, Procurement, Production, Modular, Non Modular and Handover tasks will come automatically.</p></div> :
     <div className="proj-table">
@@ -866,7 +868,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
                 onChange={(e) => patchTask(t.id, { status: e.target.value, done: e.target.value === 'Completed' })}>
                 {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
-              {can('delete') ? <button className="dots" title="Delete task" onClick={() => { if (confirm(`Delete task "${t.name}"?`)) saveTasks(tasks.filter((x) => x.id !== t.id), 'Task deleted.'); }}>✕</button> : <span />}
+              {can('delete') ? <button className="dots" title="Delete task" onClick={async () => { if (await askDelete({ title: 'Delete Task', message: `Delete task "${t.name}"? This cannot be undone.`, confirmLabel: 'Delete Task' })) saveTasks(tasks.filter((x) => x.id !== t.id), 'Task deleted.'); }}>✕</button> : <span />}
             </div>); })}
           {canEdit && <div className="task-row"><span /><button className="add-task" onClick={() => addTask(group)}>+ Add Task</button><span /><span /><span /></div>}
         </div>);
@@ -1032,7 +1034,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
         <span><DatePicker disabled={!canEdit} value={x.due || ''} onChange={(v) => patch(x.id, { due: v })} />
           {x.due && x.status !== 'Completed' && new Date(x.due) < new Date(new Date().toDateString()) &&
             <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block' }}>Overdue</small>}</span>
-        {can('delete') ? <button className="dots" title="Delete issue" onClick={() => { if (confirm(`Delete issue "${x.name}"?`)) saveIssues(issues.filter((y) => y.id !== x.id), 'Issue deleted.'); }}>✕</button> : <span />}
+        {can('delete') ? <button className="dots" title="Delete issue" onClick={async () => { if (await askDelete({ title: 'Delete Issue', message: `Delete issue "${x.name}"? This cannot be undone.`, confirmLabel: 'Delete Issue' })) saveIssues(issues.filter((y) => y.id !== x.id), 'Issue deleted.'); }}>✕</button> : <span />}
       </div>))}
       {canEdit && <div className="issue-row"><span /><button className="add-task" onClick={addIssue}>+ Add Issue</button><span /><span /><span /><span /><span /><span /><span /></div>}
       <datalist id="issue-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
@@ -1051,7 +1053,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
     if (error) setError(error.message); else { setNotice('Project copied.'); loadData(); }
   }
   async function deleteProject(p) {
-    if (!confirm(`Delete project for ${p.client_name}? Client folder and files will stay.`)) return;
+    if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Client folder and files will stay. This cannot be undone.`, confirmLabel: 'Delete Project' }))) return;
     const { error } = await supabase.from('projects').delete().eq('id', p.id);
     if (error) setError(error.message); else { setNotice('Project deleted. Folder and files kept.'); loadData(); }
   }
@@ -1234,7 +1236,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
       <div className="card" key={room.id} style={{ marginBottom: 14 }}>
         <div className="spread">
           <input disabled={readOnly} value={room.name} style={{ maxWidth: 320, fontWeight: 800, fontSize: 18 }} onChange={(e) => setRoom(ri, { ...room, name: e.target.value })} />
-          <span><b>{inr(t.roomTotals[room.id])}</b>{!readOnly && <button className="btn danger" style={{ marginLeft: 10 }} onClick={() => set({ rooms: draft.rooms.filter((_, i) => i !== ri) })}>Remove Room</button>}</span>
+          <span><b>{inr(t.roomTotals[room.id])}</b>{!readOnly && <button className="btn danger" style={{ marginLeft: 10 }} onClick={async () => { if (await askDelete({ title: 'Delete Room', message: `Delete room "${room.name}" and its items? This cannot be undone.`, confirmLabel: 'Delete Room' })) set({ rooms: draft.rooms.filter((_, i) => i !== ri) }); }}>Remove Room</button>}</span>
         </div>
         <div style={{ overflowX: 'auto' }}><table>
           <thead><tr><th style={{ minWidth: 170 }}>Item</th><th style={{ minWidth: 110 }}>Size L x W (ft)</th><th style={{ minWidth: 190 }}>Specification</th><th>Unit</th><th style={{ minWidth: 90 }}>Qty</th><th style={{ minWidth: 110 }}>Rate ₹</th><th>Amount</th><th></th></tr></thead>
@@ -1247,7 +1249,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
               <td><input disabled={readOnly} type="number" value={it.qty} onChange={(e) => setItem(ri, ii, { qty: Number(e.target.value) })} /></td>
               <td><input disabled={readOnly} type="number" value={it.rate} onChange={(e) => setItem(ri, ii, { rate: Number(e.target.value) })} /></td>
               <td><b>{inr((Number(it.qty) || 0) * (Number(it.rate) || 0))}</b></td>
-              <td>{!readOnly && <button className="btn danger" onClick={() => setRoom(ri, { ...room, items: room.items.filter((_, i) => i !== ii) })}>✕</button>}</td>
+              <td>{!readOnly && <button className="btn danger" title="Delete item" onClick={async () => { if (await askDelete({ title: 'Delete Item', message: `Delete item "${it.name}"? This cannot be undone.`, confirmLabel: 'Delete Item' })) setRoom(ri, { ...room, items: room.items.filter((_, i) => i !== ii) }); }}>✕</button>}</td>
             </tr>))}</tbody></table></div>
         {!readOnly && <div className="row" style={{ marginTop: 10 }}>
           <select id={`add-${room.id}`} defaultValue="" style={{ maxWidth: 320 }}>
@@ -1334,11 +1336,11 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     if (error) setError(error.message); else loadData();
   }
   async function deleteSub(s) {
-    const keep = confirm(`Delete folder "${s.name}"?\n\nOK = keep its files in main client folder\nCancel = choose delete files also next`);
-    if (keep) {
+    if (!(await askDelete({ title: 'Delete Folder', message: `Delete folder "${s.name}"?`, confirmLabel: 'Delete Folder' }))) return;
+    const deleteFilesAlso = await askDelete({ title: 'Delete Files Also?', message: 'Delete the files inside also? This cannot be undone.\n\nTap "Keep Files" to keep them in the main client folder.', confirmLabel: 'Delete Files Also', cancelLabel: 'Keep Files' });
+    if (!deleteFilesAlso) {
       await supabase.from('folder_files').update({ subfolder_id: null }).eq('subfolder_id', s.id);
     } else {
-      if (!confirm('Delete the files inside also? This cannot be undone.')) return;
       const inside = data.files.filter((f) => f.subfolder_id === s.id);
       if (inside.length) await supabase.storage.from(BUCKET).remove(inside.map((f) => f.storage_path));
       await supabase.from('folder_files').delete().eq('subfolder_id', s.id);
@@ -1347,7 +1349,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     if (error) setError(error.message); else { setSubId(null); setNotice('Folder deleted.'); loadData(); }
   }
   async function deleteFolder(f) {
-    if (!confirm(`Delete folder "${f.name}" from Documents?\n\nAll files and folders inside will be deleted. Quotation project will stay. This cannot be undone.`)) return;
+    if (!(await askDelete({ title: 'Delete Folder', message: `Delete folder "${f.name}" from Documents?\n\nAll files and folders inside will be deleted. Quotation project will stay. This cannot be undone.`, confirmLabel: 'Delete Folder' }))) return;
     const inside = data.files.filter((x) => x.folder_id === f.id);
     if (inside.length) await supabase.storage.from(BUCKET).remove(inside.map((x) => x.storage_path));
     await supabase.from('folder_files').delete().eq('folder_id', f.id);
@@ -1392,7 +1394,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     document.body.appendChild(a); a.click(); a.remove();
   }
   async function deleteFile(f) {
-    if (!confirm(`Delete file ${f.name}?`)) return;
+    if (!(await askDelete({ title: 'Delete File', message: `Delete file ${f.name}? This cannot be undone.`, confirmLabel: 'Delete File' }))) return;
     await supabase.storage.from(BUCKET).remove([f.storage_path]);
     const { error } = await supabase.from('folder_files').delete().eq('id', f.id);
     if (error) setError(error.message); else { setNotice('File deleted.'); loadData(); }
@@ -1575,7 +1577,7 @@ function BomTable({ folder, data, loadData, can, setNotice, setError, isAdmin })
           <td><input disabled={readOnly} type="number" value={r.qty} style={{ width: 90 }} onChange={(e) => setRow(i, { qty: Number(e.target.value) })} /></td>
           <td><input disabled={readOnly} type="number" value={r.rate} style={{ width: 110 }} onChange={(e) => setRow(i, { rate: Number(e.target.value) })} /></td>
           <td><b>{inr((Number(r.qty) || 0) * (Number(r.rate) || 0))}</b></td>
-          <td>{!readOnly && <button className="btn danger" onClick={() => setRows(rows.filter((_, x) => x !== i))}>✕</button>}</td>
+          <td>{!readOnly && <button className="btn danger" title="Delete item" onClick={async () => { if (await askDelete({ title: 'Delete Item', message: `Delete item "${r.material || 'this item'}"? This cannot be undone.`, confirmLabel: 'Delete Item' })) setRows(rows.filter((_, x) => x !== i)); }}>✕</button>}</td>
         </tr>))}</tbody></table></div>
     <div className="row" style={{ marginTop: 14 }}>
       {!readOnly && <button className="btn primary" onClick={() => save()}>Save BOM</button>}
@@ -1608,7 +1610,7 @@ function Payments({ data, loadData, can, setNotice, setError }) {
     else { setForm({ ...form, amount: '', reference: '' }); setNotice('Payment added.'); loadData(); }
   }
   async function deletePayment(pay) {
-    if (!confirm('Delete this payment entry?')) return;
+    if (!(await askDelete({ title: 'Delete Payment', message: 'Delete this payment entry? This cannot be undone.', confirmLabel: 'Delete Payment' }))) return;
     const { error } = await supabase.from('payments').delete().eq('id', pay.id);
     if (error) setError(error.message); else loadData();
   }
@@ -1746,7 +1748,7 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
     loadData();
   }
   async function removeRow(r, i) {
-    if (!confirm(`Delete ${r.item} from rate library?`)) return;
+    if (!(await askDelete({ title: 'Delete Item', message: `Delete ${r.item} from rate library? This cannot be undone.`, confirmLabel: 'Delete Item' }))) return;
     if (!String(r.id).startsWith('rate-') && !String(r.id).startsWith('new-')) {
       const { error } = await supabase.from('rate_library').delete().eq('id', r.id);
       if (error) { setError(error.message); return; }
