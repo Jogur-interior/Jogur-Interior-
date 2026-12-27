@@ -1107,10 +1107,10 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
               const opt = (enabled) => ({ display: 'block', width: '100%', textAlign: 'left', padding: '14px 18px', fontSize: 16,
                 background: 'transparent', border: 'none', color: enabled ? 'var(--text)' : '#8a8a8a', cursor: enabled ? 'pointer' : 'not-allowed' });
               return (<span className="card-menu-list" style={{ top: 54, right: 0, minWidth: 330, maxWidth: '88vw', padding: 0, overflow: 'hidden', borderRadius: 16 }}>
-                <span style={{ display: 'block', padding: '16px 18px 14px', borderBottom: '1px solid var(--border)' }}>
+                {itemCount === 0 && <span style={{ display: 'block', padding: '16px 18px 14px', borderBottom: '1px solid var(--border)' }}>
                   <b style={{ display: 'block', fontSize: 17 }}>{dirty ? 'Unsaved changes' : 'Saved'}</b>
                   <small className="muted" style={{ display: 'block', marginTop: 5, lineHeight: 1.45 }}>{helper}</small>
-                </span>
+                </span>}
                 <button disabled={!canSaveDraft} style={opt(canSaveDraft)}
                   onClick={() => { setActionsOpen(false); saveEditor(false); }}>Save draft</button>
                 <button disabled={!canSend} style={opt(canSend)}
