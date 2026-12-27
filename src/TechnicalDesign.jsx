@@ -755,6 +755,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState(null);
   const [rowMenu, setRowMenu] = useState(null); // {rec, top, left}
+  const [deleteConfirm, setDeleteConfirm] = useState(null); // BOM record awaiting delete warning
   const [rootCause, setRootCause] = useState('');
   const [additionalReason, setAdditionalReason] = useState('');
   const fileRef = useRef(null);
@@ -891,9 +892,13 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     } catch (e) { setError(e.message); }
   }
 
-  async function deleteRecord(rec) {
+  function deleteRecord(rec) {
     if (!isAdmin) { setError('Only Admin can delete a BOM.'); return; }
-    if (!window.confirm(`Delete BOM ${rec.code} for ${rec.proj.client_name}? This cannot be undone.`)) return;
+    setRowMenu(null);
+    setDeleteConfirm(rec);
+  }
+  async function performDelete(rec) {
+    setDeleteConfirm(null);
     try {
       const proj = rec.proj;
       const remaining = recordsFor(proj).filter((r) => r.id !== rec.id).map(({ proj: _p, legacy: _l, ...r }) => r);
@@ -2379,5 +2384,21 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
           </div>
         </div>);
     })()}
+      {deleteConfirm && (
+      <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 200, display: 'grid', placeItems: 'center', padding: 16 }}
+        onClick={() => setDeleteConfirm(null)}>
+        <div role="alertdialog" aria-label="Delete BOM" onClick={(e) => e.stopPropagation()}
+          style={{ width: 'min(560px,100%)', background: '#242424', color: '#fff', border: '1px solid rgba(255,255,255,.18)', borderRadius: 18, padding: '30px 34px', boxShadow: '0 30px 80px rgba(0,0,0,.6)' }}>
+          <h2 style={{ margin: '0 0 14px', fontSize: 26 }}>Delete BOM</h2>
+          <p style={{ margin: 0, color: '#bdbdbd', fontSize: 16, lineHeight: 1.5 }}>Delete {deleteConfirm.code} and its lines? This cannot be undone.</p>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 14, marginTop: 28, flexWrap: 'wrap' }}>
+            <button className="btn" style={{ borderRadius: 99, padding: '13px 30px', background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,.55)' }}
+              onClick={() => setDeleteConfirm(null)}>Cancel</button>
+            <button className="btn" style={{ borderRadius: 99, padding: '13px 30px', background: '#e91e63', color: '#fff', border: 'none', fontWeight: 800 }}
+              onClick={() => performDelete(deleteConfirm)}>Delete BOM</button>
+          </div>
+        </div>
+      </div>
+    )}
   </>);
 }
