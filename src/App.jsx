@@ -600,7 +600,7 @@ async function setArchived(proj, archived, setNotice, setError, loadData) {
   loadData(); return true;
 }
 
-function DatePicker({ value, onChange, disabled }) {
+function DatePicker({ value, onChange, disabled, color }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState(null);
   const ref = useRef(null);
@@ -622,7 +622,7 @@ function DatePicker({ value, onChange, disabled }) {
   const todayIso = iso(new Date());
   const move = (months) => setView(new Date(year, month + months, 1));
   return (<span className="datepicker" ref={ref} onClick={(e) => e.stopPropagation()}>
-    <button type="button" className="date-btn" disabled={disabled}
+    <button type="button" className="date-btn" disabled={disabled} style={color ? { color, fontWeight: 700 } : undefined}
       onClick={(e) => { const r = e.currentTarget.getBoundingClientRect();
         setPos({ top: Math.min(r.bottom + 6, window.innerHeight - 360), left: Math.max(8, Math.min(r.left, window.innerWidth - 300)) });
         setOpen(!open); }}>
@@ -810,8 +810,16 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   async function saveTasks(next, msg) {
     const done = next.filter((t) => t.done || t.status === 'Completed').length;
     const progress = next.length ? Math.round((done / next.length) * 100) : 0;
+    const localToday = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+    const phases = { ...(proj.data.phases || {}) };
+    PHASES.forEach(([name, groups]) => {
+      const pt = next.filter((t) => groups.includes(t.group));
+      const allDone = pt.length > 0 && pt.every((t) => t.done || t.status === 'Completed');
+      if (allDone && !phases[name]?.completed_at) phases[name] = { ...(phases[name] || {}), completed_at: localToday };
+      if (!allDone && phases[name]?.completed_at && phases[name]?.status !== 'Completed') phases[name] = { ...phases[name], completed_at: null };
+    });
     const { error } = await supabase.from('projects').update({
-      data: { ...proj.data, updated_by_name: window.__actor || 'Team member', tasks: next, progress, status: progress === 100 ? 'Completed' : (proj.data.status === 'Completed' ? 'In Progress' : proj.data.status) },
+      data: { ...proj.data, updated_by_name: window.__actor || 'Team member', tasks: next, phases, progress, status: progress === 100 ? 'Completed' : (proj.data.status === 'Completed' ? 'In Progress' : proj.data.status) },
       updated_at: new Date().toISOString(),
     }).eq('id', proj.id);
     if (error) setError(error.message); else { if (msg) setNotice(msg); loadData(); }
@@ -928,15 +936,30 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
           <span style={{ textDecoration: pct === 100 && phaseTasks.length ? 'line-through' : 'none' }}><b>{name}</b></span>
           <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
           <select className="status-select" disabled={!canEdit} value={status} style={{ background: STATUS_COLORS[status] || '#b8c4ce' }}
-            onChange={(e) => savePhase(name, { status: e.target.value })}>
+            onChange={(e) => { const v = e.target.value; const d = new Date(); const lt = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; savePhase(name, v === 'Completed' ? { status: v, completed_at: info.completed_at || lt } : { status: v, completed_at: null }); }}>
             {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
           <DepartmentOwnerSelect profiles={data.profiles} department={PHASE_DEPARTMENT[name]}
             value={info.owner || ''} disabled={!canEdit}
             onChange={(owner) => savePhase(name, { owner })} />
           <DatePicker disabled={!canEdit} value={info.start_date || ''} onChange={(v) => savePhase(name, { start_date: v })} />
-          <span><DatePicker disabled={!canEdit} value={info.end_date || ''} onChange={(v) => savePhase(name, { end_date: v })} />
-            {late && <small style={{ color: '#ff7b72', fontWeight: 700 }}>Late by {lateDays} day(s)</small>}</span>
+          <span>{(() => {
+            if (!info.end_date) return <DatePicker disabled={!canEdit} value="" onChange={(v) => savePhase(name, { end_date: v })} />;
+            const end = new Date(info.end_date + 'T00:00:00');
+            const diff = Math.round((end - now) / 86400000); // + future, - past
+            const completed = status === 'Completed' || (pct === 100 && phaseTasks.length > 0);
+            let label, colour;
+            if (completed && info.completed_at) {
+              const cd = Math.round((new Date(info.completed_at + 'T00:00:00') - end) / 86400000);
+              if (cd > 0) { label = `Completed ${cd} day${cd === 1 ? '' : 's'} late`; colour = '#ff5252'; }
+              else if (cd < 0) { label = `Completed ${-cd} day${cd === -1 ? '' : 's'} early`; colour = '#00c853'; }
+              else { label = 'Completed on time'; colour = '#00c853'; }
+            } else if (diff < 0) { label = `(${-diff} day${diff === -1 ? '' : 's'} ago)`; colour = '#ff5252'; }
+            else if (diff > 0) { label = `(${diff} day${diff === 1 ? '' : 's'} to go)`; colour = '#00c853'; }
+            else { label = '(Due today)'; colour = '#ff9800'; }
+            return (<><DatePicker disabled={!canEdit} value={info.end_date} color={colour} onChange={(v) => savePhase(name, { end_date: v })} />
+              <small style={{ color: colour, fontWeight: 800, display: 'block', marginTop: 3 }}>{label}</small></>);
+          })()}</span>
           <span>{done} done · {phaseTasks.length - done} pending<br /><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
         </div>);
       })}
