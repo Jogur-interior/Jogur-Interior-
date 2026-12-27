@@ -530,6 +530,12 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const [itemFieldSearch, setItemFieldSearch] = useState('');
   const [catSearch, setCatSearch] = useState('');
   const [bomCatSearch, setBomCatSearch] = useState('');
+  const [bomSelected, setBomSelected] = useState({});
+  const [bomAddCategory, setBomAddCategory] = useState('');
+  const [bomAddMaterial, setBomAddMaterial] = useState('');
+  const [bomAddBrand, setBomAddBrand] = useState('');
+  const [bomAddStandard, setBomAddStandard] = useState('All items');
+  const [detailLineSearch, setDetailLineSearch] = useState('');
   const [catSearchIn, setCatSearchIn] = useState('Everything');
   const [catMatch, setCatMatch] = useState('All words');
   const [catFilterCategory, setCatFilterCategory] = useState('');
@@ -1115,7 +1121,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 || (editor.original.additional_reason || '') !== additionalReason
                 || (editor.original.additional_note || '') !== additionalNote;
               const canSaveDraft = Boolean(editorProj && bomType && itemCount > 0 && !saving);
-              const canSend = Boolean(canSaveDraft && requiredDate && editorStatus !== 'pending' && editorStatus !== 'approved' && (editorKind !== 'Additional' || additionalReason));
+              const canSend = Boolean(canSaveDraft && requiredDate && editorStatus !== 'approved' && (editorStatus !== 'pending' || dirty) && (editorKind !== 'Additional' || additionalReason));
               const helper = itemCount === 0 ? '0 items added — add at least one item to send for approval'
                 : !requiredDate ? `${itemCount} item${itemCount === 1 ? '' : 's'} added — pick the required date to send for approval`
                 : editorKind === 'Additional' && !additionalReason ? `${itemCount} item${itemCount === 1 ? '' : 's'} added — pick the reason for the additional BOM`
@@ -1132,13 +1138,27 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 <button disabled={!canSaveDraft} style={opt(canSaveDraft)}
                   onClick={() => { setActionsOpen(false); saveEditor(false); }}>Save draft</button>
                 <button disabled={!canSend} style={opt(canSend)}
-                  onClick={() => { setActionsOpen(false); saveEditor(true); }}>Send for Approval</button>
+                  onClick={() => { setActionsOpen(false); saveEditor(true); }}>{editorStatus === 'pending' ? 'Resubmit for Approval' : 'Send for Approval'}</button>
               </span>);
             })()}
           </span>
         </span>
       </div>
 
+      {editorStatus === 'pending' && <div className="card" style={{ borderColor: '#ff9800', marginBottom: 16 }}>
+        <small className="muted">Approval Status</small>
+        <div className="spread" style={{ marginTop: 6 }}>
+          <span><b style={{ fontSize: 20, color: '#ffb74d' }}>Pending Approval</b>
+            <p className="muted" style={{ margin: '6px 0 0', lineHeight: 1.5 }}>
+              Submitted by {editor.original?.approval?.by || editor.original?.created_by || '—'}
+              {editor.original?.approval?.when ? ` · ${fmtDate(editor.original.approval.when)}` : ''}<br />
+              You can edit items while awaiting approval. Use Resubmit for Approval after making changes.</p></span>
+          {canApprove && editor.original && <span className="row">
+            <button className="btn primary" style={{ borderRadius: 99 }} onClick={() => decide(editor.original, 'approved')}>✓ Approve</button>
+            <button className="btn" style={{ borderRadius: 99, color: '#ff7b72' }} onClick={() => decide(editor.original, 'rejected')}>✕ Reject</button>
+          </span>}
+        </div>
+      </div>}
       <div className="card">
         <div className="spread"><h2 style={{ margin: 0 }}>BOM setup</h2>
           <small className="muted"><i>Assigned on save · Version {editor.original?.version || '1.0'} · {editorStatus === 'draft' ? 'Draft' : editorStatus[0].toUpperCase() + editorStatus.slice(1)}</i></small></div>
@@ -1227,8 +1247,8 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
           onChange={(e) => { if (e.target.files[0]) importExcel(e.target.files[0]); e.target.value = ''; }} />
         <button className="btn" onClick={exportExcel}>⬇ Export</button>
         <button className="btn gold" disabled={saving} onClick={() => saveEditor(false)}>{saving ? 'Saving…' : '💾 Save draft'}</button>
-        {editorStatus !== 'pending' && editorStatus !== 'approved' &&
-          <button className="btn" disabled={saving} onClick={() => saveEditor(true)}>📤 Send for Approval</button>}
+        {editorStatus !== 'approved' &&
+          <button className="btn" disabled={saving} onClick={() => saveEditor(true)}>📤 {editorStatus === 'pending' ? 'Resubmit for Approval' : 'Send for Approval'}</button>}
         {canApprove && editorStatus === 'pending' && editor.original && <>
           <button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(editor.original, 'rejected')}>⊗ Reject</button>
           <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(editor.original, 'approved')}>✓ Approve</button>
@@ -1277,31 +1297,92 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       {addOpen && modalWrap(<>
         <div className="spread"><h2 style={{ margin: 0 }}>Add Items</h2><button className="btn" onClick={() => setAddOpen(false)}>✕</button></div>
         <p className="muted">Search active catalog items, select them, then review quantities before adding.</p>
-        <div className="row">
-          <input placeholder="🔍 Name, SKU, article number, brand…" style={{ flex: 2 }} value={bomCatSearch}
-            onChange={(e) => setBomCatSearch(e.target.value)} />
+        <label>Search catalog</label>
+        <input placeholder="🔍 Name, SKU, article number, brand…" value={bomCatSearch}
+          onChange={(e) => setBomCatSearch(e.target.value)} />
+        <div className="row" style={{ marginTop: 12 }}>
+          <select value={bomAddCategory} onChange={(e) => setBomAddCategory(e.target.value)} style={{ width: 'auto', borderRadius: 99 }}>
+            <option value="">Category: All</option>
+            {categories.map((c) => <option key={c.code} value={c.name}>Category: {c.name}</option>)}
+          </select>
+          <select value={bomAddMaterial} onChange={(e) => setBomAddMaterial(e.target.value)} style={{ width: 'auto', borderRadius: 99 }}>
+            <option value="">Material type: All</option>
+            {materialTypes.filter((m) => !bomAddCategory || m.category === bomAddCategory)
+              .map((m) => <option key={m.code} value={m.name}>Material type: {m.name}</option>)}
+          </select>
+          <select value={bomAddBrand} onChange={(e) => setBomAddBrand(e.target.value)} style={{ width: 'auto', borderRadius: 99 }}>
+            <option value="">Brand: All</option>
+            {[...new Set(allBrands)].map((b) => <option key={b} value={b}>Brand: {b}</option>)}
+          </select>
+          <select value={bomAddStandard} onChange={(e) => setBomAddStandard(e.target.value)} style={{ width: 'auto', borderRadius: 99 }}>
+            <option>All items</option><option>Standard only</option>
+          </select>
         </div>
         {(() => {
-          const found = catalogItems.filter((it) => itemMatches(it, bomCatSearch, 'Everything', 'All words'));
+          const found = catalogItems.filter((it) => itemMatches(it, bomCatSearch, 'Everything', 'All words'))
+            .filter((it) => (!bomAddCategory || it.category === bomAddCategory)
+              && (!bomAddMaterial || it.materialType === bomAddMaterial)
+              && (!bomAddBrand || it.brand === bomAddBrand)
+              && (bomAddStandard !== 'Standard only' || it.standard));
+          const selectedItems = catalogItems.filter((it) => bomSelected[it.id] !== undefined);
           return <>
-            <p className="muted">{found.length} of {catalogItems.length} active items</p>
+            <p className="muted">{found.length} of {catalogItems.length} active items · {selectedItems.length} selected</p>
             {catalogItems.length === 0
               ? <div style={{ textAlign: 'center', padding: '26px 12px', border: '1px dashed var(--border)', borderRadius: 14 }}>
                   <div style={{ fontSize: 40, opacity: .5 }}>⬡</div>
                   <b>No items in catalog yet.</b>
                   <p className="muted">Catalog is empty, so add this BOM item manually below.</p>
                 </div>
-              : <div style={{ maxHeight: 260, overflow: 'auto' }}><table><thead><tr>
-                  <th>Item Name</th><th>SKU</th><th>Brand</th><th>Dimensions</th><th>UOM</th><th>Rate</th><th></th></tr></thead>
-                  <tbody>{found.map((it) => <tr key={it.id}>
-                    <td>{it.name}</td><td>{it.sku || '-'}</td><td>{it.brand || '-'}</td>
-                    <td>{it.dimensions || '-'}</td><td>{it.uom || 'Nos'}</td><td>{it.rate ? inr(it.rate) : '-'}</td>
-                    <td><button className="btn primary" onClick={() => {
-                      setRows([...rows.filter((r) => r.material?.trim()),
-                        { id: uid(), material: it.name, specification: [it.brand, it.materialType].filter(Boolean).join(' · '),
-                          size: it.dimensions || '', unit: it.uom || 'Nos', qty: 1, rate: it.rate || 0 }]);
-                      setNotice(`${it.name} added — tap Save BOM.`);
-                    }}>+ Add</button></td></tr>)}</tbody></table></div>}
+              : <div style={{ maxHeight: 300, overflow: 'auto' }}>
+                  <div className="spread" style={{ padding: '8px 4px', borderBottom: '1px solid var(--border)' }}>
+                    <small className="muted">Select&nbsp;&nbsp;Item</small><small className="muted">Details&nbsp;&nbsp;&nbsp;UOM</small>
+                  </div>
+                  {found.map((it) => {
+                    const checked = bomSelected[it.id] !== undefined;
+                    return (<div key={it.id} className="spread" style={{ padding: '12px 4px', borderBottom: '1px solid var(--border)', alignItems: 'flex-start' }}>
+                      <span className="row" style={{ flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+                        <button type="button" aria-label={checked ? 'Deselect item' : 'Select item'}
+                          style={{ width: 24, height: 24, borderRadius: '50%', flex: '0 0 auto', cursor: 'pointer',
+                            border: checked ? 'none' : '2px solid #e91e63', background: checked ? '#e91e63' : 'transparent', color: '#fff', fontSize: 13 }}
+                          onClick={() => { const next = { ...bomSelected };
+                            if (checked) delete next[it.id]; else next[it.id] = 1;
+                            setBomSelected(next); }}>{checked ? '✓' : ''}</button>
+                        <span><b>{it.name}</b>
+                          <small className="muted" style={{ display: 'block', marginTop: 3 }}>{it.sku || ''}{it.dimensions ? ` · ${it.dimensions}` : ''}</small></span>
+                      </span>
+                      <span style={{ textAlign: 'right' }}><small>{it.materialType || it.category || ''}</small>
+                        {it.article && <small className="muted" style={{ display: 'block' }}>Article: {it.article}</small>}
+                        {it.brand && <small className="muted" style={{ display: 'block' }}>{it.brand}</small>}</span>
+                      <b style={{ minWidth: 44, textAlign: 'right' }}>{it.uom || 'Nos'}</b>
+                    </div>);
+                  })}
+                </div>}
+            {selectedItems.length > 0 && <div style={{ background: 'var(--card2)', borderRadius: 14, padding: '14px 16px', marginTop: 16 }}>
+              <div className="spread"><b>Selected items ({selectedItems.length})</b>
+                <button className="btn" style={{ border: 'none', background: 'transparent' }} onClick={() => setBomSelected({})}>Clear selection</button></div>
+              {selectedItems.map((it) => (
+                <div key={it.id} className="spread" style={{ padding: '10px 0', borderBottom: '1px dashed var(--border)' }}>
+                  <span><b>{it.name}</b><small className="muted" style={{ display: 'block' }}>{it.sku || ''} · {it.uom || 'Nos'}</small></span>
+                  <span className="row" style={{ flexWrap: 'nowrap' }}>
+                    <input type="number" min="0" value={bomSelected[it.id]} style={{ width: 90 }}
+                      onChange={(e) => setBomSelected({ ...bomSelected, [it.id]: e.target.value })} />
+                    <button className="btn" title="Remove" onClick={() => { const next = { ...bomSelected }; delete next[it.id]; setBomSelected(next); }}>✕</button>
+                  </span>
+                </div>))}
+            </div>}
+            <div className="row" style={{ marginTop: 16, justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={() => setAddOpen(false)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} disabled={selectedItems.length === 0}
+                onClick={() => {
+                  setRows([...rows.filter((r) => r.material?.trim()),
+                    ...selectedItems.map((it) => ({ id: uid(), material: it.name,
+                      specification: [it.brand, it.materialType].filter(Boolean).join(' · '),
+                      size: it.dimensions || '', unit: it.uom || 'Nos',
+                      qty: Number(bomSelected[it.id]) || 1, rate: it.rate || 0 }))]);
+                  setBomSelected({}); setAddOpen(false);
+                  setNotice(`${selectedItems.length} item${selectedItems.length === 1 ? '' : 's'} added — tap Actions → Save draft or Send for Approval.`);
+                }}>Add {selectedItems.length || ''} item{selectedItems.length === 1 ? '' : 's'}</button>
+            </div>
           </>;
         })()}
         <h3 style={{ marginTop: 20 }}>Add manual item</h3>
@@ -1320,7 +1401,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
             if (!manual.material.trim()) { setError('Type the item name first.'); return; }
             setRows([...rows.filter((r) => r.material?.trim()), { id: uid(), ...manual }]);
             setManual({ material: '', specification: '', size: '', unit: 'Nos', qty: 1, rate: 0 });
-            setNotice('Item added — tap Save BOM.');
+            setNotice('Item added — tap Actions → Save draft or Send for Approval.');
           }}>Add item</button>
         </div>
       </>)}
@@ -2561,8 +2642,8 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
         </div>);
       const dChip = (text, color, bg) => <span className="chip" style={{ margin: 0, color, background: bg || 'transparent', borderColor: color, fontWeight: 700 }}>{text}</span>;
       return (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 14 }} onClick={() => setDetail(null)}>
-          <div className="card" style={{ width: 'min(980px,100%)', maxHeight: '94vh', overflow: 'auto', padding: 0 }} onClick={(e) => e.stopPropagation()}>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.65)', zIndex: 130 }} onClick={() => setDetail(null)}>
+          <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 'min(660px,100vw)', background: 'var(--card)', borderLeft: '1px solid var(--border)', overflowY: 'auto', boxShadow: '-30px 0 80px rgba(0,0,0,.55)' }} onClick={(e) => e.stopPropagation()}>
             <div style={{ padding: '24px 28px 8px' }}>
               <div className="spread" style={{ alignItems: 'flex-start' }}>
                 <span><h1 style={{ margin: 0, fontSize: 30 }}>{rec.proj.client_name}</h1>
@@ -2595,6 +2676,66 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 <div style={{ fontSize: 24, fontWeight: 800, marginTop: 6 }}>₹{estCost.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                 <p className="muted" style={{ margin: '6px 0 0' }}>{costed.length} of {dRows.length} lines costed.{costed.length < dRows.length ? ` Cost unavailable for ${dRows.length - costed.length} line${dRows.length - costed.length === 1 ? '' : 's'}; excluded from estimate.` : ''}</p>
               </div>
+            </div>
+            <div style={{ padding: '0 28px 24px' }}>
+              {(() => {
+                const rowNames = dRows.map((r) => (r.material || '').toLowerCase());
+                const missingCompanions = [...new Set(dRows.flatMap((r) => {
+                  const cat = catalogItems.find((it) => it.name.toLowerCase() === (r.material || '').toLowerCase());
+                  return (cat?.companions || []).filter((name) => !rowNames.includes(name.toLowerCase()));
+                }))];
+                const shownLines = dRows.filter((r) => !detailLineSearch
+                  || `${r.material} ${r.specification || ''} ${r.size || ''}`.toLowerCase().includes(detailLineSearch.toLowerCase()));
+                return (<>
+                  <h3 style={{ margin: '4px 0 6px' }}>Companion readiness</h3>
+                  <p className="muted" style={{ margin: 0 }}>{missingCompanions.length
+                    ? `Missing companion items: ${missingCompanions.join(', ')}`
+                    : 'No missing companion quantities found.'}</p>
+
+                  <div className="spread" style={{ marginTop: 26 }}>
+                    <h3 style={{ margin: 0 }}>Line items · {dRows.length}</h3>
+                    {st !== 'approved' && <button className="btn" style={{ border: 'none', background: 'transparent', color: '#ff5c8a' }}
+                      onClick={() => { openRecord(rec); setTimeout(() => setAddOpen(true), 50); }}>+ Add line</button>}
+                  </div>
+                  <input placeholder="🔍 Search these lines" value={detailLineSearch} style={{ marginTop: 12 }}
+                    onChange={(e) => setDetailLineSearch(e.target.value)} />
+                  <small className="muted" style={{ display: 'block', marginTop: 8 }}>Showing {shownLines.length} of {dRows.length} matching lines</small>
+                  <div className="spread" style={{ padding: '12px 0 8px', borderBottom: '1px solid var(--border)' }}>
+                    <small className="muted">Item</small>
+                    <small className="muted">Material / Brand&nbsp;&nbsp;&nbsp;Quantity&nbsp;&nbsp;&nbsp;Est. cost</small>
+                  </div>
+                  {shownLines.map((r, i) => (
+                    <div key={r.id || i} className="spread" style={{ padding: '14px 0', borderBottom: '1px solid var(--border)', alignItems: 'flex-start' }}>
+                      <span style={{ maxWidth: '52%' }}><b>{r.material}</b>
+                        {r.specification && <small className="muted" style={{ display: 'block', marginTop: 3 }}>{r.specification}</small>}
+                        {r.size && <small className="muted" style={{ display: 'block' }}>Size: {r.size}</small>}</span>
+                      <span style={{ textAlign: 'right' }}>
+                        <b>{r.qty || 0} {r.unit || 'Nos'}</b>
+                        <small className="muted" style={{ display: 'block', marginTop: 3 }}>
+                          {Number(r.rate) > 0 ? `₹${((Number(r.qty) || 0) * Number(r.rate)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}` : 'Unavailable'}</small>
+                      </span>
+                    </div>))}
+                  {shownLines.length === 0 && <p className="muted">No lines match your search.</p>}
+
+                  <h3 style={{ margin: '28px 0 12px' }}>Downstream</h3>
+                  <div className="card" style={{ marginBottom: 12 }}>
+                    <b>📄 RFQs for this BOM</b>
+                    <p className="muted" style={{ margin: '6px 0 0' }}>0 RFQs</p>
+                    <small style={{ color: '#ff5c8a' }}>View all RFQs ›</small>
+                  </div>
+                  <div className="card">
+                    <b>🛒 Purchase orders for this BOM</b>
+                    <p className="muted" style={{ margin: '6px 0 0' }}>0 POs · ₹0 PO total · all statuses</p>
+                    <small style={{ color: '#ff5c8a' }}>View all purchase orders ›</small>
+                  </div>
+                  <div className="row" style={{ marginTop: 18 }}>
+                    <button className="btn" style={{ border: 'none', background: 'transparent', color: '#ff5c8a', padding: 0 }}
+                      onClick={() => openRecord(rec)}>Open full BOM ↗</button>
+                    <button className="btn" style={{ border: 'none', background: 'transparent', color: '#ff5c8a', padding: 0 }}
+                      onClick={() => { setDetail(null); setTab('savedProjects'); }}>Open project ↗</button>
+                  </div>
+                </>);
+              })()}
             </div>
             <div className="row" style={{ position: 'sticky', bottom: 0, background: 'var(--card)', borderTop: '1px solid var(--border)', padding: '16px 24px', justifyContent: 'flex-end' }}>
               <button className="btn" style={{ border: 'none', background: 'transparent', borderRadius: 99, padding: '13px 24px' }} onClick={() => setDetail(null)}>Close</button>
