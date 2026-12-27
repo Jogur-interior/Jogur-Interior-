@@ -517,12 +517,15 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     ['vendor', 'Vendor'], ['rate', 'Rate ₹'], ['hsn', 'HSN Code'], ['status', 'Status'],
   ];
   const blankItem = { name: '', sku: '', article: '', category: '', materialType: '', brand: '', manufacturer: '',
-    vendor: '', dimensions: '', thickness: '', uom: 'Nos', rate: 0, standard: false, description: '', hsn: '', favourite: false };
+    vendor: '', dimensions: '', thickness: '', uom: '', rate: 0, standard: false, description: '', hsn: '', favourite: false,
+    purchaseUom: '', unitsPerPack: '', minOrderQty: '' };
   const [itemOverride, setItemOverride] = useState(null);
   const [itemModal, setItemModal] = useState(null);
   const [itemForm, setItemForm] = useState(blankItem);
   const [matTypeOpen, setMatTypeOpen] = useState(false);
   const [matTypeSearch, setMatTypeSearch] = useState('');
+  const [skuCatOpen, setSkuCatOpen] = useState(false);
+  const [skuCatSearch, setSkuCatSearch] = useState('');
   const [catSearch, setCatSearch] = useState('');
   const [bomCatSearch, setBomCatSearch] = useState('');
   const [catSearchIn, setCatSearchIn] = useState('Everything');
@@ -640,7 +643,16 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (!name) { setError('Item Name is required.'); return; }
     if (!itemForm.category) { setError('SKU Category is required.'); return; }
     if (!itemForm.materialType) { setError('Material Type is required.'); return; }
-    const sku = itemForm.sku.trim();
+    if (!itemForm.uom) { setError('UOM is required.'); return; }
+    let sku = itemForm.sku.trim();
+    if (!sku) {
+      const catCode = categories.find((c) => c.name === itemForm.category)?.code || 'GEN';
+      const matCode = materialTypes.find((m) => m.name === itemForm.materialType)?.code || 'GEN';
+      const sizePart = (itemForm.dimensions || itemForm.thickness || '').replace(/[^a-z0-9.]+/gi, '').toUpperCase();
+      const base = [catCode, matCode, sizePart].filter(Boolean).join('-');
+      sku = base; let n = 2;
+      while (catalogItems.some((it) => (it.sku || '').toLowerCase() === sku.toLowerCase() && it.id !== itemModal.originalId)) sku = `${base}-${n++}`;
+    }
     const duplicate = sku && catalogItems.some((it) => (it.sku || '').toLowerCase() === sku.toLowerCase() && it.id !== itemModal.originalId);
     if (duplicate) { setError(`SKU ${sku} already exists in catalog.`); return; }
     const entry = { ...itemForm, name, sku, rate: Number(itemForm.rate) || 0, status: 'Active',
@@ -747,7 +759,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     const closeAll = (e) => {
       if (e.target.closest && e.target.closest('[data-popup]')) return;
       setOpenFilter(null); setCatColsOpen(false); setViewsOpen(false);
-      setVenColsOpen(false); setRowMenu(null); setActionsOpen(false); setProjOpen(false); setMatTypeOpen(false);
+      setVenColsOpen(false); setRowMenu(null); setActionsOpen(false); setProjOpen(false); setMatTypeOpen(false); setSkuCatOpen(false);
     };
     document.addEventListener('mousedown', closeAll);
     document.addEventListener('touchstart', closeAll);
@@ -1560,114 +1572,168 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
               </td></tr>)}
         </tbody></table></div>
       {itemModal && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 130, display: 'grid', placeItems: 'center', padding: 16 }} onClick={() => setItemModal(null)}>
-          <div className="card" style={{ width: 'min(680px,100%)', maxHeight: '92vh', overflow: 'auto' }} onClick={(e) => e.stopPropagation()}>
-            <div className="spread" style={{ alignItems: 'flex-start' }}>
-              <span><h2 style={{ margin: 0 }}>{itemModal.mode === 'add' ? 'Add Item' : 'Edit Item'}</h2>
-                <p className="muted" style={{ margin: '6px 0 0' }}>{itemModal.mode === 'add' ? 'Add a new item to your catalog.' : 'Update the details of this item.'}</p></span>
-              <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setItemModal(null)}>✕</button>
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.65)', zIndex: 130 }} onClick={() => setItemModal(null)}>
+          <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 'min(560px,100vw)', background: 'var(--card)', borderLeft: '1px solid var(--border)', overflowY: 'auto', boxShadow: '-30px 0 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ padding: '24px 26px 10px' }}>
+              <div className="spread" style={{ alignItems: 'flex-start' }}>
+                <span><h2 style={{ margin: 0, fontSize: 22 }}>{itemModal.mode === 'add' ? 'Create New Catalog Item' : 'Edit Catalog Item'}</h2>
+                  <p className="muted" style={{ margin: '8px 0 0', lineHeight: 1.5 }}>Add a new item to your Technical Design catalog. The SKU will be auto-generated based on the category, material type, and size.</p></span>
+                <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setItemModal(null)}>✕</button>
+              </div>
+
+              <div style={{ display: 'grid', gap: 18, marginTop: 22 }}>
+                <span style={{ position: 'relative' }} data-popup>
+                  <label>SKU Category <span style={{ color: '#e91e63' }}>*</span></label>
+                  <button type="button" className="btn" style={{ width: '100%', textAlign: 'left', borderRadius: 12, padding: '13px 14px', fontWeight: 400 }}
+                    onClick={() => { setSkuCatOpen(!skuCatOpen); setMatTypeOpen(false); setSkuCatSearch(''); }}>
+                    {itemForm.category ? `${itemForm.category} (${categories.find((c) => c.name === itemForm.category)?.code || ''})` : 'Select SKU category'}
+                    <span style={{ float: 'right' }}>⌄</span>
+                  </button>
+                  {skuCatOpen && (
+                    <span className="card" style={{ position: 'absolute', zIndex: 96, left: 0, right: 0, top: '100%', marginTop: 6, padding: 0, overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,.55)', display: 'block' }}>
+                      <span style={{ display: 'block', padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
+                        <input autoFocus value={skuCatSearch} placeholder="🔍 Search..." style={{ border: 'none', background: 'transparent', padding: '6px 2px', fontSize: 15 }}
+                          onChange={(e) => setSkuCatSearch(e.target.value)} />
+                      </span>
+                      <span style={{ display: 'block', maxHeight: 260, overflowY: 'auto', padding: '6px 0' }}>
+                        {categories.filter((c) => !skuCatSearch || `${c.name} ${c.code}`.toLowerCase().includes(skuCatSearch.toLowerCase()))
+                          .map((c) => (
+                            <button key={c.code} type="button"
+                              style={{ display: 'block', width: '100%', textAlign: 'left', background: itemForm.category === c.name ? 'rgba(233,30,99,.14)' : 'transparent', border: 'none', color: 'var(--text)', padding: '12px 18px', fontSize: 15, cursor: 'pointer' }}
+                              onClick={() => { const stillValid = materialTypes.some((m) => m.name === itemForm.materialType && m.category === c.name);
+                                setItemForm({ ...itemForm, category: c.name, materialType: stillValid ? itemForm.materialType : '' });
+                                setSkuCatOpen(false); setMatTypeSearch(''); }}>
+                              {itemForm.category === c.name ? '✓ ' : ''}{c.name} ({c.code})
+                            </button>))}
+                      </span>
+                    </span>)}
+                </span>
+
+                <span style={{ position: 'relative' }} data-popup>
+                  <label>Material Type <span style={{ color: '#e91e63' }}>*</span></label>
+                  <button type="button" className="btn" disabled={!itemForm.category}
+                    style={{ width: '100%', textAlign: 'left', borderRadius: 12, padding: '13px 14px', fontWeight: 400 }}
+                    onClick={() => { setMatTypeOpen(!matTypeOpen); setSkuCatOpen(false); setMatTypeSearch(''); }}>
+                    {itemForm.materialType
+                      ? `${itemForm.materialType} (${materialTypes.find((m) => m.name === itemForm.materialType)?.code || ''})`
+                      : itemForm.category ? 'Select material type' : 'Select SKU Category first'}
+                    <span style={{ float: 'right' }}>⌄</span>
+                  </button>
+                  {matTypeOpen && itemForm.category && (() => {
+                    const options = materialTypes.filter((m) => m.category === itemForm.category)
+                      .filter((m) => !matTypeSearch || `${m.name} ${m.code}`.toLowerCase().includes(matTypeSearch.toLowerCase()));
+                    return (<span className="card" style={{ position: 'absolute', zIndex: 95, left: 0, right: 0, top: '100%', marginTop: 6, padding: 0, overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,.55)', display: 'block' }}>
+                      <span style={{ display: 'block', padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
+                        <input autoFocus value={matTypeSearch} placeholder="🔍 Search..." style={{ border: 'none', background: 'transparent', padding: '6px 2px', fontSize: 15 }}
+                          onChange={(e) => setMatTypeSearch(e.target.value)} />
+                      </span>
+                      <span style={{ display: 'block', maxHeight: 260, overflowY: 'auto', padding: '6px 0' }}>
+                        {options.length === 0
+                          ? <small className="muted" style={{ display: 'block', padding: '10px 18px' }}>No material types for {itemForm.category}. Add in Master Data → Material Types.</small>
+                          : options.map((m) => (
+                            <button key={m.code} type="button"
+                              style={{ display: 'block', width: '100%', textAlign: 'left', background: itemForm.materialType === m.name ? 'rgba(233,30,99,.14)' : 'transparent', border: 'none', color: 'var(--text)', padding: '12px 18px', fontSize: 15, cursor: 'pointer' }}
+                              onClick={() => { setItemForm({ ...itemForm, materialType: m.name }); setMatTypeOpen(false); }}>
+                              {itemForm.materialType === m.name ? '✓ ' : ''}{m.name} ({m.code})
+                            </button>))}
+                      </span>
+                    </span>);
+                  })()}
+                </span>
+
+                <span><label>UOM <span style={{ color: '#e91e63' }}>*</span></label>
+                  <select value={itemForm.uom} style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, uom: e.target.value })}>
+                    <option value="">Select UOM</option>
+                    {uoms.map((u) => <option key={u.code} value={u.code}>{u.code} — {u.name}</option>)}
+                  </select></span>
+
+                <div>
+                  <label style={{ fontWeight: 700, color: 'var(--text)' }}>Vendor Packaging (Optional)</label>
+                  <p className="muted" style={{ margin: '4px 0 12px', lineHeight: 1.5 }}>Set this when the vendor sells in packs (e.g. a box of 500 screws). Stock stays in the base UOM — order quantities are rounded up to whole packs.</p>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 12 }}>
+                    <span><label>Purchase UOM</label>
+                      <input value={itemForm.purchaseUom || ''} placeholder="e.g. Box"
+                        onChange={(e) => setItemForm({ ...itemForm, purchaseUom: e.target.value })} /></span>
+                    <span><label>Units per Pack</label>
+                      <input type="number" value={itemForm.unitsPerPack || ''} placeholder="e.g. 500"
+                        onChange={(e) => setItemForm({ ...itemForm, unitsPerPack: e.target.value })} /></span>
+                    <span><label>Min Order Qty</label>
+                      <input type="number" value={itemForm.minOrderQty || ''} placeholder="In base units"
+                        onChange={(e) => setItemForm({ ...itemForm, minOrderQty: e.target.value })} /></span>
+                  </div>
+                </div>
+
+                <span><label>Dimension</label>
+                  <select value={itemForm.dimensions} style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => { const dim = dimensions.find((d) => d.name === e.target.value);
+                      setItemForm({ ...itemForm, dimensions: e.target.value, thickness: dim?.thickness || itemForm.thickness }); }}>
+                    <option value="">Select dimension (optional)</option>
+                    {dimensions.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
+                  </select></span>
+
+                <span><label>Item Name <span style={{ color: '#e91e63' }}>*</span></label>
+                  <input value={itemForm.name} placeholder="Enter item name" style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} /></span>
+
+                <span><label>Article No</label>
+                  <input value={itemForm.article} placeholder="Enter article/part number (optional)" style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, article: e.target.value })} /></span>
+
+                {itemModal.mode === 'edit' && <span><label>SKU</label>
+                  <input value={itemForm.sku} placeholder="Auto-generated" style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, sku: e.target.value })} /></span>}
+
+                <span><label>Manufacturer</label>
+                  <select value={itemForm.manufacturer} style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, manufacturer: e.target.value, brand: '' })}>
+                    <option value="">Select manufacturer</option>
+                    {manufacturers.map((m) => <option key={m.code} value={m.name}>{m.name}</option>)}
+                  </select></span>
+
+                <span><label>Brand</label>
+                  <select value={itemForm.brand} style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, brand: e.target.value })}>
+                    <option value="">Select brand</option>
+                    {(itemForm.manufacturer
+                      ? (manufacturers.find((m) => m.name === itemForm.manufacturer)?.brands || []).map((b) => b.name)
+                      : [...new Set(allBrands)]).map((b) => <option key={b} value={b}>{b}</option>)}
+                  </select></span>
+
+                <span><label>Vendor</label>
+                  <select value={itemForm.vendor} style={{ borderRadius: 12, padding: '13px 14px' }}
+                    onChange={(e) => setItemForm({ ...itemForm, vendor: e.target.value })}>
+                    <option value="">Select vendor</option>
+                    {vendors.map((v) => <option key={v.code} value={v.name}>{v.name}</option>)}
+                  </select></span>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <span><label>Thickness</label>
+                    <input value={itemForm.thickness} placeholder="e.g. 18 Mm"
+                      onChange={(e) => setItemForm({ ...itemForm, thickness: e.target.value })} /></span>
+                  <span><label>HSN Code</label>
+                    <input value={itemForm.hsn || ''} placeholder="Enter HSN code"
+                      onChange={(e) => setItemForm({ ...itemForm, hsn: e.target.value })} /></span>
+                  <span><label>Rate ₹</label>
+                    <input type="number" value={itemForm.rate} placeholder="0"
+                      onChange={(e) => setItemForm({ ...itemForm, rate: e.target.value })} /></span>
+                </div>
+
+                <span><label>Description</label>
+                  <textarea rows={2} value={itemForm.description} placeholder="Enter description (optional)"
+                    onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} /></span>
+
+                <label style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer' }}>
+                  <input type="checkbox" style={{ width: 'auto' }} checked={Boolean(itemForm.standard)}
+                    onChange={(e) => setItemForm({ ...itemForm, standard: e.target.checked })} />
+                  Standard item
+                </label>
+              </div>
             </div>
-            <div className="grid" style={{ marginTop: 18 }}>
-              <span><label>Item Name *</label>
-                <input autoFocus value={itemForm.name} placeholder="Enter item name"
-                  onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} /></span>
-              <span><label>SKU</label>
-                <input value={itemForm.sku} placeholder="Enter SKU"
-                  onChange={(e) => setItemForm({ ...itemForm, sku: e.target.value })} /></span>
-              <span><label>Article No</label>
-                <input value={itemForm.article} placeholder="Enter article number"
-                  onChange={(e) => setItemForm({ ...itemForm, article: e.target.value })} /></span>
-              <span><label>SKU Category <span style={{ color: '#e91e63' }}>*</span></label>
-                <select value={itemForm.category} style={{ borderRadius: 12, padding: '13px 14px' }}
-                  onChange={(e) => { const cat = e.target.value;
-                    const stillValid = materialTypes.some((m) => m.name === itemForm.materialType && m.category === cat);
-                    setItemForm({ ...itemForm, category: cat, materialType: stillValid ? itemForm.materialType : '' });
-                    setMatTypeSearch(''); }}>
-                  <option value="">Select category</option>
-                  {categories.map((c) => <option key={c.code} value={c.name}>{c.name} ({c.code})</option>)}
-                </select></span>
-              <span style={{ position: 'relative' }} data-popup><label>Material Type <span style={{ color: '#e91e63' }}>*</span></label>
-                <button type="button" className="btn" disabled={!itemForm.category}
-                  style={{ width: '100%', textAlign: 'left', borderRadius: 12, padding: '13px 14px', fontWeight: 400 }}
-                  onClick={() => { setMatTypeOpen(!matTypeOpen); setMatTypeSearch(''); }}>
-                  {itemForm.materialType
-                    ? `${itemForm.materialType} (${materialTypes.find((m) => m.name === itemForm.materialType)?.code || ''})`
-                    : itemForm.category ? 'Select material type' : 'Select SKU Category first'}
-                  <span style={{ float: 'right' }}>⌄</span>
-                </button>
-                {matTypeOpen && itemForm.category && (() => {
-                  const options = materialTypes.filter((m) => m.category === itemForm.category)
-                    .filter((m) => !matTypeSearch || `${m.name} ${m.code}`.toLowerCase().includes(matTypeSearch.toLowerCase()));
-                  return (<span className="card" style={{ position: 'absolute', zIndex: 95, left: 0, right: 0, top: '100%', marginTop: 6, padding: 0, overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,.55)', display: 'block' }}>
-                    <span style={{ display: 'block', padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
-                      <input autoFocus value={matTypeSearch} placeholder="🔍 Search..."
-                        style={{ border: 'none', background: 'transparent', padding: '6px 2px', fontSize: 15 }}
-                        onChange={(e) => setMatTypeSearch(e.target.value)} />
-                    </span>
-                    <span style={{ display: 'block', maxHeight: 240, overflowY: 'auto', padding: '6px 0' }}>
-                      {options.length === 0
-                        ? <small className="muted" style={{ display: 'block', padding: '10px 18px' }}>No material types for {itemForm.category}. Add in Master Data → Material Types.</small>
-                        : options.map((m) => (
-                          <button key={m.code} type="button"
-                            style={{ display: 'block', width: '100%', textAlign: 'left', background: itemForm.materialType === m.name ? 'rgba(233,30,99,.14)' : 'transparent', border: 'none', color: 'var(--text)', padding: '12px 18px', fontSize: 15, cursor: 'pointer' }}
-                            onClick={() => { setItemForm({ ...itemForm, materialType: m.name }); setMatTypeOpen(false); }}>
-                            {m.name} ({m.code})
-                          </button>))}
-                    </span>
-                  </span>);
-                })()}
-              </span>
-              <span><label>Brand</label>
-                <select value={itemForm.brand} onChange={(e) => setItemForm({ ...itemForm, brand: e.target.value })}>
-                  <option value="">Select brand</option>
-                  {[...new Set(allBrands)].map((b) => <option key={b} value={b}>{b}</option>)}
-                </select></span>
-              <span><label>Manufacturer</label>
-                <select value={itemForm.manufacturer} onChange={(e) => setItemForm({ ...itemForm, manufacturer: e.target.value })}>
-                  <option value="">Select manufacturer</option>
-                  {manufacturers.map((m) => <option key={m.code} value={m.name}>{m.name}</option>)}
-                </select></span>
-              <span><label>Vendor</label>
-                <select value={itemForm.vendor} onChange={(e) => setItemForm({ ...itemForm, vendor: e.target.value })}>
-                  <option value="">Select vendor</option>
-                  {vendors.map((v) => <option key={v.code} value={v.name}>{v.name}</option>)}
-                </select></span>
-              <span><label>Dimensions</label>
-                <select value={itemForm.dimensions} onChange={(e) => {
-                  const dim = dimensions.find((d) => d.name === e.target.value);
-                  setItemForm({ ...itemForm, dimensions: e.target.value, thickness: dim?.thickness || itemForm.thickness });
-                }}>
-                  <option value="">Select dimensions</option>
-                  {dimensions.map((d) => <option key={d.name} value={d.name}>{d.name}</option>)}
-                </select></span>
-              <span><label>Thickness</label>
-                <input value={itemForm.thickness} placeholder="e.g. 18 Mm"
-                  onChange={(e) => setItemForm({ ...itemForm, thickness: e.target.value })} /></span>
-              <span><label>UOM</label>
-                <select value={itemForm.uom} onChange={(e) => setItemForm({ ...itemForm, uom: e.target.value })}>
-                  {uoms.map((u) => <option key={u.code} value={u.code}>{u.code} — {u.name}</option>)}
-                </select></span>
-              <span><label>HSN Code</label>
-                <input value={itemForm.hsn || ''} placeholder="Enter HSN code"
-                  onChange={(e) => setItemForm({ ...itemForm, hsn: e.target.value })} /></span>
-              <span><label>Rate ₹</label>
-                <input type="number" value={itemForm.rate} placeholder="0"
-                  onChange={(e) => setItemForm({ ...itemForm, rate: e.target.value })} /></span>
-            </div>
-            <div style={{ marginTop: 14 }}>
-              <label>Description</label>
-              <textarea rows={2} value={itemForm.description} placeholder="Enter description (optional)"
-                onChange={(e) => setItemForm({ ...itemForm, description: e.target.value })} />
-            </div>
-            <label style={{ display: 'flex', gap: 10, alignItems: 'center', marginTop: 14, cursor: 'pointer' }}>
-              <input type="checkbox" style={{ width: 'auto' }} checked={Boolean(itemForm.standard)}
-                onChange={(e) => setItemForm({ ...itemForm, standard: e.target.checked })} />
-              Standard item
-            </label>
-            <div className="row" style={{ marginTop: 22, justifyContent: 'flex-end' }}>
-              <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setItemModal(null)}>Cancel</button>
-              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 28px' }} onClick={submitItem}>
-                {itemModal.mode === 'add' ? 'Create' : 'Update'}</button>
+            <div className="row" style={{ position: 'sticky', bottom: 0, marginTop: 'auto', background: 'var(--card)', borderTop: '1px solid var(--border)', padding: '16px 26px', justifyContent: 'flex-end' }}>
+              <button className="btn" style={{ borderRadius: 99, padding: '12px 30px' }} onClick={() => setItemModal(null)}>Cancel</button>
+              <button className="btn primary" style={{ borderRadius: 99, padding: '12px 30px' }} onClick={submitItem}>
+                {itemModal.mode === 'add' ? 'Create Item' : 'Update Item'}</button>
             </div>
           </div>
         </div>)}
