@@ -1083,14 +1083,36 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
         <span className="row">
           <button className="btn" onClick={closeEditor}>← Back</button>
           <span data-popup style={{ position: 'relative' }}>
-            <button className="btn" onClick={() => setActionsOpen(!actionsOpen)}>Actions ▾</button>
-            {actionsOpen && <span className="card-menu-list" style={{ top: 50 }}>
-              <button onClick={() => { setActionsOpen(false); saveEditor(false); }}>💾 Save BOM</button>
-              <button onClick={() => { setActionsOpen(false); saveEditor(true); }}>📤 Request Approval</button>
-              <button onClick={() => { setActionsOpen(false); if (requireSetup()) fileRef.current?.click(); }}>⬆ Import Excel / CSV</button>
-              <button onClick={() => { setActionsOpen(false); exportExcel(); }}>⬇ Export Excel</button>
-              <button onClick={closeEditor}>← Back to BOMs</button>
-            </span>}
+            <button className="btn" style={{ borderRadius: 99, padding: '12px 22px' }} onClick={() => setActionsOpen(!actionsOpen)}>Actions ⌄</button>
+            {actionsOpen && (() => {
+              const itemCount = rows.filter((r) => r.material?.trim()).length;
+              const cleanRows = rows.filter((r) => r.material?.trim());
+              const dirty = editor.isNew || !editor.original
+                || JSON.stringify(editor.original.rows || []) !== JSON.stringify(cleanRows)
+                || (editor.original.type || '') !== bomType
+                || (editor.original.required_date || '') !== requiredDate
+                || (editor.original.root_cause || '') !== rootCause
+                || (editor.original.additional_reason || '') !== additionalReason;
+              const canSaveDraft = Boolean(editorProj && bomType && itemCount > 0 && !saving);
+              const canSend = Boolean(canSaveDraft && requiredDate && editorStatus !== 'pending' && editorStatus !== 'approved');
+              const helper = itemCount === 0 ? 'Before approval: Add at least one item to send for approval'
+                : !requiredDate ? 'Before approval: Pick the required date to send for approval'
+                : editorStatus === 'pending' ? 'This BOM is already sent for approval'
+                : editorStatus === 'approved' ? 'This BOM is approved'
+                : `${itemCount} item${itemCount === 1 ? '' : 's'} added — ready to save or send for approval`;
+              const opt = (enabled) => ({ display: 'block', width: '100%', textAlign: 'left', padding: '14px 18px', fontSize: 16,
+                background: 'transparent', border: 'none', color: enabled ? 'var(--text)' : '#8a8a8a', cursor: enabled ? 'pointer' : 'not-allowed' });
+              return (<span className="card-menu-list" style={{ top: 54, right: 0, minWidth: 330, maxWidth: '88vw', padding: 0, overflow: 'hidden', borderRadius: 16 }}>
+                <span style={{ display: 'block', padding: '16px 18px 14px', borderBottom: '1px solid var(--border)' }}>
+                  <b style={{ display: 'block', fontSize: 17 }}>{dirty ? 'Unsaved changes' : 'Saved'}</b>
+                  <small className="muted" style={{ display: 'block', marginTop: 5, lineHeight: 1.45 }}>{helper}</small>
+                </span>
+                <button disabled={!canSaveDraft} style={opt(canSaveDraft)}
+                  onClick={() => { setActionsOpen(false); saveEditor(false); }}>Save draft</button>
+                <button disabled={!canSend} style={opt(canSend)}
+                  onClick={() => { setActionsOpen(false); saveEditor(true); }}>Send for Approval</button>
+              </span>);
+            })()}
           </span>
         </span>
       </div>
@@ -1177,9 +1199,9 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
         <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" style={{ display: 'none' }}
           onChange={(e) => { if (e.target.files[0]) importExcel(e.target.files[0]); e.target.value = ''; }} />
         <button className="btn" onClick={exportExcel}>⬇ Export</button>
-        <button className="btn gold" disabled={saving} onClick={() => saveEditor(false)}>{saving ? 'Saving…' : '💾 Save BOM'}</button>
+        <button className="btn gold" disabled={saving} onClick={() => saveEditor(false)}>{saving ? 'Saving…' : '💾 Save draft'}</button>
         {editorStatus !== 'pending' && editorStatus !== 'approved' &&
-          <button className="btn" disabled={saving} onClick={() => saveEditor(true)}>📤 Request Approval</button>}
+          <button className="btn" disabled={saving} onClick={() => saveEditor(true)}>📤 Send for Approval</button>}
         {canApprove && editorStatus === 'pending' && editor.original && <>
           <button className="btn" style={{ color: '#ff7b72' }} onClick={() => decide(editor.original, 'rejected')}>⊗ Reject</button>
           <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(editor.original, 'approved')}>✓ Approve</button>
