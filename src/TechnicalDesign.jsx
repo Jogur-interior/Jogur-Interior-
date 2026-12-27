@@ -928,12 +928,67 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       loadData();
     } catch (e) { setError(e.message); }
   }
+  // Group BOM items by SKU category + vendor across BOMs -> one RFQ per vendor/category.
+  async function createGroupedRfqs(recs) {
+    const groups = {};
+    recs.forEach((rec) => {
+      (rec.rows || []).forEach((r) => {
+        const cat = catalogItems.find((it) => it.name.toLowerCase() === (r.material || '').toLowerCase());
+        const category = cat?.category || rec.type || 'General';
+        const vendor = cat?.vendor || (cat?.preferredVendors || []).filter(Boolean)[0] || '';
+        const key = `${vendor || 'No vendor'}|${category}`;
+        if (!groups[key]) groups[key] = { vendor, category, projects: new Set(), bomCodes: new Set(), items: {} };
+        const g = groups[key];
+        g.projects.add(rec.proj.client_name); g.bomCodes.add(rec.code);
+        const itemKey = `${r.material}|${r.unit || 'Nos'}`;
+        if (!g.items[itemKey]) g.items[itemKey] = { material: r.material, unit: r.unit || 'Nos', qty: 0, projects: new Set() };
+        g.items[itemKey].qty += Number(r.qty) || 0;
+        g.items[itemKey].projects.add(rec.proj.client_name);
+      });
+    });
+    const existing = adminProfile?.permissions?.procurement_rfqs || [];
+    const stamp = new Date().toISOString().slice(0, 10).replaceAll('-', '');
+    const newRfqs = Object.values(groups)
+      .filter((g) => !existing.some((x) => x.category === g.category && (x.vendor || '') === g.vendor
+        && [...g.bomCodes].every((code) => (x.bomCodes || []).includes(code))))
+      .map((g, i) => ({
+        id: uid(), code: `RFQ-${stamp}-${String(existing.length + i + 1).padStart(3, '0')}`,
+        title: `${g.category} material for ${[...g.projects].join(', ')}`,
+        vendor: g.vendor, category: g.category,
+        projects: [...g.projects], bomCodes: [...g.bomCodes],
+        items: Object.values(g.items).map((it) =>
+          `${it.material} — ${it.qty} ${it.unit} (${[...it.projects].join(', ')})`).join('\n'),
+        requiredDate: recs.map((r) => r.required_date).filter(Boolean).sort()[0] || '',
+        status: 'Draft', by: actor, when: new Date().toISOString(), auto: true,
+      }));
+    if (newRfqs.length) {
+      const { error } = await supabase.from('profiles')
+        .update({ permissions: { ...(adminProfile.permissions || {}), procurement_rfqs: [...newRfqs, ...existing] } })
+        .eq('id', adminProfile.id);
+      if (error) throw error;
+    }
+    return newRfqs.length;
+  }
   async function sendToProcurement(rec) {
     try {
+      const rfqCount = await createGroupedRfqs([rec]);
       const { proj, legacy: _l, ...rest } = rec;
       const record = { ...rest, workflow: 'in_procurement', updated_at: new Date().toISOString() };
       await persistRecord(proj, record, `🏭 ${actor} sent BOM ${rec.code} of ${proj.client_name} to procurement`);
-      setNotice('BOM sent to procurement ✅');
+      setNotice(`BOM sent to Procurement ✅ ${rec.proj.client_name}${rfqCount ? ` · ${rfqCount} RFQ created in Procurement tab` : ''}`);
+      loadData();
+    } catch (e) { setError(e.message); }
+  }
+  async function sendAllToProcurement() {
+    if (!readyRecs.length) return;
+    try {
+      const rfqCount = await createGroupedRfqs(readyRecs);
+      for (const rec of readyRecs) {
+        const { proj, legacy: _l, ...rest } = rec;
+        await persistRecord(proj, { ...rest, workflow: 'in_procurement', updated_at: new Date().toISOString() },
+          `🏭 ${actor} sent BOM ${rec.code} of ${proj.client_name} to procurement`);
+      }
+      setNotice(`${readyRecs.length} BOMs sent to Procurement ✅ ${rfqCount} grouped RFQ${rfqCount === 1 ? '' : 's'} created — same category + same vendor combined in one RFQ.`);
       loadData();
     } catch (e) { setError(e.message); }
   }
@@ -2626,6 +2681,27 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                 <button className="btn primary" style={{ background: '#00c9a7' }} onClick={() => decide(rec, 'approved')}>✓ Approve</button></>}
               </span>
             </div>))}
+        <div className="spread" style={{ marginTop: 22 }}>
+          <h3 style={{ margin: 0 }}>🏭 Ready for Procurement {readyRecs.length > 0 &&
+            <span className="chip" style={{ margin: 0, background: 'rgba(0,201,167,.18)', color: '#00c9a7', border: 'none' }}>{readyRecs.length} approved</span>}</h3>
+          {readyRecs.length > 1 && <button className="btn primary" style={{ borderRadius: 99 }} onClick={sendAllToProcurement}>
+            Send All {readyRecs.length} BOMs to Procurement</button>}
+        </div>
+        <p className="muted">Approved BOMs go to Procurement tab with project name. Same SKU category + same vendor items from all BOMs combine into one RFQ.</p>
+        {readyRecs.length === 0 ? <p className="muted">No approved BOM waiting. When Head approves a BOM, Send to Procurement will show here.</p> :
+          readyRecs.map((rec) => (
+            <div key={rec.proj.id + rec.id} className="spread" style={{ padding: '14px 6px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
+              <span><b>{rec.code}</b> {typeChip(rec.type)}{' '}
+                <span className="chip" style={{ margin: 0, background: 'rgba(0,201,167,.16)', color: '#00c9a7', border: 'none' }}>Approved</span><br />
+                <small className="muted"><b>{rec.proj.client_name}</b> · {rec.rows?.length || 0} items · Approved by <b>{rec.approval?.by}</b>
+                  {rec.required_date ? ` · Required by ${fmtDate(rec.required_date)}` : ''}</small></span>
+              <span className="row">
+                <button className="btn" onClick={() => setDetail(rec)}>👁 View</button>
+                <button className="btn primary" style={{ borderRadius: 99 }} onClick={() => sendToProcurement(rec)}>🏭 Send to Procurement</button>
+              </span>
+            </div>))}
+        {inProcRecs.length > 0 && <p className="muted" style={{ marginTop: 12 }}>
+          ✅ Already in Procurement: {inProcRecs.map((r) => `${r.code} (${r.proj.client_name})`).join(', ')}</p>}
       </div>
 
       <div className="card" style={{ marginTop: 18 }}>

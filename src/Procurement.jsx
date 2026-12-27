@@ -771,7 +771,9 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
       <div className="card"><div style={{ overflowX: 'auto' }}><table>
         <thead><tr><th>RFQ</th><th>Vendor</th><th>Items</th><th>Required</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>{rfqs.map((r) => <tr key={r.id}>
-          <td><b>{r.code}</b><small className="muted" style={{ display: 'block' }}>{r.title}</small></td>
+          <td><b>{r.code}</b><small className="muted" style={{ display: 'block' }}>{r.title}</small>
+          {r.category && <span className="chip" style={{ margin: '4px 4px 0 0' }}>{r.category}</span>}
+          {(r.bomCodes || []).map((c) => <span key={c} className="chip" style={{ margin: '4px 4px 0 0' }}>{c}</span>)}</td>
           <td>{r.vendor || '—'}</td><td style={{ whiteSpace: 'pre-line' }}>{r.items || '—'}</td>
           <td>{r.requiredDate ? fmtDate(r.requiredDate) : '—'}</td>
           <td><select value={r.status} style={{ width: 'auto', borderRadius: 99 }}
