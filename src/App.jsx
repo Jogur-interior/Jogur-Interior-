@@ -1186,19 +1186,19 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <b>{label}</b>{sub && <div style={{ opacity: .85, fontSize: 13 }}>{sub}</div>}
     </div>);
   return (<>
-    <div style={{ background: 'linear-gradient(120deg,#c2185b,#e91e63 55%,#f44336)', color: '#fff', borderRadius: 22, padding: '26px 28px', marginBottom: 18 }}>
+    <div className="banner">
       <div className="spread" style={{ flexWrap: 'wrap', gap: 12 }}>
         <span style={{ letterSpacing: 2, fontSize: 13 }}>PROJECTS · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</span>
         <span className="row">
-          {isAdmin && <button className="btn" style={{ background: '#fff', color: '#c2185b', border: 'none', borderRadius: 99 }}
+          {isAdmin && <button className="btn gold" style={{ borderRadius: 99 }}
             onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : `📦 Archived (${archived.length})`}</button>}
-          <button className="btn" style={{ background: 'transparent', color: '#fff', border: '1px solid rgba(255,255,255,.7)', borderRadius: 99 }}
+          <button className="btn" style={{ borderRadius: 99 }}
             onClick={() => setTab('payments')}>Cost report</button>
         </span>
       </div>
       <h1 style={{ fontSize: 38, margin: '14px 0 6px' }}>Project portfolio</h1>
       <p style={{ margin: 0, opacity: .95 }}>Every Jogur Interior project, from first brief to delivery.</p>
-      <span className="chip" style={{ background: 'rgba(255,255,255,.22)', color: '#fff', marginTop: 14 }}>{active.length} projects</span>
+      <span className="chip">{active.length} projects</span>
       <div className="row" style={{ marginTop: 24, alignItems: 'stretch', flexWrap: 'wrap', gap: 18 }}>
         {stat(underWay, 'Under way', active.length ? `${Math.round((underWay / active.length) * 100)}% of the portfolio` : '')}
         {stat(notStarted, 'Not started')}
