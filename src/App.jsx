@@ -1164,22 +1164,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         {!readOnly && <button className="btn primary" style={{ padding: '14px 20px', fontSize: 17 }} onClick={newProject}>+ Add Quotation / New Project</button>}</div>
       <div className="row" style={{ margin: '12px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
         {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}
-        {isAdmin && <button className="btn" onClick={() => setShowTrash(!showTrash)}>🗑 Deleted Files ({deletedFiles.length}) — Admin only</button>}</div>
-      {isAdmin && showTrash && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h3 style={{ marginTop: 0 }}>🗑 Deleted Files <small className="muted">(only Admin can see and restore)</small></h3>
-          {deletedFiles.length === 0 ? <p className="muted">No deleted files.</p> :
-            deletedFiles.map((entry) => (
-              <div key={entry.id} className="spread" style={{ padding: '12px 4px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
-                <span><b>{entry.name}</b><br />
-                  <small className="muted">{entry.folder_name}{entry.subfolder_name ? ` › ${entry.subfolder_name}` : ''} · Deleted by {entry.deleted_by} · {fmtDate(entry.deleted_at)}</small></span>
-                <span className="row">
-                  <button className="btn" onClick={() => openFile(entry)}>👁 View</button>
-                  <button className="btn primary" onClick={() => restoreFile(entry)}>↩ Restore</button>
-                  <button className="btn danger" onClick={() => deleteForever(entry)}>Delete forever</button>
-                </span>
-              </div>))}
-        </div>)}
+</div>
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
         <div className="proj-table">
           <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
@@ -1480,7 +1465,24 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
         {can('upload') && <button className="btn primary" onClick={newFolder}>+ New Folder</button>}</div>
       <p className="muted">Client folders are created automatically when you save a quotation. Inside each project: Sales to Designs, Design to Technical, Production, Procurement, Execution and Client Handover folders.</p>
       <div className="row" style={{ margin: '10px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
-        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
+        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}
+        {isAdmin && <button className="btn" onClick={() => setShowTrash(!showTrash)}>🗑 Deleted Files ({deletedFiles.length}) — Admin only</button>}</div>
+      {isAdmin && showTrash && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h3 style={{ marginTop: 0 }}>🗑 Deleted Files <small className="muted">(only Admin can see and restore)</small></h3>
+          {deletedFiles.length === 0 ? <p className="muted">No deleted files.</p> :
+            deletedFiles.map((entry) => (
+              <div key={entry.id} className="spread" style={{ padding: '12px 4px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
+                <span><b>{entry.name}</b><br />
+                  <small className="muted">{entry.folder_name}{entry.subfolder_name ? ` › ${entry.subfolder_name}` : ''} · Deleted by {entry.deleted_by} · {fmtDate(entry.deleted_at)}</small></span>
+                <span className="row">
+                  <button className="btn" onClick={() => openFile(entry)}>👁 View</button>
+                  <button className="btn primary" onClick={() => restoreFile(entry)}>↩ Restore</button>
+                  <button className="btn danger" onClick={() => deleteForever(entry)}>Delete forever</button>
+                </span>
+              </div>))}
+        </div>)}
+
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Save a quotation or tap + New Folder.</p></div> :
         <div className="proj-table">
           <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
