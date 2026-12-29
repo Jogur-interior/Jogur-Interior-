@@ -55,8 +55,8 @@ const DEPARTMENTS = ['Admin', 'Sales Department', 'Design Department', 'Technica
   'Procurement Department', 'Production Department', 'Execution Department', 'Team Head'];
 
 const TABS = [
-  ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['tracker', 'Project Tracker', '◎'], ['quotation', 'Quotation', '✎'],
-  ['documents', 'Documents', '🗂'], ['technical', 'Technical Design', '✎'], ['purchase', 'Procurement', '🧾'], ['procurement', 'Store Management', '🛒'],
+  ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['quotation', 'Quotation', '✎'],
+  ['documents', 'Documents', '🗂'], ['technical', 'Technical Design', '✎'], ['purchase', 'Procurement', '🧾'], ['tracker', 'Project Tracker', '◎'], ['procurement', 'Store Management', '🛒'],
   ['payments', 'Payments', '₹'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
 
