@@ -1193,8 +1193,37 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
 }
 
 
-function ProjectTracker({ data, setTab }) {
-  const projects = data.projects.filter((p) => !isArchived(p));
+function ProjectTracker({ data, setTab, loadData, setNotice, setError, can, profile }) {
+  const allProjects = data.projects.filter((p) => !isArchived(p));
+  const [view, setView] = useState('All Projects');
+  const [q, setQ] = useState('');
+  const [selected, setSelected] = useState([]);
+  const [bulkOwner, setBulkOwner] = useState('');
+  const myName = profile?.full_name || '';
+  const projects = allProjects.filter((p) => {
+    const st = projStatus(p);
+    const overdue = p.data?.end_date && st !== 'Completed' && new Date(p.data.end_date) < new Date(new Date().toDateString());
+    const viewOk = view === 'All Projects' ? true
+      : view === 'In Progress' ? ['In Progress', 'On Track', 'In Review'].includes(st)
+      : view === 'Completed' ? ['Completed', 'Invoiced'].includes(st)
+      : view === 'Delayed / Overdue' ? st === 'Delayed' || overdue
+      : view === 'My Projects' ? p.data?.owner === myName
+      : view === 'No Owner' ? !p.data?.owner
+      : view === 'Ending This Month' ? p.data?.end_date && new Date(p.data.end_date).getMonth() === new Date().getMonth() && new Date(p.data.end_date).getFullYear() === new Date().getFullYear()
+      : true;
+    return viewOk && ((p.client_name || '').toLowerCase().includes(q.toLowerCase()) || (p.quotation_no || '').toLowerCase().includes(q.toLowerCase()) || (p.data?.owner || '').toLowerCase().includes(q.toLowerCase()));
+  });
+  const changeOwners = async (list, owner) => {
+    if (!owner || !list.length) return;
+    for (const proj of list) {
+      await supabase.from('projects').update({
+        data: { ...proj.data, owner, updated_by_name: window.__actor || 'Team member' },
+        updated_at: new Date().toISOString(),
+      }).eq('id', proj.id);
+    }
+    setNotice(`Owner changed to ${owner} for ${list.length} project(s).`);
+    setSelected([]); loadData();
+  };
   const bar = (done, total) => {
     const pct = total ? Math.round((done / total) * 100) : 0;
     return (<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
@@ -1219,11 +1248,32 @@ function ProjectTracker({ data, setTab }) {
     <div className="banner"><small style={{ letterSpacing: 2 }}>PROJECT TRACKER</small>
       <h1>Project Tracker</h1>
       <p>Tasks, phases and issues update here automatically when your team completes work.</p>
-      <span className="chip">{projects.length} projects</span></div>
+      <span className="chip">{projects.length} of {allProjects.length} projects</span></div>
+    <div className="card" style={{ marginBottom: 14 }}>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
+        <ViewMenu label="All Projects" value={view} onChange={setView}
+          views={['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month']} />
+        <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+      </div>
+      {can('editQuotation') && <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
+        <b>Change owner:</b>
+        <select value={bulkOwner} onChange={(e) => setBulkOwner(e.target.value)} style={{ minWidth: 200 }}>
+          <option value="">Select new owner</option>
+          {(data.profiles || []).map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
+        </select>
+        <button className="btn primary" disabled={!bulkOwner || !selected.length}
+          onClick={() => changeOwners(allProjects.filter((p) => selected.includes(p.id)), bulkOwner)}>
+          Change selected ({selected.length})</button>
+        <button className="btn gold" disabled={!bulkOwner || !projects.length}
+          onClick={async () => { if (await askDelete({ title: 'Change All Owners', message: `Change owner to ${bulkOwner} for all ${projects.length} projects showing now?`, confirmLabel: 'Change All' })) changeOwners(projects, bulkOwner); }}>
+          Change all showing ({projects.length})</button>
+        <span className="muted">Tick projects, or change owner directly in Owner column.</span>
+      </div>}
+    </div>
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
       <table className="proj-table-el" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1180 }}>
         <thead><tr style={{ textAlign: 'left' }}>
-          {['ID', 'Project Name', '%', 'Owner', 'Status', 'Tasks', 'Phases', 'Issues', 'Start Date', 'End Date'].map((h) =>
+          {['', 'ID', 'Project Name', '%', 'Owner', 'Status', 'Tasks', 'Phases', 'Issues', 'Start Date', 'End Date'].map((h) =>
             <th key={h} style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{h}</th>)}
         </tr></thead>
         <tbody>
@@ -1240,13 +1290,21 @@ function ProjectTracker({ data, setTab }) {
             const issueDone = issues.filter((i) => ['Completed', 'Cancelled'].includes(i.status)).length;
             const owner = p.data?.owner || '—';
             const initials = owner.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase();
-            return (<tr key={p.id} className="clickable" style={{ borderLeft: '3px solid #ff9800' }}
-              onClick={() => { sessionStorage.setItem('selectedProjectId', p.id); setTab('tasks'); }}>
-              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{p.quotation_no || '—'}</td>
+            return (<tr key={p.id} style={{ borderLeft: '3px solid #ff9800' }}>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>
+                <input type="checkbox" checked={selected.includes(p.id)} style={{ width: 18, height: 18 }}
+                  onChange={(e) => setSelected(e.target.checked ? [...selected, p.id] : selected.filter((x) => x !== p.id))} /></td>
+              <td className="clickable" onClick={() => { sessionStorage.setItem('selectedProjectId', p.id); setTab('tasks'); }}
+                style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{p.quotation_no || '—'}</td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}><b>{p.client_name || 'Client'}</b></td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{projProgress(p)}%</td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
-                <span style={{ background: '#7c4dff', color: '#fff', borderRadius: '50%', width: 26, height: 26, display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 800, marginRight: 7 }}>{initials || '—'}</span>{owner}</td>
+                <span style={{ background: '#7c4dff', color: '#fff', borderRadius: '50%', width: 26, height: 26, display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 800, marginRight: 7 }}>{initials || '—'}</span>
+                {can('editQuotation') ? <select value={p.data?.owner || ''} onChange={(e) => changeOwners([p], e.target.value)} style={{ maxWidth: 180 }}>
+                  <option value="">Select owner</option>
+                  {(data.profiles || []).map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
+                  {p.data?.owner && !(data.profiles || []).some((x) => (x.full_name || x.email) === p.data.owner) && <option value={p.data.owner}>{p.data.owner}</option>}
+                </select> : owner}</td>
               <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
                 <span style={{ display: 'block', textAlign: 'center', padding: '9px 10px', borderRadius: 4, fontWeight: 700, color: '#111', background: STATUS_COLORS[projStatus(p)] || '#b8c4ce', whiteSpace: 'nowrap' }}>{projStatus(p)}</span></td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{bar(taskDone, tasks.length)}</td>
