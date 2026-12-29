@@ -139,7 +139,10 @@ function TeamApp() {
   const [tab, setTabState] = useState(() => { try { return localStorage.getItem('ji-active-tab') || 'dashboard'; } catch { return 'dashboard'; } });
   const [tabNonce, setTabNonce] = useState(0);
   const setTab = (t) => { setTabNonce((n) => n + 1); setTabState(t); try { localStorage.setItem('ji-active-tab', t); } catch { /* ignore */ } };
-  const [data, setData] = useState({ projects: [], folders: [], subfolders: [], files: [], boms: [], payments: [], accounts: [], rates: STARTER_RATES, profiles: [] });
+  const [data, setData] = useState(() => {
+    try { const c = JSON.parse(localStorage.getItem('ji-data-cache') || 'null'); if (c?.projects) return c; } catch { /* ignore */ }
+    return { projects: [], folders: [], subfolders: [], files: [], boms: [], payments: [], accounts: [], rates: STARTER_RATES, profiles: [] };
+  });
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -198,7 +201,13 @@ function TeamApp() {
   useEffect(() => { if (session?.user) loadProfileAndData(session.user); }, [session?.user?.id]);
 
   async function loadProfileAndData(user) {
-    setLoading(true); setError('');
+    // Show cached app instantly on reload; fresh data replaces it in background.
+    let hasCache = false;
+    try {
+      const cp = JSON.parse(localStorage.getItem('ji-profile-cache') || 'null');
+      if (cp && cp.id === user.id) { setProfile(cp); hasCache = Boolean(localStorage.getItem('ji-data-cache')); }
+    } catch { /* ignore */ }
+    setLoading(!hasCache); setError('');
     const withTimeout = (promise, ms = 20000) => Promise.race([
       promise,
       new Promise((resolve) => setTimeout(() => resolve({ data: null, error: { message: 'Loading timed out. Check internet and tap Refresh.' } }), ms)),
@@ -211,8 +220,8 @@ function TeamApp() {
         const retry = await withTimeout(supabase.from('profiles').select('*').eq('id', user.id).single());
         prof = retry.data; pe = retry.error;
       }
-      if (pe) setError('Profile not found. Ask Admin to check Team setup. ' + pe.message);
-      setProfile(prof || null);
+      if (pe && !hasCache) setError('Profile not found. Ask Admin to check Team setup. ' + pe.message);
+      if (prof) { setProfile(prof); try { localStorage.setItem('ji-profile-cache', JSON.stringify(prof)); } catch { /* ignore */ } }
       await loadData();
     } catch (e) {
       setError('Could not load your projects. ' + (e?.message || e));
@@ -244,11 +253,15 @@ function TeamApp() {
       ];
       const results = await Promise.all(queries.map((q) => withTimeout(q)));
       const [folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
-      setData((prev) => ({
-        ...prev, folders, subfolders, files, boms, payments, accounts,
-        rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : prev.rates,
-        profiles: profiles.length ? profiles : prev.profiles,
-      }));
+      setData((prev) => {
+        const next = {
+          ...prev, folders, subfolders, files, boms, payments, accounts,
+          rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : prev.rates,
+          profiles: profiles.length ? profiles : prev.profiles,
+        };
+        try { localStorage.setItem('ji-data-cache', JSON.stringify(next)); } catch { /* cache full: ignore */ }
+        return next;
+      });
       const firstErr = [projRes, ...results].find((r) => r.error);
       if (firstErr) setError(firstErr.error.message);
     })();
