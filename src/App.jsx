@@ -1890,6 +1890,17 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     {pay && canTab('payments') && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
       <span>Payments — Paid <b>{inr(pay.paid)}</b> · Balance <b>{inr(pay.balance)}</b></span>
       <button className="btn" onClick={() => setTab('payments')}>Open Payments</button></div></div>}
+    {openId !== 'new' && (() => {
+      const folder = (data.folders || []).find((f) => f.project_id === openId);
+      const finalFile = folder ? (data.files || []).find((f) => f.folder_id === folder.id && /-FINAL\.pdf$/i.test(f.name || '')) : null;
+      return (<div style={{ margin: '10px 0' }}>
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 99, padding: '8px 14px',
+          border: `1px solid ${finalFile ? '#2e7d32' : 'var(--border)'}`,
+          background: finalFile ? 'rgba(46,125,50,.15)' : 'transparent', fontWeight: 700 }}>
+          {finalFile ? `✅ Final Quotation — ${finalFile.name}` : 'Final Quotation — not marked yet. Tick in Documents → Quotation Revisions.'}
+        </span>
+      </div>);
+    })()}
     <div className="card" style={{ margin: '14px 0' }}><h3>Client Details</h3>
       <div className="form-grid">
         <div><label>Client name</label><input disabled={readOnly} value={draft.client_name} onChange={(e) => set({ client_name: e.target.value })} /></div>
