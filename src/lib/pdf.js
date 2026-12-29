@@ -45,8 +45,8 @@ export function downloadQuotationPdf(p) {
   doc.setFillColor(170, 138, 72);
   [[34,70],[176,70],[28,150],[182,150],[36,214],[174,214],[58,34],[152,34]].forEach(([x,y]) => doc.circle(x, y, 0.8, 'F'));
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.7); doc.circle(105, 52, 15);
-  doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(...GOLD);
-  doc.text('JI', 105, 56.5, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(25); doc.setTextColor(...GOLD);
+  doc.text('JI', 105, 56.8, { align: 'center' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(15); doc.setTextColor(255, 255, 255);
   doc.text('J O G U R   I N T E R I O R', 105, 82, { align: 'center' });
   doc.setFontSize(9); doc.setTextColor(...GOLD);
