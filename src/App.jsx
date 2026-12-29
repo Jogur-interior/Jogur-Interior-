@@ -1261,9 +1261,9 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       {(() => {
         const counts = STAGES.map((stage) => stageCount(stage));
         const maxCount = Math.max(1, ...counts);
-        const W = 980; const H = 150; const mid = 78;
+        const W = 980; const H = 96; const mid = 52;
         const xs = STAGES.map((_, i) => 70 + i * ((W - 140) / (STAGES.length - 1)));
-        const half = counts.map((c) => Math.max(2, (c / maxCount) * 52));
+        const half = counts.map((c) => Math.max(1.5, (c / maxCount) * 30));
         const top = xs.map((x, i) => [x, mid - half[i]]);
         const bottom = xs.map((x, i) => [x, mid + half[i]]).reverse();
         const smooth = (pts) => pts.map((pt, i) => {
@@ -1273,7 +1273,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
         }).join(' ');
         const deliveredX = xs[xs.length - 2];
         return (<div style={{ overflowX: 'auto' }}>
-          <svg viewBox={`0 0 ${W} ${H + 74}`} style={{ width: '100%', minWidth: 720, display: 'block' }} role="img" aria-label="Project journey wave">
+          <svg viewBox={`0 0 ${W} ${H + 52}`} style={{ width: '100%', minWidth: 720, display: 'block' }} role="img" aria-label="Project journey wave">
             <defs>
               <linearGradient id="journeyWave" x1="0" x2="1">
                 <stop offset="0%" stopColor="#5a5a5a" />
@@ -1286,9 +1286,9 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
               fill="url(#journeyWave)" opacity="0.94" />
             {STAGES.map((stage, i) => (
               <g key={stage} textAnchor="middle">
-                <text x={xs[i]} y={18} fontSize="30" fontWeight="900" fill={counts[i] ? 'var(--text)' : 'var(--muted)'}>{counts[i]}</text>
+                <text x={xs[i]} y={16} fontSize="22" fontWeight="900" fill={counts[i] ? 'var(--text)' : 'var(--muted)'}>{counts[i]}</text>
                 <circle cx={xs[i]} cy={mid} r="6" fill="none" stroke="#fff" strokeWidth="2" opacity={counts[i] ? 1 : 0.45} />
-                <text x={xs[i]} y={H + 28} fontSize="14" fontWeight="700" fill="var(--text)">{stage}</text>
+                <text x={xs[i]} y={H + 24} fontSize="13" fontWeight="700" fill="var(--text)">{stage}</text>
               </g>))}
           </svg>
         </div>);
