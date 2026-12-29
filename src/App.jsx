@@ -16,7 +16,7 @@ const projStatus = (proj) => proj?.data?.status || 'To be taken';
 const nextQuotationNo = (projects) => {
   const year = new Date().getFullYear();
   const nums = (projects || []).map((p) => {
-    const m = String(p.quotation_no || p.data?.quotation_no || '').match(new RegExp(`^JI-${year}-(\d+)$`));
+    const m = String(p.quotation_no || p.data?.quotation_no || '').match(new RegExp(`^JI-${year}-(\\d+)$`));
     return m ? Number(m[1]) : 0;
   });
   return `JI-${year}-${String(Math.max(0, ...nums) + 1).padStart(3, '0')}`;
