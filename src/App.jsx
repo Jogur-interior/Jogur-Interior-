@@ -1151,7 +1151,23 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
       <div className="spread"><h1>Quotation</h1>
         {!readOnly && <button className="btn primary" style={{ padding: '14px 20px', fontSize: 17 }} onClick={newProject}>+ Add Quotation / New Project</button>}</div>
       <div className="row" style={{ margin: '12px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
-        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}</div>
+        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}
+        {isAdmin && <button className="btn" onClick={() => setShowTrash(!showTrash)}>🗑 Deleted Files ({deletedFiles.length}) — Admin only</button>}</div>
+      {isAdmin && showTrash && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <h3 style={{ marginTop: 0 }}>🗑 Deleted Files <small className="muted">(only Admin can see and restore)</small></h3>
+          {deletedFiles.length === 0 ? <p className="muted">No deleted files.</p> :
+            deletedFiles.map((entry) => (
+              <div key={entry.id} className="spread" style={{ padding: '12px 4px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
+                <span><b>{entry.name}</b><br />
+                  <small className="muted">{entry.folder_name}{entry.subfolder_name ? ` › ${entry.subfolder_name}` : ''} · Deleted by {entry.deleted_by} · {fmtDate(entry.deleted_at)}</small></span>
+                <span className="row">
+                  <button className="btn" onClick={() => openFile(entry)}>👁 View</button>
+                  <button className="btn primary" onClick={() => restoreFile(entry)}>↩ Restore</button>
+                  <button className="btn danger" onClick={() => deleteForever(entry)}>Delete forever</button>
+                </span>
+              </div>))}
+        </div>)}
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Tap + Add Quotation / New Project to create your first quotation.</p></div> :
         <div className="proj-table">
           <div className="proj-row proj-head"><span>Project Name</span><span>%</span><span>Owner</span><span>Status</span><span>Start Date</span><span>End Date</span><span></span></div>
@@ -1312,6 +1328,47 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   const [q, setQ] = useState('');
   const [uploading, setUploading] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
+  const [showTrash, setShowTrash] = useState(false);
+  const adminProfile = [...(data.profiles || [])].filter((x) => x.is_admin)
+    .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))[0];
+  const deletedFiles = adminProfile?.permissions?.deleted_files || [];
+  async function saveTrash(next) {
+    if (!adminProfile) return;
+    const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', adminProfile.id).single();
+    await supabase.from('profiles').update({
+      permissions: { ...(latest?.permissions || adminProfile.permissions || {}), deleted_files: next },
+    }).eq('id', adminProfile.id);
+  }
+  async function moveToTrash(files) {
+    if (!files.length) return;
+    const entries = files.map((f) => ({ ...f,
+      folder_name: data.folders.find((x) => x.id === f.folder_id)?.name || '',
+      subfolder_name: data.subfolders.find((x) => x.id === f.subfolder_id)?.name || '',
+      deleted_by: window.__actor || 'Team member', deleted_at: new Date().toISOString() }));
+    await saveTrash([...entries, ...deletedFiles]);
+  }
+  async function restoreFile(entry) {
+    if (!isAdmin) return;
+    // Recreate folder/subfolder if they were deleted too
+    if (!data.folders.some((f) => f.id === entry.folder_id)) {
+      await supabase.from('client_folders').insert({ id: entry.folder_id, name: entry.folder_name || 'Restored folder' });
+    }
+    if (entry.subfolder_id && !data.subfolders.some((x) => x.id === entry.subfolder_id)) {
+      await supabase.from('subfolders').insert({ id: entry.subfolder_id, folder_id: entry.folder_id, kind: 'design', name: entry.subfolder_name || 'Restored' });
+    }
+    const { folder_name, subfolder_name, deleted_by, deleted_at, ...file } = entry;
+    const { error } = await supabase.from('folder_files').insert(file);
+    if (error) { setError(error.message); return; }
+    await saveTrash(deletedFiles.filter((x) => x.id !== entry.id));
+    setNotice(`File ${entry.name} restored ✅`); loadData();
+  }
+  async function deleteForever(entry) {
+    if (!isAdmin) return;
+    if (!(await askDelete({ title: 'Delete Forever', message: `Permanently delete ${entry.name}? This cannot be undone.`, confirmLabel: 'Delete Forever' }))) return;
+    await supabase.storage.from(BUCKET).remove([entry.storage_path]);
+    await saveTrash(deletedFiles.filter((x) => x.id !== entry.id));
+    setNotice('File deleted forever.'); loadData();
+  }
   const folderProject = (f) => data.projects.find((p) => p.id === f.project_id);
   const folderArchived = (f) => isArchived(folderProject(f));
   const isDesign = true;
@@ -1346,7 +1403,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
       await supabase.from('folder_files').update({ subfolder_id: null }).eq('subfolder_id', s.id);
     } else {
       const inside = data.files.filter((f) => f.subfolder_id === s.id);
-      if (inside.length) await supabase.storage.from(BUCKET).remove(inside.map((f) => f.storage_path));
+      await moveToTrash(inside);
       await supabase.from('folder_files').delete().eq('subfolder_id', s.id);
     }
     const { error } = await supabase.from('subfolders').delete().eq('id', s.id);
@@ -1355,7 +1412,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   async function deleteFolder(f) {
     if (!(await askDelete({ title: 'Delete Folder', message: `Delete folder "${f.name}" from Documents?\n\nAll files and folders inside will be deleted. Quotation project will stay. This cannot be undone.`, confirmLabel: 'Delete Folder' }))) return;
     const inside = data.files.filter((x) => x.folder_id === f.id);
-    if (inside.length) await supabase.storage.from(BUCKET).remove(inside.map((x) => x.storage_path));
+    await moveToTrash(inside);
     await supabase.from('folder_files').delete().eq('folder_id', f.id);
     await supabase.from('subfolders').delete().eq('folder_id', f.id);
     await supabase.from('boms').delete().eq('folder_id', f.id);
@@ -1398,10 +1455,10 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     document.body.appendChild(a); a.click(); a.remove();
   }
   async function deleteFile(f) {
-    if (!(await askDelete({ title: 'Delete File', message: `Delete file ${f.name}? This cannot be undone.`, confirmLabel: 'Delete File' }))) return;
-    await supabase.storage.from(BUCKET).remove([f.storage_path]);
+    if (!(await askDelete({ title: 'Delete File', message: `Delete file ${f.name}? Admin can restore it from Deleted Files.`, confirmLabel: 'Delete File' }))) return;
+    await moveToTrash([f]);
     const { error } = await supabase.from('folder_files').delete().eq('id', f.id);
-    if (error) setError(error.message); else { setNotice('File deleted.'); loadData(); }
+    if (error) setError(error.message); else { setNotice('File deleted. Admin can restore from Deleted Files.'); loadData(); }
   }
 
   if (!folder) {
@@ -1857,7 +1914,7 @@ function Team({ data, loadData, setNotice, setError }) {
           const role = e.target.value;
           const preset = ROLE_PRESETS[role] || editing.permissions;
           const keep = Object.fromEntries(Object.entries(editing.permissions || {})
-            .filter(([k]) => k.startsWith('master_') || k.startsWith('procurement_')));
+            .filter(([k]) => k.startsWith('master_') || k.startsWith('procurement_') || k.startsWith('deleted_')));
           setEditing({ ...editing, role, permissions: { ...preset, ...keep,
             department: editing.permissions?.department, departmentPosition: editing.permissions?.departmentPosition,
             phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
