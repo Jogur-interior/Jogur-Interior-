@@ -7,7 +7,7 @@ import { COVER_PHOTOS } from './coverPhotos';
 const rs = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const GOLD = [201, 162, 75], DARK = [22, 20, 18], CREAM = [250, 246, 238], MUTED = [120, 112, 100];
 
-export function downloadQuotationPdf(p) {
+export function downloadQuotationPdf(p, returnBlob = false) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const t = projectTotals(p);
   let y = 0, pageNo = 1;
@@ -179,6 +179,7 @@ export function downloadQuotationPdf(p) {
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(255, 255, 255);
   doc.text('Jogur Interior, Bengaluru  •  +91 96066 57028  •  @jogur_interior', 105, y + 21, { align: 'center' });
 
+  if (returnBlob) return doc.output('blob');
   doc.save(`Jogur-Interior-Quotation-${(p.client_name || 'Client').replace(/\s+/g, '-')}.pdf`);
 }
 

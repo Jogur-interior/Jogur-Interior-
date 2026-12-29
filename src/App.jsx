@@ -1777,10 +1777,37 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     else result = await supabase.from('projects').update(row).eq('id', openId).select().single();
     if (result.error) { setError(result.error.message); setSaving(false); return; }
     // Auto-create / rename client folder (same folder in Design + BOM).
-    const existing = data.folders.find((f) => f.project_id === projectId);
-    if (existing) await supabase.from('client_folders').update({ name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no }).eq('id', existing.id);
-    else await supabase.from('client_folders').insert({ project_id: projectId, name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no });
-    setOpenId(projectId); setSaving(false); setNotice('Quotation saved. Client folder is ready in Design and BOM.');
+    let folder = data.folders.find((f) => f.project_id === projectId);
+    if (folder) await supabase.from('client_folders').update({ name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no }).eq('id', folder.id);
+    else {
+      const ins = await supabase.from('client_folders').insert({ project_id: projectId, name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no }).select().single();
+      folder = ins.data;
+    }
+    // Auto-upload quotation PDF revision to Sales to Designs folder
+    let revMsg = '';
+    try {
+      if (folder?.id) {
+        let sub = (data.subfolders || []).find((x) => x.folder_id === folder.id && x.name === 'Sales to Designs');
+        if (!sub) {
+          const si = await supabase.from('subfolders').insert({ folder_id: folder.id, kind: 'design', name: 'Sales to Designs' }).select().single();
+          sub = si.data;
+        }
+        const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+\.pdf$/i.test(f.name || ''));
+        const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
+        const fileName = `${draft.quotation_no || 'Quotation'}-Quotation-R${rev}.pdf`;
+        const blob = downloadQuotationPdf({ ...draft, grand_total: grand }, true);
+        const path = `${folder.id}/documents/${sub?.id || 'main'}/${Date.now()}-${fileName}`;
+        const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
+        if (!up.error) {
+          await supabase.from('folder_files').insert({
+            folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
+            storage_path: path, size_bytes: blob.size, file_type: 'pdf',
+          });
+          revMsg = ` PDF R${rev} saved in Documents → Sales to Designs.`;
+        }
+      }
+    } catch (e) { /* quotation saved even if PDF upload fails */ }
+    setOpenId(projectId); setSaving(false); setNotice('Quotation saved.' + revMsg);
     loadData();
   }
 
