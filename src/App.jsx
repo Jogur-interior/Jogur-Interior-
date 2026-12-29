@@ -1149,7 +1149,8 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
   </>);
 }
 
-function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setError, isAdmin }) {
+function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setError, isAdmin, profile }) {
+  const canWhatsAppClient = isAdmin || profile?.permissions?.departmentPosition === 'Department Head';
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(() => sessionStorage.getItem('showArchivedProjects') === '1');
   const [statusFilter, setStatusFilter] = useState('All statuses');
@@ -1401,8 +1402,8 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
                 <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block', marginTop: 4 }}>Delayed by {Math.round((new Date(new Date().toDateString()) - new Date(p.data.end_date)) / 86400000)} day(s)</small>}
             </td>
             <td><CardMenu items={[
-              { label: '💬 WhatsApp project update', onClick: () => waClient(p, projectUpdateText(p)) },
-              canTab('payments') && pay.balance > 0 && { label: '💬 WhatsApp payment reminder', onClick: () => waClient(p, paymentReminderText(p, pay.balance)) },
+              canWhatsAppClient && { label: '💬 WhatsApp project update', onClick: () => waClient(p, projectUpdateText(p)) },
+              canWhatsAppClient && canTab('payments') && pay.balance > 0 && { label: '💬 WhatsApp payment reminder', onClick: () => waClient(p, paymentReminderText(p, pay.balance)) },
               can('editQuotation') && { label: 'Copy project', onClick: () => copyProject(p) },
               isAdmin && { label: isArchived(p) ? 'Unarchive' : '📦 Archive', onClick: () => setArchived(p, !isArchived(p), setNotice, setError, loadData) },
               isAdmin && { label: 'Delete', danger: true, onClick: () => deleteProject(p) },
