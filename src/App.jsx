@@ -82,7 +82,7 @@ function PublicQuotation({ token }) {
   const t = projectTotals(snap);
   return (
     <div className="main">
-      <div className="banner"><small>JOGUR INTERIOR · BENGALURU</small><h1>Project Quotation</h1>
+      <div className="banner" style={{ padding: '18px 22px', marginBottom: 14 }}><small>JOGUR INTERIOR · BENGALURU</small><h1>Project Quotation</h1>
         <p>Prepared exclusively for <b>{snap.client_name}</b> · {snap.project_type} · {snap.location}</p>
         <span className="chip">{snap.quotation_no}</span><span className="chip">Grand Total {inr(t.grand)}</span></div>
       {(snap.rooms || []).map((room) => (
@@ -1215,7 +1215,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   }
   const stat = (num, label, sub) => (
     <div style={{ flex: 1, minWidth: 130, borderLeft: '1px solid rgba(255,255,255,.35)', paddingLeft: 18 }}>
-      <div style={{ fontSize: 42, fontWeight: 900, lineHeight: 1 }}>{num}</div>
+      <div style={{ fontSize: 30, fontWeight: 900, lineHeight: 1 }}>{num}</div>
       <b>{label}</b>{sub && <div style={{ opacity: .85, fontSize: 13 }}>{sub}</div>}
     </div>);
   return (<>
@@ -1229,17 +1229,17 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
             onClick={() => setTab('payments')}>Cost report</button>
         </span>
       </div>
-      <h1 style={{ fontSize: 38, margin: '14px 0 6px' }}>▦ Project portfolio</h1>
+      <h1 style={{ fontSize: 28, margin: '8px 0 4px' }}>▦ Project portfolio</h1>
       <p style={{ margin: 0, opacity: .95 }}>Every Jogur Interior project, from first brief to delivery.</p>
       <span className="chip">{active.length} projects</span>
-      <div className="row" style={{ marginTop: 24, alignItems: 'stretch', flexWrap: 'wrap', gap: 18 }}>
+      <div className="row" style={{ marginTop: 16, alignItems: 'stretch', flexWrap: 'wrap', gap: 18 }}>
         {stat(underWay, 'Under way', active.length ? `${Math.round((underWay / active.length) * 100)}% of the portfolio` : '')}
         {stat(notStarted, 'Not started')}
         {stat(delivered, 'Delivered')}
         {stat(onHold, '● On hold', `${cancelled} cancelled`)}
-        <div style={{ background: 'rgba(0,0,0,.45)', borderRadius: 18, padding: 18, display: 'flex', gap: 16, alignItems: 'center', minWidth: 280 }}>
-          <div style={{ width: 92, height: 92, borderRadius: '50%', border: '9px solid #ff9800', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
-            <span><b style={{ fontSize: 24 }}>{teamPct}%</b><br /><small>HAVE A TEAM</small></span>
+        <div style={{ background: 'rgba(0,0,0,.45)', borderRadius: 18, padding: 12, display: 'flex', gap: 12, alignItems: 'center', minWidth: 280 }}>
+          <div style={{ width: 68, height: 68, borderRadius: '50%', border: '7px solid #ff9800', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+            <span><b style={{ fontSize: 18 }}>{teamPct}%</b><br /><small>HAVE A TEAM</small></span>
           </div>
           <div style={{ fontSize: 14 }}>
             <div style={{ letterSpacing: 2, opacity: .8 }}>PROJECT TEAMS</div>
@@ -1261,9 +1261,9 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       {(() => {
         const counts = STAGES.map((stage) => stageCount(stage));
         const maxCount = Math.max(1, ...counts);
-        const W = 980; const H = 96; const mid = 52;
+        const W = 980; const H = 72; const mid = 40;
         const xs = STAGES.map((_, i) => 70 + i * ((W - 140) / (STAGES.length - 1)));
-        const half = counts.map((c) => Math.max(1.5, (c / maxCount) * 30));
+        const half = counts.map((c) => Math.max(1.5, (c / maxCount) * 22));
         const top = xs.map((x, i) => [x, mid - half[i]]);
         const bottom = xs.map((x, i) => [x, mid + half[i]]).reverse();
         const smooth = (pts) => pts.map((pt, i) => {
@@ -1286,7 +1286,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
               fill="url(#journeyWave)" opacity="0.94" />
             {STAGES.map((stage, i) => (
               <g key={stage} textAnchor="middle">
-                <text x={xs[i]} y={16} fontSize="22" fontWeight="900" fill={counts[i] ? 'var(--text)' : 'var(--muted)'}>{counts[i]}</text>
+                <text x={xs[i]} y={16} fontSize="18" fontWeight="900" fill={counts[i] ? 'var(--text)' : 'var(--muted)'}>{counts[i]}</text>
                 <circle cx={xs[i]} cy={mid} r="6" fill="none" stroke="#fff" strokeWidth="2" opacity={counts[i] ? 1 : 0.45} />
                 <text x={xs[i]} y={H + 24} fontSize="13" fontWeight="700" fill="var(--text)">{stage}</text>
               </g>))}
