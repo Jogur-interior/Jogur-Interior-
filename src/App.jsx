@@ -1142,12 +1142,44 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   const [q, setQ] = useState('');
   const [showArchived, setShowArchived] = useState(false);
   const [statusFilter, setStatusFilter] = useState('All statuses');
+  const [endFilter, setEndFilter] = useState('Any end date');
+  const [typeFilter, setTypeFilter] = useState('All projects');
+  const [startFrom, setStartFrom] = useState('');
+  const [startTo, setStartTo] = useState('');
+  const [sortKey, setSortKey] = useState('');
+  const [sortDir, setSortDir] = useState(1);
   const active = data.projects.filter((p) => !isArchived(p));
   const archived = data.projects.filter((p) => isArchived(p));
   const visible = isAdmin && showArchived ? archived : active;
   const list = visible
-    .filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()) || (p.quotation_no || '').toLowerCase().includes(q.toLowerCase()))
-    .filter((p) => statusFilter === 'All statuses' || (p.data?.status || 'In Progress') === statusFilter);
+    .filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()) || (p.quotation_no || '').toLowerCase().includes(q.toLowerCase()) || (p.data?.status || '').toLowerCase().includes(q.toLowerCase()))
+    .filter((p) => statusFilter === 'All statuses' || (p.data?.status || 'In Progress') === statusFilter)
+    .filter((p) => typeFilter === 'All projects' || p.project_type === typeFilter)
+    .filter((p) => !startFrom || (p.data?.start_date && p.data.start_date >= startFrom))
+    .filter((p) => !startTo || (p.data?.start_date && p.data.start_date <= startTo))
+    .filter((p) => {
+      if (endFilter === 'Any end date') return true;
+      const end = p.data?.end_date;
+      if (endFilter === 'No end date') return !end;
+      if (!end) return false;
+      const now = new Date(); const endDate = new Date(end);
+      if (endFilter === 'Overdue') return endDate < new Date(now.toDateString());
+      if (endFilter === 'Ending this month') return endDate.getMonth() === now.getMonth() && endDate.getFullYear() === now.getFullYear();
+      return true;
+    })
+    .sort((a, b) => {
+      if (!sortKey) return 0;
+      const val = (p) => sortKey === 'id' ? (p.quotation_no || '') : sortKey === 'name' ? (p.client_name || '')
+        : sortKey === 'status' ? (p.data?.status || '') : sortKey === 'team' ? (p.data?.owner || '')
+        : sortKey === 'cost' ? paymentSummary(data, p.id, p.grand_total).paid
+        : sortKey === 'agreed' ? Number(p.grand_total || 0)
+        : sortKey === 'start' ? (p.data?.start_date || '') : (p.data?.end_date || '');
+      const va = val(a); const vb = val(b);
+      return (typeof va === 'number' ? va - vb : String(va).localeCompare(String(vb))) * sortDir;
+    });
+  const sortHead = (label, key) => (
+    <th onClick={() => { if (sortKey === key) setSortDir(-sortDir); else { setSortKey(key); setSortDir(1); } }}
+      style={{ cursor: 'pointer', whiteSpace: 'nowrap' }}>{label} {sortKey === key ? (sortDir === 1 ? '↑' : '↓') : '↕'}</th>);
   const statusOf = (p) => p.data?.status || 'In Progress';
   const underWay = active.filter((p) => ['In Progress', 'On Track', 'Delayed', 'In Review'].includes(statusOf(p))).length;
   const notStarted = active.filter((p) => ['To be taken', 'Planning'].includes(statusOf(p))).length;
@@ -1196,7 +1228,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
             onClick={() => setTab('payments')}>Cost report</button>
         </span>
       </div>
-      <h1 style={{ fontSize: 38, margin: '14px 0 6px' }}>Project portfolio</h1>
+      <h1 style={{ fontSize: 38, margin: '14px 0 6px' }}>▦ Project portfolio</h1>
       <p style={{ margin: 0, opacity: .95 }}>Every Jogur Interior project, from first brief to delivery.</p>
       <span className="chip">{active.length} projects</span>
       <div className="row" style={{ marginTop: 24, alignItems: 'stretch', flexWrap: 'wrap', gap: 18 }}>
@@ -1220,7 +1252,11 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
 
     <div className="card" style={{ marginBottom: 18 }}>
       <small className="muted" style={{ letterSpacing: 2 }}>STAGE BY STAGE</small>
-      <h2 style={{ margin: '4px 0 14px' }}>Project journey</h2>
+      <div className="spread"><h2 style={{ margin: '4px 0 14px' }}>Project journey</h2>
+        <span className="chip" style={{ margin: 0 }}>Whole portfolio</span></div>
+      <div className="row muted" style={{ marginBottom: 14, fontSize: 13 }}>
+        <span>■ Not started</span><span style={{ color: '#f44336' }}>■ Under way</span><span style={{ color: '#00c896' }}>■ Delivered</span>
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${STAGES.length},1fr)`, gap: 8, textAlign: 'center' }}>
         {STAGES.map((stage, i) => { const count = stageCount(stage); return (
           <div key={stage}>
@@ -1244,6 +1280,17 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
         <option>All statuses</option>
         {PROJECT_STATUSES.map((x) => <option key={x}>{x}</option>)}
       </select>
+      <select value={endFilter} onChange={(e) => setEndFilter(e.target.value)} style={{ width: 'auto' }}>
+        {['Any end date', 'Overdue', 'Ending this month', 'No end date'].map((x) => <option key={x}>{x}</option>)}
+      </select>
+      <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} style={{ width: 'auto' }}>
+        <option>All projects</option>
+        {[...new Set(data.projects.map((p) => p.project_type).filter(Boolean))].map((x) => <option key={x}>{x}</option>)}
+      </select>
+      <label className="muted">Start from <input type="date" value={startFrom} onChange={(e) => setStartFrom(e.target.value)} style={{ width: 'auto' }} /></label>
+      <label className="muted">Start to <input type="date" value={startTo} onChange={(e) => setStartTo(e.target.value)} style={{ width: 'auto' }} /></label>
+      {(q || statusFilter !== 'All statuses' || endFilter !== 'Any end date' || typeFilter !== 'All projects' || startFrom || startTo) &&
+        <button className="btn" onClick={() => { setQ(''); setStatusFilter('All statuses'); setEndFilter('Any end date'); setTypeFilter('All projects'); setStartFrom(''); setStartTo(''); }}>Clear all ✕</button>}
     </div>
     <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
       <b>{list.length} of {visible.length} projects</b>
@@ -1255,7 +1302,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
     <datalist id="owner-names">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
     <div className="card" style={{ overflowX: 'auto', padding: 0 }}>
       <table style={{ minWidth: 980 }}>
-        <thead><tr><th>Project ID</th><th>Name</th><th>Status</th><th>Team</th><th>Project Cost</th><th>Agreed Value</th><th>Start Date</th><th>End Date</th><th></th></tr></thead>
+        <thead><tr>{sortHead('Project ID', 'id')}{sortHead('Name', 'name')}{sortHead('Status', 'status')}{sortHead('Team', 'team')}{sortHead('Project Cost', 'cost')}{sortHead('Agreed Value', 'agreed')}{sortHead('Start Date', 'start')}{sortHead('End Date', 'end')}<th></th></tr></thead>
         <tbody>{list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); return (
           <tr key={p.id} className="clickable" onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>
             <td className="muted">{p.quotation_no || '—'}</td>
