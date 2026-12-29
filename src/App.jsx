@@ -1330,7 +1330,8 @@ function ProjectTracker(props) {
                 <span style={{ background: '#7c4dff', color: '#fff', borderRadius: '50%', width: 26, height: 26, display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 800, marginRight: 7 }}>{initials || '—'}</span>
                 {can('editQuotation') ? <select value={p.data?.owner || ''} onChange={(e) => changeOwners([p], e.target.value)} style={{ maxWidth: 180 }}>
                   <option value="">Select owner</option>
-                  {(data.profiles || []).map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
+                  {(data.profiles || []).filter((x) => x.is_admin || x.permissions?.departmentPosition === 'Department Head')
+                    .map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
                   {p.data?.owner && !(data.profiles || []).some((x) => (x.full_name || x.email) === p.data.owner) && <option value={p.data.owner}>{p.data.owner}</option>}
                 </select> : owner}</td>
               <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', minWidth: 150 }}>
