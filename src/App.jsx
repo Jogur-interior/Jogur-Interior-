@@ -1887,35 +1887,6 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     {pay && canTab('payments') && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
       <span>Payments — Paid <b>{inr(pay.paid)}</b> · Balance <b>{inr(pay.balance)}</b></span>
       <button className="btn" onClick={() => setTab('payments')}>Open Payments</button></div></div>}
-    {openId !== 'new' && (() => {
-      const folder = (data.folders || []).find((f) => f.project_id === openId);
-      const finalFile = folder ? (data.files || []).find((f) => f.folder_id === folder.id && /-FINAL\.pdf$/i.test(f.name || '')) : null;
-      const revFiles = folder ? (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''))
-        .sort((a, b) => Number((b.name.match(/R(\d+)/) || [])[1] || 0) - Number((a.name.match(/R(\d+)/) || [])[1] || 0)) : [];
-      const latestRev = revFiles[0];
-      const isFinal = Boolean(finalFile && latestRev && finalFile.id === latestRev.id);
-      const toggleFinal = async (checked) => {
-        if (!latestRev) { setError('Save quotation first, then tick Final Quotation.'); return; }
-        for (const old of revFiles.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
-          await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
-        }
-        if (checked) {
-          await supabase.from('folder_files').update({ name: latestRev.name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', latestRev.id);
-          setNotice('Marked as Final Quotation ✅');
-        } else setNotice('Final Quotation mark removed.');
-        loadData();
-      };
-      return (<div style={{ margin: '14px 0' }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 15,
-          border: '1px solid #2e7d32', background: 'rgba(46,125,50,.12)', borderRadius: 99, padding: '10px 16px' }}>
-          <input type="checkbox" checked={isFinal} disabled={readOnly || !latestRev}
-            onChange={(e) => toggleFinal(e.target.checked)} style={{ width: 22, height: 22 }} />
-          <b>Final Quotation</b>
-          <span>{finalFile ? finalFile.name : latestRev ? `Latest: ${latestRev.name} — tick when this is final` : 'Save quotation once — PDF will auto-save in Documents → Quotation Revisions.'}</span>
-        </label>
-      </div>);
-    })()}
-
     <div className="card" style={{ margin: '14px 0' }}><h3>Client Details</h3>
       <div className="form-grid">
         <div><label>Client name</label><input disabled={readOnly} value={draft.client_name} onChange={(e) => set({ client_name: e.target.value })} /></div>
@@ -2281,7 +2252,23 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
               <b style={{ wordBreak: 'break-word' }}>{f.name}</b>
               {/-FINAL\.pdf$/i.test(f.name || '') && <span style={{ marginLeft: 8, color: '#66bb6a', fontWeight: 800 }}>✅ FINAL</span>}</span>
             <span className="muted">{fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}</span>
-            <span onClick={(e) => e.stopPropagation()}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 14 }} onClick={(e) => e.stopPropagation()}>
+              {/Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || '') && can('upload') &&
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  <input type="checkbox" checked={/-FINAL\.pdf$/i.test(f.name || '')} style={{ width: 20, height: 20 }}
+                    onChange={async (e) => {
+                      const revs = (data.files || []).filter((x) => x.folder_id === f.folder_id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(x.name || ''));
+                      for (const old of revs.filter((x) => /-FINAL\.pdf$/i.test(x.name || ''))) {
+                        await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
+                      }
+                      if (e.target.checked) {
+                        await supabase.from('folder_files').update({ name: f.name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', f.id);
+                        setNotice('Marked as Final Quotation ✅');
+                      } else setNotice('Final Quotation mark removed.');
+                      loadData();
+                    }} />
+                  <b>Final Quotation</b>
+                </label>}
               <CardMenu items={[
                 can('download') && { label: '👁 Preview', onClick: () => openFile(f) },
                 can('download') && { label: '⬇ Download', onClick: () => downloadFile(f) },
