@@ -1787,9 +1787,9 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     let revMsg = '';
     try {
       if (folder?.id) {
-        let sub = (data.subfolders || []).find((x) => x.folder_id === folder.id && x.name === 'Sales to Designs');
+        let sub = (data.subfolders || []).find((x) => x.folder_id === folder.id && x.name === 'Quotation Revisions');
         if (!sub) {
-          const si = await supabase.from('subfolders').insert({ folder_id: folder.id, kind: 'design', name: 'Sales to Designs' }).select().single();
+          const si = await supabase.from('subfolders').insert({ folder_id: folder.id, kind: 'design', name: 'Quotation Revisions' }).select().single();
           sub = si.data;
         }
         const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+\.pdf$/i.test(f.name || ''));
@@ -1803,7 +1803,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
             folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
             storage_path: path, size_bytes: blob.size, file_type: 'pdf',
           });
-          revMsg = ` PDF R${rev} saved in Documents → Sales to Designs.`;
+          revMsg = ` PDF R${rev} saved in Documents → Quotation Revisions.`;
         }
       }
     } catch (e) { /* quotation saved even if PDF upload fails */ }
