@@ -1890,6 +1890,14 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     {pay && canTab('payments') && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
       <span>Payments — Paid <b>{inr(pay.paid)}</b> · Balance <b>{inr(pay.balance)}</b></span>
       <button className="btn" onClick={() => setTab('payments')}>Open Payments</button></div></div>}
+    {openId !== 'new' && (() => {
+      const folder = (data.folders || []).find((f) => f.project_id === openId);
+      const finalFile = folder ? (data.files || []).find((f) => f.folder_id === folder.id && /-FINAL\.pdf$/i.test(f.name || '')) : null;
+      return (<div className="card" style={{ margin: '14px 0', border: '1px solid #2e7d32', background: 'rgba(46,125,50,.12)' }}>
+        <b>✅ Final Quotation</b>
+        <span style={{ marginLeft: 10 }}>{finalFile ? finalFile.name : 'Save quotation once — final PDF will auto-save in Documents → Quotation Revisions.'}</span>
+      </div>);
+    })()}
 
     <div className="card" style={{ margin: '14px 0' }}><h3>Client Details</h3>
       <div className="form-grid">
