@@ -4,6 +4,7 @@ import { jsPDF } from 'jspdf';
 import { supabase } from './lib/supabaseClient';
 import { uid, fmtDate } from './lib/utils';
 import { askDelete } from './lib/deleteConfirm';
+import { moveToDeleted } from './lib/trash';
 
 const isArchived = (proj) => Boolean(proj?.data?.archived);
 const TYPES = [
@@ -698,15 +699,17 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     }
   }
   async function deleteItem(item) {
-    if (!(await askDelete({ title: 'Delete Item', message: `Delete item ${item.name} from catalog?` + ' This cannot be undone.', confirmLabel: 'Delete Item' }))) return;
+    if (!(await askDelete({ title: 'Delete Item', message: `Delete item ${item.name} from catalog? Admin can restore from Deleted.`, confirmLabel: 'Delete Item' }))) return;
+    await moveToDeleted(data.profiles, [{ type: 'master', tab: 'Technical Design · Item Catalog', name: item.name, payload: { key: 'master_items', item } }]);
     await saveMaster('master_items', catalogItems.filter((it) => it.id !== item.id), `Item ${item.name} deleted.`, setItemOverride);
   }
   async function deleteAllItems() {
     if (!isAdmin) { setError('Only Admin can delete catalog items.'); return; }
     if (!catalogItems.length) { setError('No items in catalog.'); return; }
     if (!(await askDelete({ title: 'Delete All Items',
-      message: `Delete all ${catalogItems.length} items from Item Catalog? This cannot be undone.`,
+      message: `Delete all ${catalogItems.length} items from Item Catalog? Admin can restore each from Deleted.`,
       confirmLabel: 'Delete All Items' }))) return;
+    await moveToDeleted(data.profiles, catalogItems.map((item) => ({ type: 'master', tab: 'Technical Design · Item Catalog', name: item.name, payload: { key: 'master_items', item } })));
     await saveMaster('master_items', [], `All ${catalogItems.length} catalog items deleted.`, setItemOverride);
     setCatPage(1);
   }
@@ -1018,7 +1021,9 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   async function deleteRecord(rec) {
     if (!isAdmin) { setError('Only Admin can delete a BOM.'); return; }
     setRowMenu(null);
-    if (!(await askDelete({ title: 'Delete BOM', message: `Delete ${rec.code} and its lines? This cannot be undone.`, confirmLabel: 'Delete BOM' }))) return;
+    if (!(await askDelete({ title: 'Delete BOM', message: `Delete ${rec.code} and its lines? Admin can restore from Deleted.`, confirmLabel: 'Delete BOM' }))) return;
+    const { proj: _proj, legacy: _legacy, ...bomItem } = rec;
+    await moveToDeleted(data.profiles, [{ type: 'bom', tab: 'Technical Design · BOM', name: rec.code, payload: { projectId: rec.proj.id, item: bomItem } }]);
     await performDelete(rec);
   }
   async function performDelete(rec) {

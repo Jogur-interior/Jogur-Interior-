@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { supabase } from './lib/supabaseClient';
 import { uid, fmtDate } from './lib/utils';
 import { askDelete } from './lib/deleteConfirm';
+import { moveToDeleted } from './lib/trash';
 import { downloadRfqPdf } from './lib/pdf';
 
 const SUBS = ['Dashboard', 'All Items', 'Material Issuance', 'Stock Movements', 'Replenishment',
@@ -792,8 +793,10 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
             <button className="btn" title="Edit RFQ" onClick={() => setEditRfq({ ...r })}>✎</button>
             <button className="btn" title="Create PO from RFQ" onClick={() => { setPoForm({ vendor: r.vendor || '', items: r.items || '', amount: '', expectedDate: r.requiredDate || '', status: 'Draft' }); setSub('Purchase Orders'); }}>PO</button>
             {isAdmin && <button className="btn danger" onClick={async () => {
-              if (await askDelete({ title: 'Delete RFQ', message: `Delete ${r.code}?`, confirmLabel: 'Delete' }))
+              if (await askDelete({ title: 'Delete RFQ', message: `Delete ${r.code}? Admin can restore from Deleted.`, confirmLabel: 'Delete' })) {
+                await moveToDeleted(data.profiles, [{ type: 'master', tab: 'Procurement · RFQ', name: r.code, payload: { key: 'procurement_rfqs', item: r } }]);
                 saveKey('procurement_rfqs', rfqs.filter((x) => x.id !== r.id), 'RFQ deleted.');
+              }
             }}>🗑</button>}
           </span></td>
         </tr>)}</tbody></table></div>
@@ -849,8 +852,10 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
             <button className="btn" title="Edit PO" onClick={() => setEditPo({ ...p })}>✎</button>
             <button className="btn" title="Receive in Store" onClick={() => setTab('procurement')}>Receive</button>
             {isAdmin && <button className="btn danger" onClick={async () => {
-              if (await askDelete({ title: 'Delete PO', message: `Delete ${p.code}?`, confirmLabel: 'Delete' }))
+              if (await askDelete({ title: 'Delete PO', message: `Delete ${p.code}? Admin can restore from Deleted.`, confirmLabel: 'Delete' })) {
+                await moveToDeleted(data.profiles, [{ type: 'master', tab: 'Procurement · PO', name: p.code, payload: { key: 'procurement_pos', item: p } }]);
                 saveKey('procurement_pos', pos.filter((x) => x.id !== p.id), 'Purchase order deleted.');
+              }
             }}>🗑</button>}
           </span></td>
         </tr>)}</tbody></table></div>

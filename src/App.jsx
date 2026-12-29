@@ -8,6 +8,7 @@ import { Dashboard, PHASES } from './Dashboard';
 import { TechnicalDesign } from './TechnicalDesign';
 import { Procurement, PurchaseProcurement } from './Procurement';
 import { askDelete, DeleteConfirmHost } from './lib/deleteConfirm';
+import { adminProfileOf, moveToDeleted, saveDeletedItems } from './lib/trash';
 
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
 const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
@@ -138,6 +139,7 @@ function TeamApp() {
   const [notifState, setNotifState] = useState(() => { try { return JSON.parse(localStorage.getItem('ji-notifs') || '{"read":[],"deleted":[]}'); } catch { return { read: [], deleted: [] }; } });
   const saveNotifState = (next) => { setNotifState(next); localStorage.setItem('ji-notifs', JSON.stringify(next)); };
   const [showProfile, setShowProfile] = useState(false);
+  const [showDeleted, setShowDeleted] = useState(false);
   const [editProfile, setEditProfile] = useState(null);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ji-sidebar') === '1');
   const [mobileNav, setMobileNav] = useState(false);
@@ -283,6 +285,63 @@ function TeamApp() {
   const unreadCount = notifications.filter((n) => !n.read).length;
   const visibleTabs = TABS.filter(([t]) => canTab(t));
   const activeTab = canTab(tab) ? tab : (visibleTabs[0]?.[0] || 'dashboard');
+  const deletedItems = adminProfileOf(data.profiles)?.permissions?.deleted_items || [];
+  const deletedFilesAll = adminProfileOf(data.profiles)?.permissions?.deleted_files || [];
+  async function restoreDeleted(entry) {
+    if (!isAdmin) return;
+    const pl = entry.payload || {};
+    try {
+      if (entry.type === 'project') {
+        const { error } = await supabase.from('projects').insert(pl); if (error) throw error;
+      } else if (entry.type === 'payment') {
+        const { error } = await supabase.from('payments').insert(pl); if (error) throw error;
+      } else if (entry.type === 'rate') {
+        const { id, ...rest } = pl;
+        const { error } = await supabase.from('rate_library').insert(rest); if (error) throw error;
+      } else if (['task', 'issue', 'bom'].includes(entry.type)) {
+        const proj = data.projects.find((x) => x.id === pl.projectId);
+        if (!proj) { setError('Project not found. Restore project first.'); return; }
+        const key = entry.type === 'task' ? 'tasks' : entry.type === 'issue' ? 'issues' : 'bom_list';
+        const next = { ...proj.data, [key]: [...(proj.data?.[key] || []), pl.item] };
+        const { error } = await supabase.from('projects').update({ data: next }).eq('id', proj.id); if (error) throw error;
+      } else if (entry.type === 'master') {
+        const admin = adminProfileOf(data.profiles);
+        const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', admin.id).single();
+        const permsNow = latest?.permissions || {};
+        await supabase.from('profiles').update({ permissions: { ...permsNow,
+          [pl.key]: [...(permsNow[pl.key] || []), pl.item] } }).eq('id', admin.id);
+      } else if (entry.type === 'file') {
+        const f = pl;
+        if (!data.folders.some((x) => x.id === f.folder_id))
+          await supabase.from('client_folders').insert({ id: f.folder_id, name: f.folder_name || 'Restored folder' });
+        if (f.subfolder_id && !data.subfolders.some((x) => x.id === f.subfolder_id))
+          await supabase.from('subfolders').insert({ id: f.subfolder_id, folder_id: f.folder_id, kind: 'design', name: f.subfolder_name || 'Restored' });
+        const { folder_name, subfolder_name, deleted_by, deleted_at, ...file } = f;
+        const { error } = await supabase.from('folder_files').insert(file); if (error) throw error;
+        const admin = adminProfileOf(data.profiles);
+        const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', admin.id).single();
+        await supabase.from('profiles').update({ permissions: { ...(latest?.permissions || {}),
+          deleted_files: (latest?.permissions?.deleted_files || []).filter((x) => x.id !== f.id) } }).eq('id', admin.id);
+        setNotice(`${entry.name} restored ✅`); loadData(); return;
+      }
+      await saveDeletedItems(data.profiles, deletedItems.filter((x) => x.id !== entry.id));
+      setNotice(`${entry.name} restored ✅`); loadData();
+    } catch (e) { setError(e.message || String(e)); }
+  }
+  async function deleteDeletedForever(entry) {
+    if (!isAdmin) return;
+    if (!(await askDelete({ title: 'Delete Forever', message: `Permanently delete ${entry.name}? This cannot be undone.`, confirmLabel: 'Delete Forever' }))) return;
+    if (entry.type === 'file') {
+      await supabase.storage.from(BUCKET).remove([entry.payload.storage_path]);
+      const admin = adminProfileOf(data.profiles);
+      const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', admin.id).single();
+      await supabase.from('profiles').update({ permissions: { ...(latest?.permissions || {}),
+        deleted_files: (latest?.permissions?.deleted_files || []).filter((x) => x.id !== entry.payload.id) } }).eq('id', admin.id);
+    } else {
+      await saveDeletedItems(data.profiles, deletedItems.filter((x) => x.id !== entry.id));
+    }
+    setNotice('Deleted forever.'); loadData();
+  }
   const ctx = { data, setData, loadData, profile, isAdmin, perms, can, canTab, setTab, setNotice, setError };
 
   return (<>
@@ -314,6 +373,28 @@ function TeamApp() {
         <div className="topbar">
           <button className="hamburger" aria-label="Open menu" onClick={() => setMobileNav(true)}>☰</button>
           <b style={{ fontSize: 18, flex: 1 }}>{showProfile ? 'Profile' : (TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard')}</b>
+          {isAdmin && <button className="btn" onClick={() => setShowDeleted(true)}>🗑 Deleted ({deletedItems.length + deletedFilesAll.length})</button>}
+          {isAdmin && showDeleted && (
+            <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 260, display: 'grid', placeItems: 'center', padding: 16 }}
+              onClick={() => setShowDeleted(false)}>
+              <div style={{ width: 'min(780px,100%)', maxHeight: '86vh', overflowY: 'auto', background: 'var(--card, #1d1d1d)', color: 'var(--text, #fff)', border: '1px solid var(--border)', borderRadius: 18, padding: 24 }}
+                onClick={(e) => e.stopPropagation()}>
+                <div className="spread"><h2 style={{ margin: 0 }}>🗑 Deleted — All Tabs</h2>
+                  <button className="btn" onClick={() => setShowDeleted(false)}>✕ Close</button></div>
+                <p className="muted">Only Admin can see and restore. Deleted from Projects, Quotation, Documents, Technical, Procurement, Store, Tasks, Issues, Payments and Rate Library will show here.</p>
+                {deletedItems.length + deletedFilesAll.length === 0 ? <p className="muted">Nothing deleted.</p> :
+                  [...deletedFilesAll.map((f) => ({ id: 'file-' + f.id, type: 'file', name: f.name, tab: 'Documents', deleted_by: f.deleted_by, deleted_at: f.deleted_at, payload: f })),
+                   ...deletedItems].map((entry) => (
+                    <div key={entry.id} className="spread" style={{ padding: '13px 4px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
+                      <span><b>{entry.name}</b><br />
+                        <small className="muted">{entry.tab || entry.type} · Deleted by {entry.deleted_by || '—'} · {fmtDate(entry.deleted_at)}</small></span>
+                      <span className="row">
+                        <button className="btn primary" onClick={() => restoreDeleted(entry)}>↩ Restore</button>
+                        <button className="btn danger" onClick={() => deleteDeletedForever(entry)}>Delete forever</button>
+                      </span>
+                    </div>))}
+              </div>
+            </div>)}
           <div style={{ position: 'relative' }} ref={notifRef}>
             <button className="bell" onClick={() => setShowNotifications(!showNotifications)} aria-label="Notifications">🔔{unreadCount > 0 && <span className="bell-badge">{unreadCount}</span>}</button>
             {showNotifications && <div className="notif-panel" style={{ padding: 0, width: 'min(430px,92vw)', maxHeight: '78vh' }}>
@@ -883,7 +964,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
                 onChange={(e) => patchTask(t.id, { status: e.target.value, done: e.target.value === 'Completed' })}>
                 {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
-              {can('delete') ? <button className="dots" title="Delete task" onClick={async () => { if (await askDelete({ title: 'Delete Task', message: `Delete task "${t.name}"? This cannot be undone.`, confirmLabel: 'Delete Task' })) saveTasks(tasks.filter((x) => x.id !== t.id), 'Task deleted.'); }}>✕</button> : <span />}
+              {can('delete') ? <button className="dots" title="Delete task" onClick={async () => { if (await askDelete({ title: 'Delete Task', message: `Delete task "${t.name}"? Admin can restore from Deleted.`, confirmLabel: 'Delete Task' })) { await moveToDeleted(data.profiles, [{ type: 'task', tab: 'Tasks', name: t.name, payload: { projectId: proj.id, item: t } }]); saveTasks(tasks.filter((x) => x.id !== t.id), 'Task deleted.'); } }}>✕</button> : <span />}
             </div>); })}
           {canEdit && <div className="task-row"><span /><button className="add-task" onClick={() => addTask(group)}>+ Add Task</button><span /><span /><span /></div>}
         </div>);
@@ -1049,7 +1130,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
         <span><DatePicker disabled={!canEdit} value={x.due || ''} onChange={(v) => patch(x.id, { due: v })} />
           {x.due && x.status !== 'Completed' && new Date(x.due) < new Date(new Date().toDateString()) &&
             <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block' }}>Overdue</small>}</span>
-        {can('delete') ? <button className="dots" title="Delete issue" onClick={async () => { if (await askDelete({ title: 'Delete Issue', message: `Delete issue "${x.name}"? This cannot be undone.`, confirmLabel: 'Delete Issue' })) saveIssues(issues.filter((y) => y.id !== x.id), 'Issue deleted.'); }}>✕</button> : <span />}
+        {can('delete') ? <button className="dots" title="Delete issue" onClick={async () => { if (await askDelete({ title: 'Delete Issue', message: `Delete issue "${x.name}"? Admin can restore from Deleted.`, confirmLabel: 'Delete Issue' })) { await moveToDeleted(data.profiles, [{ type: 'issue', tab: 'Issues', name: x.name, payload: { projectId: proj.id, item: x } }]); saveIssues(issues.filter((y) => y.id !== x.id), 'Issue deleted.'); } }}>✕</button> : <span />}
       </div>))}
       {canEdit && <div className="issue-row"><span /><button className="add-task" onClick={addIssue}>+ Add Issue</button><span /><span /><span /><span /><span /><span /><span /></div>}
       <datalist id="issue-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
@@ -1068,7 +1149,8 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
     if (error) setError(error.message); else { setNotice('Project copied.'); loadData(); }
   }
   async function deleteProject(p) {
-    if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Client folder and files will stay. This cannot be undone.`, confirmLabel: 'Delete Project' }))) return;
+    if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Admin can restore from Deleted. Client folder and files will stay.`, confirmLabel: 'Delete Project' }))) return;
+    await moveToDeleted(data.profiles, [{ type: 'project', tab: 'Projects / Quotation', name: p.client_name || 'Project', payload: p }]);
     const { error } = await supabase.from('projects').delete().eq('id', p.id);
     if (error) setError(error.message); else { setNotice('Project deleted. Folder and files kept.'); loadData(); }
   }
@@ -1710,7 +1792,8 @@ function Payments({ data, loadData, can, setNotice, setError }) {
     else { setForm({ ...form, amount: '', reference: '' }); setNotice('Payment added.'); loadData(); }
   }
   async function deletePayment(pay) {
-    if (!(await askDelete({ title: 'Delete Payment', message: 'Delete this payment entry? This cannot be undone.', confirmLabel: 'Delete Payment' }))) return;
+    if (!(await askDelete({ title: 'Delete Payment', message: 'Delete this payment entry? Admin can restore from Deleted.', confirmLabel: 'Delete Payment' }))) return;
+    await moveToDeleted(data.profiles, [{ type: 'payment', tab: 'Payments', name: `Payment ${inr(pay.amount)}`, payload: pay }]);
     const { error } = await supabase.from('payments').delete().eq('id', pay.id);
     if (error) setError(error.message); else loadData();
   }
@@ -1853,7 +1936,8 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
     } finally { setSavingRates(false); }
   }
   async function removeRow(r, i) {
-    if (!(await askDelete({ title: 'Delete Item', message: `Delete ${r.item} from rate library? This cannot be undone.`, confirmLabel: 'Delete Item' }))) return;
+    if (!(await askDelete({ title: 'Delete Item', message: `Delete ${r.item} from rate library? Admin can restore from Deleted.`, confirmLabel: 'Delete Item' }))) return;
+    await moveToDeleted(data.profiles, [{ type: 'rate', tab: 'My Rate Library', name: r.item, payload: r }]);
     if (!String(r.id).startsWith('rate-') && !String(r.id).startsWith('new-')) {
       const { error } = await supabase.from('rate_library').delete().eq('id', r.id);
       if (error) { setError(error.message); return; }
