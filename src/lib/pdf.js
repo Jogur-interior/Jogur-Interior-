@@ -19,36 +19,46 @@ export function downloadQuotationPdf(p) {
   const need = (h) => { if (y + h > 278) page(); };
   const goldRule = (x1, x2, yy) => { doc.setDrawColor(...GOLD); doc.setLineWidth(0.6); doc.line(x1, yy, x2, yy); };
 
-  // ---------- Design Quotation cover (cream / brown, photo) ----------
-  const BROWN = [122, 88, 62], DBROWN = [74, 54, 38];
+  // ---------- Beige poster cover: left text, right photo ----------
+  const BROWN = [122, 88, 62], DBROWN = [58, 44, 32], BEIGE = [216, 198, 176];
   doc.setFillColor(250, 246, 240); doc.rect(0, 0, 210, 297, 'F');
-  doc.setFillColor(...BROWN); doc.rect(0, 0, 210, 10, 'F'); doc.rect(0, 287, 210, 10, 'F');
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...BROWN);
-  doc.text('F U L L   S E R V I C E   -   I N T E R I O R   D E S I G N', 105, 24, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(40); doc.setTextColor(...DBROWN);
-  doc.text('Design Quotation', 105, 40, { align: 'center' });
-  doc.setDrawColor(...BROWN); doc.setLineWidth(0.5); doc.line(75, 46, 135, 46);
-  try { doc.addImage(COVER_PHOTO, 'JPEG', 14, 52, 182, 96); } catch (e) { /* cover still renders */ }
-  doc.setDrawColor(...BROWN); doc.setLineWidth(0.6); doc.rect(14, 52, 182, 96);
-  try { doc.addImage(LOGO_COVER, 'JPEG', 88, 128, 34, 37.8); } catch (e) { /* ignore */ }
-  doc.setDrawColor(...BROWN); doc.setLineWidth(0.4); doc.roundedRect(86.5, 126.5, 37, 40.8, 2, 2);
-  doc.setFont('times', 'italic'); doc.setFontSize(14); doc.setTextColor(...BROWN);
-  doc.text('Your dream home, designed to be lived in.', 105, 178, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...BROWN);
-  doc.text('P R E P A R E D   E X C L U S I V E L Y   F O R', 105, 190, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(26); doc.setTextColor(...DBROWN);
-  doc.text(p.client_name || 'Client', 105, 202, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...BROWN);
-  doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 105, 210, { align: 'center' });
-  doc.setFillColor(...BROWN); doc.roundedRect(50, 220, 110, 30, 3, 3, 'F');
-  doc.setFontSize(8.5); doc.setTextColor(240, 226, 210);
-  doc.text('T O T A L   I N V E S T M E N T', 105, 230, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(23); doc.setTextColor(255, 255, 255);
-  doc.text(rs(t.grand), 105, 243, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...BROWN);
-  doc.text(`Quotation No: ${p.quotation_no || ''}    •    ${new Date().toLocaleDateString('en-IN')}`, 105, 260, { align: 'center' });
-  doc.setFontSize(10.5); doc.setTextColor(...DBROWN);
-  doc.text('Jogur Interior  •  Call / WhatsApp: +91 96066 57028  •  @jogur_interior', 105, 272, { align: 'center' });
+  try { doc.addImage(COVER_PHOTO, 'JPEG', 92, 0, 118, 252); } catch (e) { /* ignore */ }
+  doc.setFillColor(...BEIGE); doc.rect(0, 0, 92, 252, 'F');
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...DBROWN);
+  doc.text('www.jogur-interior.vercel.app/home.html', 10, 18);
+  doc.setDrawColor(...DBROWN); doc.setLineWidth(0.5); doc.line(10, 22, 34, 22);
+  try { doc.addImage(LOGO_COVER, 'JPEG', 10, 30, 30, 33.3); } catch (e) { /* ignore */ }
+  doc.setFont('times', 'bold'); doc.setFontSize(30); doc.setTextColor(...DBROWN);
+  doc.text('INTERIOR', 10, 82); doc.text('DESIGN', 10, 95);
+  doc.setFillColor(...DBROWN); doc.circle(18, 106, 4, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+  doc.text(doc.splitTextToSize('MAKING COMFORTABLE SPACES', 72), 10, 120);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(90, 72, 54);
+  doc.text(doc.splitTextToSize('Your dream home, designed to be lived in. Thoughtfully designed and transparently priced for you.', 72), 10, 136);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...BROWN);
+  doc.text('DESIGN QUOTATION FOR', 10, 168);
+  doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(...DBROWN);
+  doc.text(doc.splitTextToSize(p.client_name || 'Client', 74), 10, 178);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(90, 72, 54);
+  doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 10, 192);
+  doc.setFillColor(...DBROWN); doc.roundedRect(10, 202, 72, 28, 3, 3, 'F');
+  doc.setFontSize(8); doc.setTextColor(232, 216, 192);
+  doc.text('T O T A L   I N V E S T M E N T', 46, 211, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(19); doc.setTextColor(255, 255, 255);
+  doc.text(rs(t.grand), 46, 223, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(90, 72, 54);
+  doc.text(`Quotation No: ${p.quotation_no || ''}`, 10, 240);
+  doc.text(new Date().toLocaleDateString('en-IN'), 10, 246);
+  // bottom strip
+  doc.setFillColor(238, 228, 212); doc.rect(0, 252, 70, 45, 'F');
+  doc.setFillColor(196, 164, 132); doc.rect(70, 252, 70, 45, 'F');
+  doc.setFillColor(250, 246, 240); doc.rect(140, 252, 70, 45, 'F');
+  doc.setDrawColor(...DBROWN); doc.setLineWidth(0.6);
+  doc.lines([[16, 18], [16, -18]], 19, 264); doc.lines([[16, 18], [16, -18]], 27, 264);
+  doc.circle(105, 270, 9); doc.line(105, 261, 105, 252);
+  doc.circle(175, 274, 16); doc.circle(175, 274, 10); doc.circle(175, 274, 4);
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(...DBROWN);
+  doc.text('Jogur Interior  •  +91 96066 57028  •  @jogur_interior', 105, 292, { align: 'center' });
 
   // ---------- Rooms ----------
   page();
