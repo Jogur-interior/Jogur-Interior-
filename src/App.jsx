@@ -162,7 +162,7 @@ function TeamApp() {
     if (t === 'documents' || t === 'technical') return Boolean(perms.tabs?.design || perms.tabs?.bom);
     return Boolean(perms.tabs?.[t]);
   };
-  const can = (a) => (a === 'delete' || a === 'archiveProjects') ? isAdmin : Boolean(perms.actions?.[a]);
+  const can = (a) => (a === 'delete' || a === 'archiveProjects' || a === 'createClientLink') ? isAdmin : Boolean(perms.actions?.[a]);
 
   useEffect(() => {
     let alive = true;
