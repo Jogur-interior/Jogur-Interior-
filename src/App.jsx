@@ -1842,27 +1842,6 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
             <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
             <span>{p.data?.end_date ? fmtDate(p.data.end_date) : '—'}</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 12 }} onClick={(e) => e.stopPropagation()}>
-              {(() => {
-                const folder = (data.folders || []).find((f) => f.project_id === p.id);
-                const revs = folder ? (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''))
-                  .sort((a, b) => Number((b.name.match(/R(\d+)/) || [])[1] || 0) - Number((a.name.match(/R(\d+)/) || [])[1] || 0)) : [];
-                const finalFile = revs.find((f) => /-FINAL\.pdf$/i.test(f.name || ''));
-                return (<label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  <input type="checkbox" checked={Boolean(finalFile)} style={{ width: 20, height: 20 }}
-                    onChange={async (e) => {
-                      if (!revs[0]) { setError('Save quotation first, then tick Final Quotation.'); return; }
-                      for (const old of revs.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
-                        await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
-                      }
-                      if (e.target.checked) {
-                        await supabase.from('folder_files').update({ name: revs[0].name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', revs[0].id);
-                        setNotice('Marked as Final Quotation ✅');
-                      } else setNotice('Final Quotation mark removed.');
-                      loadData();
-                    }} />
-                  <b>Final Quotation</b>
-                </label>);
-              })()}
               <CardMenu items={[
                 { label: 'Open Quotation', onClick: () => openProject(p) },
                 isAdmin && { label: 'Delete', danger: true, onClick: async () => {
@@ -1913,21 +1892,6 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
   }
 
   return (<>
-    <div className="spread"><button className="btn" onClick={() => { setDraft(null); setOpenId(null); }}>← Back to client folders</button>
-      <div className="row">
-        {can('download') && <button className="btn gold" onClick={() => downloadQuotationPdf(draft)}>Download PDF</button>}
-        {can('createClientLink') && <button className="btn" onClick={createClientLink}>Create client link</button>}
-        {!readOnly && <button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Quotation'}</button>}
-      </div></div>
-    {shareUrl && <div className="card" style={{ margin: '14px 0' }}><h3>Client link ready</h3>
-      <input readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
-      <div className="row" style={{ marginTop: 10 }}>
-        <button className="btn primary" onClick={() => navigator.clipboard?.writeText(shareUrl)}>Copy link</button>
-        <a className="btn gold" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent('Hello, your Jogur Interior quotation is ready: ' + shareUrl)}`}>Send on WhatsApp</a>
-      </div><p className="muted">Anyone with this link can open this quotation. Do not share it publicly.</p></div>}
-    {pay && canTab('payments') && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
-      <span>Payments — Paid <b>{inr(pay.paid)}</b> · Balance <b>{inr(pay.balance)}</b></span>
-      <button className="btn" onClick={() => setTab('payments')}>Open Payments</button></div></div>}
     {openId !== 'new' && (() => {
       const folder = (data.folders || []).find((f) => f.project_id === openId);
       const finalFile = folder ? (data.files || []).find((f) => f.folder_id === folder.id && /-FINAL\.pdf$/i.test(f.name || '')) : null;
@@ -1946,7 +1910,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         } else setNotice('Final Quotation mark removed.');
         loadData();
       };
-      return (<div style={{ margin: '10px 0' }}>
+      return (<div style={{ margin: '0 0 10px', display: 'flex', justifyContent: 'flex-end' }}>
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, borderRadius: 99, padding: '8px 14px', cursor: 'pointer',
           border: `1px solid ${finalFile ? '#2e7d32' : 'var(--border)'}`,
           background: finalFile ? 'rgba(46,125,50,.15)' : 'transparent', fontWeight: 700 }}>
@@ -1956,6 +1920,21 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         </label>
       </div>);
     })()}
+    <div className="spread"><button className="btn" onClick={() => { setDraft(null); setOpenId(null); }}>← Back to client folders</button>
+      <div className="row">
+        {can('download') && <button className="btn gold" onClick={() => downloadQuotationPdf(draft)}>Download PDF</button>}
+        {can('createClientLink') && <button className="btn" onClick={createClientLink}>Create client link</button>}
+        {!readOnly && <button className="btn primary" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save Quotation'}</button>}
+      </div></div>
+    {shareUrl && <div className="card" style={{ margin: '14px 0' }}><h3>Client link ready</h3>
+      <input readOnly value={shareUrl} onFocus={(e) => e.target.select()} />
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn primary" onClick={() => navigator.clipboard?.writeText(shareUrl)}>Copy link</button>
+        <a className="btn gold" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent('Hello, your Jogur Interior quotation is ready: ' + shareUrl)}`}>Send on WhatsApp</a>
+      </div><p className="muted">Anyone with this link can open this quotation. Do not share it publicly.</p></div>}
+    {pay && canTab('payments') && <div className="card" style={{ margin: '14px 0' }}><div className="spread">
+      <span>Payments — Paid <b>{inr(pay.paid)}</b> · Balance <b>{inr(pay.balance)}</b></span>
+      <button className="btn" onClick={() => setTab('payments')}>Open Payments</button></div></div>}
     <div className="card" style={{ margin: '14px 0' }}><h3>Client Details</h3>
       <div className="form-grid">
         <div><label>Client name</label><input disabled={readOnly} value={draft.client_name} onChange={(e) => set({ client_name: e.target.value })} /></div>
