@@ -222,20 +222,38 @@ function TeamApp() {
   }
 
   async function loadData() {
-    const tables = ['projects', 'client_folders', 'subfolders', 'folder_files', 'boms', 'payments', 'payment_accounts', 'rate_library', 'profiles'];
+    // Fast path: projects first (what user just updated), rest in background.
+    // Concurrent calls share one request instead of downloading everything many times.
+    if (window.__loadDataPromise) return window.__loadDataPromise;
     const withTimeout = (promise, ms = 20000) => Promise.race([
       promise,
       new Promise((resolve) => setTimeout(() => resolve({ data: [], error: { message: 'Loading timed out. Check internet and refresh.' } }), ms)),
     ]);
-    const results = await Promise.all(tables.map((t) => withTimeout(supabase.from(t).select('*').order('created_at', { ascending: false }))));
-    const [projects, folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
-    setData({
-      projects, folders, subfolders, files, boms, payments, accounts,
-      rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : STARTER_RATES,
-      profiles,
-    });
-    const firstErr = results.find((r) => r.error);
-    if (firstErr) setError(firstErr.error.message);
+    const run = (async () => {
+      const projRes = await withTimeout(supabase.from('projects').select('*').order('created_at', { ascending: false }));
+      if (projRes.data) setData((prev) => ({ ...prev, projects: projRes.data }));
+      const queries = [
+        supabase.from('client_folders').select('id,project_id,name,project_type,quotation_no,created_at').order('created_at', { ascending: false }),
+        supabase.from('subfolders').select('id,folder_id,name,kind,created_at').order('created_at', { ascending: false }),
+        supabase.from('folder_files').select('id,folder_id,subfolder_id,name,file_type,kind,storage_path,size_bytes,created_at').order('created_at', { ascending: false }),
+        supabase.from('boms').select('*').order('created_at', { ascending: false }),
+        supabase.from('payments').select('*').order('created_at', { ascending: false }),
+        supabase.from('payment_accounts').select('*').order('created_at', { ascending: false }),
+        supabase.from('rate_library').select('*').order('created_at', { ascending: false }),
+        supabase.from('profiles').select('*').order('created_at', { ascending: false }),
+      ];
+      const results = await Promise.all(queries.map((q) => withTimeout(q)));
+      const [folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
+      setData((prev) => ({
+        ...prev, folders, subfolders, files, boms, payments, accounts,
+        rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : prev.rates,
+        profiles: profiles.length ? profiles : prev.profiles,
+      }));
+      const firstErr = [projRes, ...results].find((r) => r.error);
+      if (firstErr) setError(firstErr.error.message);
+    })();
+    window.__loadDataPromise = run.finally(() => { window.__loadDataPromise = null; });
+    return window.__loadDataPromise;
   }
 
   async function login(e) {
