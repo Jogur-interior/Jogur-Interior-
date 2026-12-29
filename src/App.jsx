@@ -42,7 +42,7 @@ function ProjectMeta({ proj }) {
   </div>);
 }
 
-const DEPARTMENTS = ['Sales Department', 'Design Department', 'Technical Design Department',
+const DEPARTMENTS = ['Admin', 'Sales Department', 'Design Department', 'Technical Design Department',
   'Procurement Department', 'Production Department', 'Execution Department', 'Team Head'];
 
 const TABS = [
@@ -2196,7 +2196,8 @@ function Team({ data, loadData, setNotice, setError }) {
             Procurement: 'Procurement Executive', Production: 'Production Supervisor', Execution: 'Execution Supervisor',
             'Site Supervisor': 'Execution Supervisor', Accounts: 'Procurement Executive',
             'View Only': 'Designer', 'Team Head': 'Designer', 'Technical Department Head': 'Technical Designer', Custom: 'Designer' };
-          if (!ROLE_PRESETS[copy.role]) copy.role = legacyRoles[copy.role] || 'Designer';
+          if (copy.is_admin) copy.role = 'Admin';
+          else if (!ROLE_PRESETS[copy.role]) copy.role = legacyRoles[copy.role] || 'Designer';
           copy.permissions = copy.permissions || { tabs: {}, actions: {} };
           copy.permissions.tabs = copy.permissions.tabs || {};
           const t = copy.permissions.tabs;
@@ -2204,6 +2205,14 @@ function Team({ data, loadData, setNotice, setError }) {
           if (t.technical === undefined) t.technical = Boolean(t.design || t.bom);
           ['tasks', 'phases', 'issues'].forEach((k) => { if (t[k] === undefined) t[k] = Boolean(t.savedProjects); });
           if (t.team === undefined) t.team = Boolean(copy.permissions.actions?.manageTeam);
+          if (copy.is_admin) {
+            copy.permissions = { ...copy.permissions, ...JSON.parse(JSON.stringify(ROLE_PRESETS.Admin)),
+              department: 'Admin', departmentPosition: 'Department Head' };
+            // keep shared master/procurement/deleted data
+            Object.entries(p.permissions || {}).forEach(([k, v]) => {
+              if (k.startsWith('master_') || k.startsWith('procurement_') || k.startsWith('deleted_')) copy.permissions[k] = v;
+            });
+          }
           setEditing(copy);
         }}>Edit permissions</button>
       </div>))}</div>
@@ -2222,12 +2231,26 @@ function Team({ data, loadData, setNotice, setError }) {
           const preset = ROLE_PRESETS[role] || editing.permissions;
           const keep = Object.fromEntries(Object.entries(editing.permissions || {})
             .filter(([k]) => k.startsWith('master_') || k.startsWith('procurement_') || k.startsWith('deleted_')));
-          setEditing({ ...editing, role, permissions: { ...preset, ...keep,
-            department: editing.permissions?.department, departmentPosition: editing.permissions?.departmentPosition,
+          const isAdminRole = role === 'Admin';
+          setEditing({ ...editing, role, is_admin: isAdminRole, permissions: { ...JSON.parse(JSON.stringify(preset)), ...keep,
+            department: isAdminRole ? 'Admin' : (editing.permissions?.department === 'Admin' ? '' : editing.permissions?.department),
+            departmentPosition: isAdminRole ? 'Department Head' : editing.permissions?.departmentPosition,
             phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
         }}>{Object.keys(ROLE_PRESETS).map((r) => <option key={r}>{r}</option>)}</select></div>
         <div><label>Department</label><select value={editing.permissions?.department || ''}
-          onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, department: e.target.value } })}>
+          onChange={(e) => {
+            const dep = e.target.value;
+            if (dep === 'Admin') {
+              const keep = Object.fromEntries(Object.entries(editing.permissions || {})
+                .filter(([k]) => k.startsWith('master_') || k.startsWith('procurement_') || k.startsWith('deleted_')));
+              setEditing({ ...editing, role: 'Admin', is_admin: true,
+                permissions: { ...JSON.parse(JSON.stringify(ROLE_PRESETS.Admin)), ...keep,
+                  department: 'Admin', departmentPosition: 'Department Head',
+                  phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
+            } else {
+              setEditing({ ...editing, permissions: { ...editing.permissions, department: dep } });
+            }
+          }}>
           <option value="">Select department</option>
           {DEPARTMENTS.map((dep) => <option key={dep}>{dep}</option>)}
         </select></div>
@@ -2252,7 +2275,16 @@ function Team({ data, loadData, setNotice, setError }) {
         <label className="check" key={k}><input type="checkbox" checked={Boolean(editing.permissions?.actions?.[k])}
           onChange={(e) => setEditing({ ...editing, permissions: { ...editing.permissions, actions: { ...editing.permissions.actions, [k]: e.target.checked } } })} />{label}</label>))}</div>
       <div className="checks" style={{ marginTop: 14 }}>
-        <label className="check"><input type="checkbox" checked={Boolean(editing.is_admin)} onChange={(e) => setEditing({ ...editing, is_admin: e.target.checked })} />Admin (full access)</label>
+        <label className="check"><input type="checkbox" checked={Boolean(editing.is_admin)} onChange={(e) => {
+          if (e.target.checked) {
+            const keep = Object.fromEntries(Object.entries(editing.permissions || {})
+              .filter(([k]) => k.startsWith('master_') || k.startsWith('procurement_') || k.startsWith('deleted_')));
+            setEditing({ ...editing, role: 'Admin', is_admin: true,
+              permissions: { ...JSON.parse(JSON.stringify(ROLE_PRESETS.Admin)), ...keep,
+                department: 'Admin', departmentPosition: 'Department Head',
+                phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
+          } else setEditing({ ...editing, is_admin: false, role: editing.role === 'Admin' ? 'Designer' : editing.role });
+        }} />Admin (full access — all tabs & actions)</label>
         <label className="check"><input type="checkbox" checked={editing.is_active !== false} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />Active (can login)</label>
       </div>
       <div className="row" style={{ marginTop: 16 }}>
