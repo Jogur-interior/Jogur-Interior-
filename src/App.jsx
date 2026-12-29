@@ -1794,19 +1794,16 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         }
         const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''));
         const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)(-FINAL)?\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
-        const fileName = `${draft.quotation_no || 'Quotation'}-Quotation-R${rev}-FINAL.pdf`;
+        const fileName = `${draft.quotation_no || 'Quotation'}-Quotation-R${rev}.pdf`;
         const blob = downloadQuotationPdf({ ...draft, grand_total: grand }, true);
         const path = `${folder.id}/documents/${sub?.id || 'main'}/${Date.now()}-${fileName}`;
         const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
         if (!up.error) {
-          for (const old of prevRevs.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
-            await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
-          }
           await supabase.from('folder_files').insert({
             folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
             storage_path: path, size_bytes: blob.size, file_type: 'pdf',
           });
-          revMsg = ` PDF R${rev}-FINAL saved in Documents → Quotation Revisions.`;
+          revMsg = ` PDF R${rev} saved in Documents → Quotation Revisions. Tick Final Quotation when it is final.`;
         }
       }
     } catch (e) { /* quotation saved even if PDF upload fails */ }
@@ -1893,9 +1890,28 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     {openId !== 'new' && (() => {
       const folder = (data.folders || []).find((f) => f.project_id === openId);
       const finalFile = folder ? (data.files || []).find((f) => f.folder_id === folder.id && /-FINAL\.pdf$/i.test(f.name || '')) : null;
+      const revFiles = folder ? (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''))
+        .sort((a, b) => Number((b.name.match(/R(\d+)/) || [])[1] || 0) - Number((a.name.match(/R(\d+)/) || [])[1] || 0)) : [];
+      const latestRev = revFiles[0];
+      const isFinal = Boolean(finalFile && latestRev && finalFile.id === latestRev.id);
+      const toggleFinal = async (checked) => {
+        if (!latestRev) { setError('Save quotation first, then tick Final Quotation.'); return; }
+        for (const old of revFiles.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
+          await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
+        }
+        if (checked) {
+          await supabase.from('folder_files').update({ name: latestRev.name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', latestRev.id);
+          setNotice('Marked as Final Quotation ✅');
+        } else setNotice('Final Quotation mark removed.');
+        loadData();
+      };
       return (<div className="card" style={{ margin: '14px 0', border: '1px solid #2e7d32', background: 'rgba(46,125,50,.12)' }}>
-        <b>✅ Final Quotation</b>
-        <span style={{ marginLeft: 10 }}>{finalFile ? finalFile.name : 'Save quotation once — final PDF will auto-save in Documents → Quotation Revisions.'}</span>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', fontSize: 16 }}>
+          <input type="checkbox" checked={isFinal} disabled={readOnly || !latestRev}
+            onChange={(e) => toggleFinal(e.target.checked)} style={{ width: 22, height: 22 }} />
+          <b>Final Quotation</b>
+          <span>{finalFile ? finalFile.name : latestRev ? `Latest: ${latestRev.name} — tick when this is final` : 'Save quotation once — PDF will auto-save in Documents → Quotation Revisions.'}</span>
+        </label>
       </div>);
     })()}
 
@@ -2120,16 +2136,13 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     const draft = { ...proj.data, client_name: proj.client_name, project_type: proj.project_type, quotation_no: proj.quotation_no, grand_total: proj.grand_total, rooms: proj.data?.rooms || [] };
     const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''));
     const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)(-FINAL)?\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
-    const fileName = `${proj.quotation_no || 'Quotation'}-Quotation-R${rev}-FINAL.pdf`;
+    const fileName = `${proj.quotation_no || 'Quotation'}-Quotation-R${rev}.pdf`;
     const blob = downloadQuotationPdf(draft, true);
     const path = `${folder.id}/documents/${subId || 'main'}/${Date.now()}-${fileName}`;
     const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
     if (up.error) { setError(up.error.message); return; }
-    for (const old of prevRevs.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
-      await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
-    }
     await supabase.from('folder_files').insert({ folder_id: folder.id, subfolder_id: subId, kind: 'design', name: fileName, storage_path: path, size_bytes: blob.size, file_type: 'pdf' });
-    setNotice(`Final quotation PDF R${rev}-FINAL created.`); loadData();
+    setNotice(`Quotation PDF R${rev} created. Tick Final Quotation in Quotation page to mark final.`); loadData();
   }
   async function downloadFile(f) {
     const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.storage_path, 3600, { download: f.name });
@@ -2242,7 +2255,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
 
     <div className="spread" style={{ marginTop: 22 }}><h2 style={{ margin: 0 }}>{sub ? `Files in ${sub.name}` : 'Files'}</h2>
       {sub?.name === 'Quotation Revisions' && can('upload') &&
-        <button className="btn primary" onClick={generateFinalPdf}>Generate Final Quotation PDF</button>}</div>
+        <button className="btn primary" onClick={generateFinalPdf}>Generate Quotation PDF</button>}</div>
     {preview && (
       <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.8)', zIndex: 300, display: 'grid', placeItems: 'center', padding: 16 }}
         onClick={() => setPreview(null)}>
