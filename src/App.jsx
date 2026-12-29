@@ -57,7 +57,7 @@ const DEPARTMENTS = ['Admin', 'Sales Department', 'Design Department', 'Technica
 const TABS = [
   ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['tracker', 'Project Tracker', '◎'], ['quotation', 'Quotation', '✎'],
   ['documents', 'Documents', '🗂'], ['technical', 'Technical Design', '✎'], ['purchase', 'Procurement', '🧾'], ['procurement', 'Store Management', '🛒'],
-  ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['issues', 'Issues', '⚠'], ['payments', 'Payments', '₹'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
+  ['payments', 'Payments', '₹'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
 
 function SetupScreen() {
@@ -928,9 +928,9 @@ function ProjectPicker({ title, projects, onOpen }) {
   </>);
 }
 
-function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, profile }) {
+function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, profile, initialProjectId, onBack }) {
   const projects = data.projects.filter((x) => !isArchived(x));
-  const [projectId, setProjectId] = useState(null);
+  const [projectId, setProjectId] = useState(initialProjectId || null);
   const proj = projects.find((x) => x.id === projectId);
   const tasks = proj?.data?.tasks?.length ? proj.data.tasks : [];
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
@@ -988,7 +988,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
     <div className="row" style={{ marginBottom: 14 }}>
       <ViewMenu label="All Tasks" value={view} onChange={setView}
         views={['All Tasks', 'All Open', 'All Closed', 'All Overdue & Open', 'Unassigned', 'My Open', 'My Closed', 'My Overdue & Open', "Today's Tasks"]} />
-      <button className="btn" onClick={() => { setJustCompleted([]); setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
+      <button className="btn" onClick={() => { if (onBack) onBack(); else { setJustCompleted([]); setProjectId(null); sessionStorage.removeItem('selectedProjectId'); } }}>← Back</button>
     </div>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
@@ -1029,9 +1029,9 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
 
 
 
-function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isAdmin }) {
+function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isAdmin, initialProjectId, onBack }) {
   const projects = data.projects.filter((x) => !isArchived(x));
-  const [projectId, setProjectId] = useState(null);
+  const [projectId, setProjectId] = useState(initialProjectId || null);
   const proj = projects.find((x) => x.id === projectId);
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
@@ -1051,7 +1051,7 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
     <div className="row" style={{ marginBottom: 14 }}>
       <ViewMenu label="All Phases" value={view} onChange={setView}
         views={['All Phases', 'Active', 'Completed', 'Overdue & Open', 'Due this week', 'Due this month', 'Unassigned', 'My Active', 'My Completed']} />
-      <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
+      <button className="btn" onClick={() => { if (onBack) onBack(); else { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); } }}>← Back</button>
     </div>
     <div className="banner"><small>PHASES</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{totalPct}% project completed · {totalDone} of {tasks.length} tasks done</p>
@@ -1120,9 +1120,9 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
 }
 
 
-function Issues({ data, loadData, can, setNotice, setError, profile }) {
+function Issues({ data, loadData, can, setNotice, setError, profile, initialProjectId, onBack }) {
   const projects = data.projects.filter((x) => !isArchived(x));
-  const [projectId, setProjectId] = useState(null);
+  const [projectId, setProjectId] = useState(initialProjectId || null);
   const proj = projects.find((x) => x.id === projectId);
   const issues = proj?.data?.issues || [];
   const canEdit = can('editTasks') || can('editQuotation');
@@ -1161,7 +1161,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
     <div className="row" style={{ marginBottom: 14 }}>
       <ViewMenu label="All Issues" value={view} onChange={setView}
         views={['All Issues', 'All Open', 'All Closed', 'My Open', 'My Closed', 'Unassigned', 'Overdue & Open', 'Created Today', 'Issues Created By Me']} />
-      <button className="btn" onClick={() => setProjectId(null)}>← Back to Projects</button>
+      <button className="btn" onClick={() => onBack ? onBack() : setProjectId(null)}>← Back</button>
     </div>
     <div className="banner"><small>ISSUES</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{issues.filter((x) => x.status !== 'Completed' && x.status !== 'Cancelled').length} open · {issues.length} total issues</p></div>
@@ -1193,7 +1193,11 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
 }
 
 
-function ProjectTracker({ data, setTab, loadData, setNotice, setError, can, profile }) {
+function ProjectTracker(props) {
+  const { data, setTab, loadData, setNotice, setError, can, profile } = props;
+  const [detailId, setDetailId] = useState(null);
+  const [detailTab, setDetailTab] = useState('Tasks');
+  const [showViews, setShowViews] = useState(true);
   const allProjects = data.projects.filter((p) => !isArchived(p));
   const [view, setView] = useState('All Projects');
   const [q, setQ] = useState('');
@@ -1203,7 +1207,22 @@ function ProjectTracker({ data, setTab, loadData, setNotice, setError, can, prof
   const projects = allProjects.filter((p) => {
     const st = projStatus(p);
     const overdue = p.data?.end_date && st !== 'Completed' && new Date(p.data.end_date) < new Date(new Date().toDateString());
-    const viewOk = view === 'All Projects' ? true
+    const phaseViews = { 'Sales Phase': 'Sales', 'Design Phase': 'Design', 'Technical Design Phase': 'Technical Design', 'Procurement Phase': 'Procurement', 'Production Phase': 'Production', 'Execution Phase': 'Execution', 'Handover Phase': 'Delivered' };
+    const stageOfProject = (() => {
+      if (['Completed', 'Invoiced'].includes(st) || projProgress(p) >= 100) return 'Delivered';
+      const tasks = p.data?.tasks || [];
+      let current = 'Sales';
+      PHASES.forEach(([name, groups]) => {
+        const pt = tasks.filter((t) => groups.includes(t.group));
+        const done = pt.filter((t) => t.done || t.status === 'Completed').length;
+        const completed = p.data?.phases?.[name]?.status === 'Completed' || (pt.length && done === pt.length);
+        if (!completed && current === 'Sales') current = name.replace(' Phase', '').replace('Post Installation & Handover', 'Execution');
+        if (done > 0 && !completed) current = name.replace(' Phase', '').replace('Post Installation & Handover', 'Execution');
+      });
+      return current;
+    })();
+    const viewOk = phaseViews[view] ? stageOfProject === phaseViews[view]
+      : view === 'All Projects' ? true
       : view === 'In Progress' ? ['In Progress', 'On Track', 'In Review'].includes(st)
       : view === 'Completed' ? ['Completed', 'Invoiced'].includes(st)
       : view === 'Delayed / Overdue' ? st === 'Delayed' || overdue
@@ -1244,20 +1263,38 @@ function ProjectTracker({ data, setTab, loadData, setNotice, setError, can, prof
     if (diff > 0) return <>{label} <span style={{ color: '#00c853', fontWeight: 700 }}>({diff} days to go)</span></>;
     return <>{label} <span style={{ color: '#ff9800', fontWeight: 700 }}>(Due today)</span></>;
   };
+  const detail = allProjects.find((p) => p.id === detailId);
+  if (detail) return (<>
+    <button className="btn" style={{ marginBottom: 12 }} onClick={() => setDetailId(null)}>← Back to Project Tracker</button>
+    <div className="banner"><small style={{ letterSpacing: 2 }}>PROJECT TRACKER</small>
+      <h1>{detail.client_name || 'Client'}</h1>
+      <span className="chip">{detail.quotation_no}</span><span className="chip">{projStatus(detail)}</span>
+      <span className="chip">{projProgress(detail)}% completed</span></div>
+    <div className="row" style={{ margin: '14px 0' }}>
+      {['Tasks', 'Phases', 'Issues'].map((t) => <button key={t} className={'btn' + (detailTab === t ? ' primary' : '')}
+        style={{ borderRadius: 99, padding: '10px 22px' }} onClick={() => setDetailTab(t)}>{t}</button>)}
+    </div>
+    {detailTab === 'Tasks' && <Tasks key={'t' + detail.id} {...props} initialProjectId={detail.id} onBack={() => setDetailId(null)} />}
+    {detailTab === 'Phases' && <Phases key={'p' + detail.id} {...props} initialProjectId={detail.id} onBack={() => setDetailId(null)} />}
+    {detailTab === 'Issues' && <Issues key={'i' + detail.id} {...props} initialProjectId={detail.id} onBack={() => setDetailId(null)} />}
+  </>);
   return (<>
     <div className="banner"><small style={{ letterSpacing: 2 }}>PROJECT TRACKER</small>
       <h1>Project Tracker</h1>
       <p>Tasks, phases and issues update here automatically when your team completes work.</p>
       <span className="chip">{projects.length} of {allProjects.length} projects</span></div>
     <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-      <div className="card" style={{ width: 240, flexShrink: 0, padding: 14 }}>
-        <small className="muted" style={{ letterSpacing: 1 }}>⌄ PREDEFINED VIEWS</small>
-        {['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month'].map((v) => (
+      <div className="card" style={{ width: showViews ? 240 : 64, flexShrink: 0, padding: 14 }}>
+        <button className="btn" aria-label="Views menu" onClick={() => setShowViews(!showViews)}
+          style={{ fontSize: 20, padding: '6px 12px', marginBottom: 8 }}>☰</button>
+        {showViews && <><small className="muted" style={{ letterSpacing: 1, display: 'block' }}>PREDEFINED VIEWS</small>
+        {['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month',
+          'Sales Phase', 'Design Phase', 'Technical Design Phase', 'Procurement Phase', 'Production Phase', 'Execution Phase', 'Handover Phase'].map((v) => (
           <button key={v} onClick={() => setView(v)}
             style={{ display: 'block', width: '100%', textAlign: 'left', padding: '11px 12px', marginTop: 6, borderRadius: 10, border: 0, cursor: 'pointer',
               background: view === v ? 'rgba(233,30,99,.22)' : 'transparent', color: 'inherit', fontWeight: view === v ? 800 : 500 }}>
             {v}</button>))}
-        <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginTop: 14 }} />
+        <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginTop: 14 }} /></>}
       </div>
       <div style={{ flex: 1, minWidth: 320 }}>
     <div className="card" style={{ marginBottom: 14 }}>
@@ -1300,9 +1337,10 @@ function ProjectTracker({ data, setTab, loadData, setNotice, setError, can, prof
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>
                 <input type="checkbox" checked={selected.includes(p.id)} style={{ width: 18, height: 18 }}
                   onChange={(e) => setSelected(e.target.checked ? [...selected, p.id] : selected.filter((x) => x !== p.id))} /></td>
-              <td className="clickable" onClick={() => { sessionStorage.setItem('selectedProjectId', p.id); setTab('tasks'); }}
+              <td className="clickable" onClick={() => { setDetailTab('Tasks'); setDetailId(p.id); }}
                 style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{p.quotation_no || '—'}</td>
-              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}><b>{p.client_name || 'Client'}</b></td>
+              <td className="clickable" onClick={() => { setDetailTab('Tasks'); setDetailId(p.id); }}
+                style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}><b>{p.client_name || 'Client'}</b></td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{projProgress(p)}%</td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
                 <span style={{ background: '#7c4dff', color: '#fff', borderRadius: '50%', width: 26, height: 26, display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 800, marginRight: 7 }}>{initials || '—'}</span>
