@@ -21,7 +21,7 @@ export function downloadQuotationPdf(p) {
   // ---------- Luxury cover ----------
   doc.setFillColor(43, 39, 34); doc.rect(0, 0, 210, 297, 'F');
   // 2D floor-plan + 3D home watermark (light gold, behind text)
-  doc.setDrawColor(138, 112, 66); doc.setLineWidth(0.55);
+  doc.setDrawColor(84, 72, 52); doc.setLineWidth(0.4);
   // 2D plan left-bottom
   doc.rect(18, 196, 52, 62); doc.line(18, 224, 48, 224); doc.line(48, 196, 48, 240); doc.line(48, 240, 70, 240);
   doc.rect(24, 202, 18, 14); doc.circle(58, 210, 7); doc.line(24, 248, 42, 248); doc.line(24, 252, 42, 252);
@@ -37,14 +37,6 @@ export function downloadQuotationPdf(p) {
   // 3D cube left-top
   doc.rect(22, 42, 30, 30); doc.rect(32, 32, 30, 30);
   doc.line(22, 42, 32, 32); doc.line(52, 42, 62, 32); doc.line(52, 72, 62, 62); doc.line(22, 72, 32, 62);
-  // extra watermark: centre floor plan, grid, dimension lines
-  doc.setDrawColor(104, 86, 54); doc.setLineWidth(0.4);
-  doc.rect(66, 118, 78, 104); doc.line(66, 156, 104, 156); doc.line(104, 118, 104, 188); doc.line(104, 188, 144, 188);
-  doc.rect(74, 126, 22, 20); doc.circle(124, 138, 10); doc.rect(74, 196, 22, 16); doc.rect(114, 196, 22, 16);
-  for (let gx = 20; gx <= 190; gx += 17) doc.line(gx, 14, gx, 30);
-  for (let gy = 240; gy <= 282; gy += 14) doc.line(14, gy, 34, gy);
-  doc.line(66, 230, 144, 230); doc.line(66, 226, 66, 234); doc.line(144, 226, 144, 234);
-  doc.line(156, 118, 156, 222); doc.line(152, 118, 160, 118); doc.line(152, 222, 160, 222);
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.rect(10, 10, 190, 277);
   doc.setLineWidth(0.25); doc.rect(13, 13, 184, 271);
   // Luxury logo (gold JI in a circle, living room + house drawing),
