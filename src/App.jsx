@@ -55,7 +55,7 @@ const DEPARTMENTS = ['Admin', 'Sales Department', 'Design Department', 'Technica
   'Procurement Department', 'Production Department', 'Execution Department', 'Team Head'];
 
 const TABS = [
-  ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['quotation', 'Quotation', '✎'],
+  ['dashboard', 'Dashboard', '▦'], ['savedProjects', 'Projects', '▤'], ['tracker', 'Project Tracker', '◎'], ['quotation', 'Quotation', '✎'],
   ['documents', 'Documents', '🗂'], ['technical', 'Technical Design', '✎'], ['purchase', 'Procurement', '🧾'], ['procurement', 'Store Management', '🛒'],
   ['tasks', 'Tasks', '✓'], ['phases', 'Phases', '◔'], ['issues', 'Issues', '⚠'], ['payments', 'Payments', '₹'], ['rateLibrary', 'My Rate Library', '☰'], ['team', 'Team', '👥'],
 ];
@@ -170,7 +170,7 @@ function TeamApp() {
     if (isAdmin) return true;
     if (perms.tabs && Object.prototype.hasOwnProperty.call(perms.tabs, t)) return Boolean(perms.tabs[t]);
     if (t === 'team') return Boolean(perms.actions?.manageTeam);
-    if (t === 'tasks' || t === 'phases' || t === 'issues') return Boolean(perms.tabs?.savedProjects);
+    if (t === 'tasks' || t === 'phases' || t === 'issues' || t === 'tracker') return Boolean(perms.tabs?.savedProjects);
     if (t === 'documents' || t === 'technical') return Boolean(perms.tabs?.design || perms.tabs?.bom);
     return Boolean(perms.tabs?.[t]);
   };
@@ -698,6 +698,7 @@ function TeamApp() {
             <p className="muted">Please wait a moment</p></div></div> : <>
           {activeTab === 'dashboard' && <Dashboard {...ctx} />}
           {activeTab === 'savedProjects' && <SavedProjects {...ctx} />}
+          {activeTab === 'tracker' && <ProjectTracker {...ctx} />}
           {activeTab === 'quotation' && <Quotation {...ctx} />}
           {activeTab === 'documents' && <Folders kind="documents" {...ctx} />}
           {activeTab === 'technical' && <TechnicalDesign {...ctx} />}
@@ -1187,6 +1188,77 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
       </div>))}
       {canEdit && <div className="issue-row"><span /><button className="add-task" onClick={addIssue}>+ Add Issue</button><span /><span /><span /><span /><span /><span /><span /></div>}
       <datalist id="issue-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
+    </div>
+  </>);
+}
+
+
+function ProjectTracker({ data, setTab }) {
+  const projects = data.projects.filter((p) => !isArchived(p));
+  const bar = (done, total) => {
+    const pct = total ? Math.round((done / total) * 100) : 0;
+    return (<span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
+      <b>{done}</b>
+      <span style={{ width: 64, height: 16, background: 'rgba(255,255,255,.14)', borderRadius: 3, position: 'relative', overflow: 'hidden', display: 'inline-block' }}>
+        <span style={{ position: 'absolute', inset: 0, width: pct + '%', background: '#66bb6a' }} />
+        <span style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', fontSize: 11, fontWeight: 800, color: '#fff' }}>{pct} %</span>
+      </span>
+      <span className="muted">{total - done}</span></span>);
+  };
+  const dateCell = (value, isEnd, done) => {
+    if (!value) return '—';
+    const d = new Date(value + 'T00:00:00');
+    const label = d.toLocaleDateString('en-GB');
+    if (!isEnd || done) return label;
+    const diff = Math.round((d - new Date(new Date().toDateString())) / 86400000);
+    if (diff < 0) return <>{label} <span style={{ color: '#ff5252', fontWeight: 700 }}>({-diff} days ago)</span></>;
+    if (diff > 0) return <>{label} <span style={{ color: '#00c853', fontWeight: 700 }}>({diff} days to go)</span></>;
+    return <>{label} <span style={{ color: '#ff9800', fontWeight: 700 }}>(Due today)</span></>;
+  };
+  return (<>
+    <div className="banner"><small style={{ letterSpacing: 2 }}>PROJECT TRACKER</small>
+      <h1>Project Tracker</h1>
+      <p>Tasks, phases and issues update here automatically when your team completes work.</p>
+      <span className="chip">{projects.length} projects</span></div>
+    <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+      <table className="proj-table-el" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1180 }}>
+        <thead><tr style={{ textAlign: 'left' }}>
+          {['ID', 'Project Name', '%', 'Owner', 'Status', 'Tasks', 'Phases', 'Issues', 'Start Date', 'End Date'].map((h) =>
+            <th key={h} style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{h}</th>)}
+        </tr></thead>
+        <tbody>
+          {projects.map((p) => {
+            const tasks = p.data?.tasks || [];
+            const taskDone = tasks.filter((t) => t.done || t.status === 'Completed').length;
+            const phaseDone = PHASES.filter(([name, groups]) => {
+              if (['Completed', 'Invoiced'].includes(projStatus(p)) || projProgress(p) >= 100) return true;
+              if (p.data?.phases?.[name]?.status === 'Completed') return true;
+              const pt = tasks.filter((t) => groups.includes(t.group));
+              return pt.length > 0 && pt.every((t) => t.done || t.status === 'Completed');
+            }).length;
+            const issues = p.data?.issues || [];
+            const issueDone = issues.filter((i) => ['Completed', 'Cancelled'].includes(i.status)).length;
+            const owner = p.data?.owner || '—';
+            const initials = owner.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase();
+            return (<tr key={p.id} className="clickable" style={{ borderLeft: '3px solid #ff9800' }}
+              onClick={() => { sessionStorage.setItem('selectedProjectId', p.id); setTab('tasks'); }}>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{p.quotation_no || '—'}</td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}><b>{p.client_name || 'Client'}</b></td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{projProgress(p)}%</td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
+                <span style={{ background: '#7c4dff', color: '#fff', borderRadius: '50%', width: 26, height: 26, display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 800, marginRight: 7 }}>{initials || '—'}</span>{owner}</td>
+              <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
+                <span style={{ display: 'block', textAlign: 'center', padding: '9px 10px', borderRadius: 4, fontWeight: 700, color: '#111', background: STATUS_COLORS[projStatus(p)] || '#b8c4ce', whiteSpace: 'nowrap' }}>{projStatus(p)}</span></td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{bar(taskDone, tasks.length)}</td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{bar(phaseDone, PHASES.length)}</td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{issues.length ? bar(issueDone, issues.length) : <span className="chip" style={{ margin: 0 }}>No Issues</span>}</td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{dateCell(p.data?.start_date, false, false)}</td>
+              <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>{dateCell(p.data?.end_date, true, projStatus(p) === 'Completed')}</td>
+            </tr>);
+          })}
+        </tbody>
+      </table>
+      {projects.length === 0 && <p className="muted" style={{ padding: 18 }}>No projects yet.</p>}
     </div>
   </>);
 }
@@ -2331,7 +2403,7 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
   </>);
 }
 
-const TAB_LABELS = { dashboard: 'Dashboard', savedProjects: 'Projects', quotation: 'Quotation', documents: 'Documents',
+const TAB_LABELS = { dashboard: 'Dashboard', savedProjects: 'Projects', tracker: 'Project Tracker', quotation: 'Quotation', documents: 'Documents',
   technical: 'Technical Design', procurement: 'Store Management', purchase: 'Procurement', payments: 'Payments', tasks: 'Tasks', phases: 'Phases', issues: 'Issues',
   rateLibrary: 'My Rate Library', team: 'Team' };
 const ACTION_LABELS = { viewQuotation: 'View quotation', editQuotation: 'Edit quotation', createClientLink: 'Create client link',
