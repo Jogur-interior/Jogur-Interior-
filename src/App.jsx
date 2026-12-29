@@ -2273,16 +2273,23 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
         </div>
       </div>)}
     {filesHere.length === 0 ? <div className="card"><p className="muted">No files here yet.</p></div> :
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{filesHere.map((f) => (
-        <div className="card" key={f.id}>
-          <span className="pill pink">{f.file_type || detectFileType(f.name)}</span>
-          <h3 style={{ wordBreak: 'break-word', marginTop: 10 }}>{f.name}</h3>
-          <p className="muted">{fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}</p>
-          <div className="row">
-            {can('download') && <button className="btn primary" onClick={() => openFile(f)}>👁 Preview</button>}
-            {can('download') && <button className="btn gold" onClick={() => downloadFile(f)}>⬇ Download</button>}
-            {can('delete') && <button className="btn danger" onClick={() => deleteFile(f)}>Delete</button>}
-          </div></div>))}</div>}
+      <div className="proj-table">
+        <div className="doc-row proj-head"><span>Name</span><span>Size · Date</span><span></span></div>
+        {filesHere.map((f) => (
+          <div className="doc-row clickable" key={f.id} onClick={() => can('download') && openFile(f)}>
+            <span><span className="pill pink" style={{ marginRight: 8 }}>{f.file_type || detectFileType(f.name)}</span>
+              <b style={{ wordBreak: 'break-word' }}>{f.name}</b>
+              {/-FINAL\.pdf$/i.test(f.name || '') && <span style={{ marginLeft: 8, color: '#66bb6a', fontWeight: 800 }}>✅ FINAL</span>}</span>
+            <span className="muted">{fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}</span>
+            <span onClick={(e) => e.stopPropagation()}>
+              <CardMenu items={[
+                can('download') && { label: '👁 Preview', onClick: () => openFile(f) },
+                can('download') && { label: '⬇ Download', onClick: () => downloadFile(f) },
+                can('delete') && { label: 'Delete', danger: true, onClick: () => deleteFile(f) },
+              ]} />
+            </span>
+          </div>))}
+      </div>}
 
   </>);
 }
