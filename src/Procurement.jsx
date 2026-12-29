@@ -11,8 +11,8 @@ const SUBS = ['Dashboard', 'All Items', 'Material Issuance', 'Stock Movements', 
 const inr = (n) => '₹' + (Number(n) || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 
 export function Procurement({ data, loadData, setNotice, setError, isAdmin, profile, setTab }) {
-  const [sub, setSubState] = useState(() => { try { return localStorage.getItem('ji-store-sub') || 'Dashboard'; } catch { return 'Dashboard'; } });
-  const setSub = (v) => { setSubState(v); try { localStorage.setItem('ji-store-sub', v); } catch { /* ignore */ } };
+  const [sub, setSubState] = useState(() => { try { return sessionStorage.getItem('ji-store-sub') || 'Dashboard'; } catch { return 'Dashboard'; } });
+  const setSub = (v) => { setSubState(v); try { sessionStorage.setItem('ji-store-sub', v); } catch { /* ignore */ } };
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [moveFilter, setMoveFilter] = useState('All');
@@ -679,8 +679,8 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
 }
 
 export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdmin, profile, setTab }) {
-  const [sub, setSubState] = useState(() => { try { return localStorage.getItem('ji-purchase-sub') || 'Dashboard'; } catch { return 'Dashboard'; } });
-  const setSub = (v) => { setSubState(v); try { localStorage.setItem('ji-purchase-sub', v); } catch { /* ignore */ } };
+  const [sub, setSubState] = useState(() => { try { return sessionStorage.getItem('ji-purchase-sub') || 'Dashboard'; } catch { return 'Dashboard'; } });
+  const setSub = (v) => { setSubState(v); try { sessionStorage.setItem('ji-purchase-sub', v); } catch { /* ignore */ } };
   const [overrides, setOverrides] = useState({});
   const [rfqForm, setRfqForm] = useState({ title: '', vendor: '', items: '', requiredDate: '', status: 'Draft' });
   const [poForm, setPoForm] = useState({ vendor: '', items: '', amount: '', expectedDate: '', status: 'Draft' });

@@ -326,8 +326,8 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const rate = decided ? Math.round((approved.length / decided) * 100) : 0;
   const isMine = (r) => [r.assignee, r.created_by, r.proj.data?.owner].some((x) => x && (x === actor || x === profile?.email));
 
-  const [sub, setSubState] = useState(() => { try { return localStorage.getItem('ji-technical-sub') || 'dashboard'; } catch { return 'dashboard'; } });
-  const setSub = (v) => { setSubState(v); try { localStorage.setItem('ji-technical-sub', v); } catch { /* ignore */ } };
+  const [sub, setSubState] = useState(() => { try { return sessionStorage.getItem('ji-technical-sub') || 'dashboard'; } catch { return 'dashboard'; } });
+  const setSub = (v) => { setSubState(v); try { sessionStorage.setItem('ji-technical-sub', v); } catch { /* ignore */ } };
   const [masterSub, setMasterSub] = useState('Categories');
   const [catOverride, setCatOverride] = useState(null);
   const [catModal, setCatModal] = useState(null); // {mode:'add'|'edit', originalCode}
