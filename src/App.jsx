@@ -1224,8 +1224,6 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <div className="spread" style={{ flexWrap: 'wrap', gap: 12 }}>
         <span style={{ letterSpacing: 2, fontSize: 13 }}>PROJECTS · {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</span>
         <span className="row">
-          {isAdmin && <button className="btn gold" style={{ borderRadius: 99 }}
-            onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active projects' : `📦 Archived (${archived.length})`}</button>}
           <button className="btn" style={{ borderRadius: 99 }}
             onClick={() => setTab('payments')}>Cost report</button>
         </span>
@@ -1297,7 +1295,8 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <p className="muted" style={{ marginBottom: 0 }}>Not on the journey: {cancelled} cancelled, {onHold} on hold.</p>
     </div>
 
-    <h2 style={{ marginBottom: 4 }}>{showArchived ? 'Archived projects' : 'All projects'}</h2>
+    <div className="spread"><h2 style={{ marginBottom: 4 }}>{showArchived ? 'Archived projects' : 'All projects'}</h2>
+      {showArchived && <button className="btn" onClick={() => { setShowArchived(false); sessionStorage.removeItem('showArchivedProjects'); }}>Show active projects</button>}</div>
     <p className="muted" style={{ marginTop: 0 }}>Search, filter and open a project for its records and team. Archive is only in this Projects tab{isAdmin ? '' : ' and only Admin can archive'} — archived project will hide from all tabs.</p>
     <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
       <input placeholder="Search by name, quotation no, or status" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 2, minWidth: 240 }} />
