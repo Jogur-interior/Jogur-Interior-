@@ -1148,6 +1148,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   const [startTo, setStartTo] = useState('');
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState(1);
+  const [showMoreStatus, setShowMoreStatus] = useState(false);
   const active = data.projects.filter((p) => !isArchived(p));
   const archived = data.projects.filter((p) => isArchived(p));
   const visible = isAdmin && showArchived ? archived : active;
@@ -1315,12 +1316,44 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       {(q || statusFilter !== 'All statuses' || endFilter !== 'Any end date' || typeFilter !== 'All projects' || startFrom || startTo) &&
         <button className="btn" onClick={() => { setQ(''); setStatusFilter('All statuses'); setEndFilter('Any end date'); setTypeFilter('All projects'); setStartFrom(''); setStartTo(''); }}>Clear all ✕</button>}
     </div>
-    <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
+    <div className="row" style={{ marginBottom: 14, flexWrap: 'wrap', position: 'relative' }}>
       <b>{list.length} of {visible.length} projects</b>
+      <span className="muted">|</span>
       <span className="muted">Quick status:</span>
-      {PROJECT_STATUSES.map((x) => { const count = visible.filter((p) => statusOf(p) === x).length; if (!count) return null; return (
-        <button key={x} className="chip" style={{ cursor: 'pointer', border: statusFilter === x ? '2px solid #e91e63' : '1px solid var(--border)' }}
-          onClick={() => setStatusFilter(statusFilter === x ? 'All statuses' : x)}>● {x} <b>{count}</b></button>); })}
+      {(() => {
+        const withCounts = PROJECT_STATUSES.map((x) => [x, visible.filter((p) => statusOf(p) === x).length]).filter(([, c]) => c > 0);
+        const first = withCounts.slice(0, 7);
+        const more = withCounts.slice(7);
+        const dot = (x) => x === 'Completed' || x === 'Invoiced' ? '#00c896' : x === 'Cancelled' ? '#e91e63' : '#f44336';
+        const chip = ([x, count]) => (
+          <button key={x} className="chip" style={{ cursor: 'pointer', margin: 0, border: statusFilter === x ? '2px solid #e91e63' : '1px solid var(--border)' }}
+            onClick={() => { setStatusFilter(statusFilter === x ? 'All statuses' : x); setShowMoreStatus(false); }}>
+            <span style={{ color: dot(x) }}>●</span> {x} <b style={{ marginLeft: 6 }}>{count}</b>
+          </button>);
+        return (<>
+          {first.map(chip)}
+          {more.length > 0 && (
+            <span style={{ position: 'relative' }}>
+              <button className="chip" style={{ cursor: 'pointer', margin: 0 }} onClick={() => setShowMoreStatus(!showMoreStatus)}>
+                +{more.length} more ⌄
+              </button>
+              {showMoreStatus && (<>
+                <span style={{ position: 'fixed', inset: 0, zIndex: 60 }} onClick={() => setShowMoreStatus(false)} />
+                <span style={{ position: 'absolute', right: 0, top: 'calc(100% + 8px)', zIndex: 61, minWidth: 230,
+                  background: 'var(--card, #1d1d1d)', border: '1px solid var(--border)', borderRadius: 14,
+                  boxShadow: '0 24px 60px rgba(0,0,0,.5)', padding: 8, display: 'block' }}>
+                  {more.map(([x, count]) => (
+                    <button key={x} onClick={() => { setStatusFilter(statusFilter === x ? 'All statuses' : x); setShowMoreStatus(false); }}
+                      style={{ display: 'flex', justifyContent: 'space-between', width: '100%', padding: '11px 12px',
+                        background: statusFilter === x ? 'rgba(233,30,99,.16)' : 'transparent', border: 'none',
+                        color: 'var(--text)', borderRadius: 10, cursor: 'pointer', fontSize: 15 }}>
+                      <span><span style={{ color: dot(x) }}>●</span>&nbsp; {x}</span><b>{count}</b>
+                    </button>))}
+                </span>
+              </>)}
+            </span>)}
+        </>);
+      })()}
     </div>
     <datalist id="owner-names">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
     <div className="card" style={{ overflowX: 'auto', padding: 0 }}>
