@@ -21,7 +21,7 @@ const nextQuotationNo = (projects) => {
   });
   return `JI-${year}-${String(Math.max(0, ...nums) + 1).padStart(3, '0')}`;
 };
-const DOC_FOLDERS = ['Sales to Designs', 'Design to Technical Designs', 'Technical Designs to Production', 'Technical Designs to Procurement', 'Technical Designs to Execution', 'Production to Execution', 'Execution to Client Handover'];
+const DOC_FOLDERS = ['Quotation Revisions', 'Sales to Designs', 'Design to Technical Designs', 'Technical Designs to Production', 'Technical Designs to Procurement', 'Technical Designs to Execution', 'Production to Execution', 'Execution to Client Handover'];
 const projProgress = (proj) => Math.min(100, Math.max(0, Number(proj?.data?.progress) || 0));
 async function updateProjectField(proj, patch, setNotice, setError, loadData) {
   const actor = window.__actor || 'Team member';
