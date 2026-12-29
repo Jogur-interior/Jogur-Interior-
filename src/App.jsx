@@ -1249,12 +1249,18 @@ function ProjectTracker({ data, setTab, loadData, setNotice, setError, can, prof
       <h1>Project Tracker</h1>
       <p>Tasks, phases and issues update here automatically when your team completes work.</p>
       <span className="chip">{projects.length} of {allProjects.length} projects</span></div>
-    <div className="card" style={{ marginBottom: 14 }}>
-      <div className="row" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <ViewMenu label="All Projects" value={view} onChange={setView}
-          views={['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month']} />
-        <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+      <div className="card" style={{ width: 240, flexShrink: 0, padding: 14 }}>
+        <small className="muted" style={{ letterSpacing: 1 }}>⌄ PREDEFINED VIEWS</small>
+        {['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month'].map((v) => (
+          <button key={v} onClick={() => setView(v)}
+            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '11px 12px', marginTop: 6, borderRadius: 10, border: 0, cursor: 'pointer',
+              background: view === v ? 'rgba(233,30,99,.22)' : 'transparent', color: 'inherit', fontWeight: view === v ? 800 : 500 }}>
+            {v}</button>))}
+        <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginTop: 14 }} />
       </div>
+      <div style={{ flex: 1, minWidth: 320 }}>
+    <div className="card" style={{ marginBottom: 14 }}>
       {can('editQuotation') && <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
         <b>Change owner:</b>
         <select value={bulkOwner} onChange={(e) => setBulkOwner(e.target.value)} style={{ minWidth: 200 }}>
@@ -1317,6 +1323,8 @@ function ProjectTracker({ data, setTab, loadData, setNotice, setError, can, prof
         </tbody>
       </table>
       {projects.length === 0 && <p className="muted" style={{ padding: 18 }}>No projects yet.</p>}
+    </div>
+      </div>
     </div>
   </>);
 }
