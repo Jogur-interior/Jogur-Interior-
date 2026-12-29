@@ -1288,7 +1288,8 @@ function ProjectTracker(props) {
         <button onClick={() => setShowViews(!showViews)}
           style={{ background: 'transparent', border: 0, color: '#ff5252', fontSize: 17, fontWeight: 800, cursor: 'pointer', padding: '8px 4px' }}>
           {view} <span style={{ fontSize: 13 }}>⌄</span></button>
-        {showViews && <div style={{ position: 'absolute', top: '100%', left: 0, zIndex: 80, width: 260, maxHeight: 460, overflowY: 'auto',
+        {showViews && <><div style={{ position: 'fixed', inset: 0, zIndex: 79 }} onClick={() => setShowViews(false)} />
+        <div style={{ position: 'absolute', top: '100%', left: 0, zIndex: 80, width: 260, maxHeight: 460, overflowY: 'auto',
           background: 'var(--card, #1d1d1d)', border: '1px solid var(--border)', borderRadius: 12, padding: 12, boxShadow: '0 24px 60px rgba(0,0,0,.65)' }}>
           <small className="muted" style={{ letterSpacing: 1 }}>⌄ PREDEFINED VIEWS</small>
           {['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month',
@@ -1297,7 +1298,7 @@ function ProjectTracker(props) {
               style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', marginTop: 4, borderRadius: 8, border: 0, cursor: 'pointer',
                 background: view === v ? 'rgba(233,30,99,.22)' : 'transparent', color: 'inherit', fontWeight: view === v ? 800 : 500 }}>
               {v}</button>))}
-        </div>}
+        </div></>}
       </div>
       <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
     </div>
