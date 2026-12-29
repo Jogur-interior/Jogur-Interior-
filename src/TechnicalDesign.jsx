@@ -1291,6 +1291,19 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
           </div>
         </div>
 
+        {editorProj && (() => {
+          const folder = (data.folders || []).find((f) => f.project_id === editorProj.id);
+          const finalFile = folder ? (data.files || []).find((f) => f.folder_id === folder.id && /-FINAL\.pdf$/i.test(f.name || '')) : null;
+          return (<div className="card" style={{ marginTop: 18, border: '1px solid #2e7d32', background: 'rgba(46,125,50,.10)' }}>
+            <b>✅ Final Quotation</b>
+            <p style={{ margin: '8px 0 0' }}>
+              {finalFile ? finalFile.name : `${editorProj.quotation_no || ''} — ${editorProj.client_name || ''}`}
+              {'  •  '}₹{Number(editorProj.grand_total || 0).toLocaleString('en-IN')}
+            </p>
+            <small className="muted">Make this BOM as per this final quotation only. Old revisions are in Documents → Quotation Revisions.</small>
+          </div>);
+        })()}
+
         <label style={{ marginTop: 20 }}>BOM type *</label>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: 12 }}>
           {TYPES.map(([t, desc]) => (
