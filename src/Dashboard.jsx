@@ -91,7 +91,6 @@ export function Dashboard({ data, profile, canTab, setTab }) {
         <div className="card" key={p.id}><h3>{p.client_name || 'Client'}</h3>
           <p className="muted">{p.project_type} · {p.quotation_no}<br />{fmtDate(p.updated_at)}</p>
           <p className="big" style={{ fontSize: 22 }}>{inr(p.grand_total)}</p>
-          {canTab('quotation') && <button className="btn" onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>Open</button>}
         </div>))}</div>}
 
     {(() => {
