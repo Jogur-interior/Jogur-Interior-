@@ -126,9 +126,9 @@ function TeamApp() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authErr, setAuthErr] = useState('');
-  const [tab, setTabState] = useState('dashboard');
+  const [tab, setTabState] = useState(() => { try { return localStorage.getItem('ji-active-tab') || 'dashboard'; } catch { return 'dashboard'; } });
   const [tabNonce, setTabNonce] = useState(0);
-  const setTab = (t) => { setTabNonce((n) => n + 1); setTabState(t); };
+  const setTab = (t) => { setTabNonce((n) => n + 1); setTabState(t); try { localStorage.setItem('ji-active-tab', t); } catch { /* ignore */ } };
   const [data, setData] = useState({ projects: [], folders: [], subfolders: [], files: [], boms: [], payments: [], accounts: [], rates: STARTER_RATES, profiles: [] });
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
