@@ -1920,9 +1920,28 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         const proj = (data.projects || []).find((x) => x.id === openId);
         if (proj) await supabase.from('projects').update({ data: { ...proj.data, final_quotation_manual: checked } }).eq('id', openId);
         if (checked && latestRev) {
-          await supabase.from('folder_files').update({ name: latestRev.name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', latestRev.id);
-          setNotice('Marked as Final Quotation ✅');
-        } else setNotice('Final Quotation mark removed.');
+          const finalName = latestRev.name.replace(/(-FINAL)?\.pdf$/i, '-FINAL.pdf');
+          await supabase.from('folder_files').update({ name: finalName }).eq('id', latestRev.id);
+          let sales = (data.subfolders || []).find((x) => x.folder_id === folder.id && x.name === 'Sales to Designs');
+          if (!sales) {
+            const si = await supabase.from('subfolders').insert({ folder_id: folder.id, kind: 'design', name: 'Sales to Designs' }).select().single();
+            sales = si.data;
+          }
+          const existingSales = (data.files || []).find((f) => f.folder_id === folder.id && f.subfolder_id === sales?.id && /Quotation-R\d+-FINAL\.pdf$/i.test(f.name || ''));
+          if (existingSales) {
+            await supabase.from('folder_files').update({ name: finalName, storage_path: latestRev.storage_path, size_bytes: latestRev.size_bytes }).eq('id', existingSales.id);
+          } else {
+            await supabase.from('folder_files').insert({
+              folder_id: folder.id, subfolder_id: sales?.id || null, kind: 'design', name: finalName,
+              storage_path: latestRev.storage_path, size_bytes: latestRev.size_bytes, file_type: 'pdf',
+            });
+          }
+          setNotice('Final Quotation saved in Documents → Sales to Designs ✅');
+        } else {
+          const sales = (data.subfolders || []).find((x) => x.folder_id === folder.id && x.name === 'Sales to Designs');
+          if (sales) await supabase.from('folder_files').delete().eq('folder_id', folder.id).eq('subfolder_id', sales.id).like('name', '%Quotation-R%-FINAL.pdf');
+          setNotice('Final Quotation mark removed.');
+        }
         loadData();
       };
       return (<div style={{ margin: '0 0 10px', display: 'flex', justifyContent: 'flex-end' }}>
