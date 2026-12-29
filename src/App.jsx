@@ -1248,6 +1248,20 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
     const folder = (data.folders || []).find((f) => (f.name || '').toLowerCase() === (detail.client_name || '').toLowerCase());
     const subs = folder ? (data.subfolders || []).filter((x) => x.folder_id === folder.id) : [];
     const files = folder ? (data.files || []).filter((x) => x.folder_id === folder.id) : [];
+    const docChips = [...DOC_FOLDERS, ...new Set(subs.map((x) => x.name).filter((n) => !DOC_FOLDERS.includes(n)))]
+      .map((name) => {
+        const ids = subs.filter((x) => x.name === name).map((x) => x.id);
+        return `${name} (${files.filter((f) => ids.includes(f.subfolder_id)).length})`;
+      });
+    const phaseStatus = ([name, groups]) => {
+      if (['Completed', 'Invoiced'].includes(statusOf(detail)) || projProgress(detail) >= 100) return 'Completed';
+      const pt = tasks.filter((t) => groups.includes(t.group));
+      const done = pt.filter((t) => t.done || t.status === 'Completed').length;
+      if (pt.length && done === pt.length) return 'Completed';
+      const manual = detail.data?.phases?.[name]?.status;
+      if (manual && manual !== 'To be taken') return manual;
+      return done > 0 ? 'In Progress' : 'To be taken';
+    };
     const tasks = detail.data?.tasks || [];
     const issues = detail.data?.issues || [];
     const pay = paymentSummary(data, detail.id, detail.grand_total);
@@ -1325,11 +1339,11 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
           <p className="muted" style={{ marginTop: 2 }}>All documents and records for this project.</p>
           <div style={{ height: 4, background: '#f44336', borderRadius: 4 }} />
           {recordRow('🧾', 'BOMs', boms.length, boms.map((b) => `${b.code || 'BOM'}${b.bom_kind === 'Additional' || b.kind === 'Additional' ? ' · Additional' : ''} · ${b.status || 'Draft'}`), 'technical')}
-          {recordRow('📁', 'Documents', files.length, subs.map((x) => `${x.name} (${files.filter((f) => f.subfolder_id === x.id).length})`), 'documents')}
+          {recordRow('📁', 'Documents', files.length, docChips, 'documents')}
           {files.length > 0 && <div className="row" style={{ flexWrap: 'wrap', marginBottom: 8 }}>{files.slice(0, 20).map((f) => <span className="chip" key={f.id} style={{ margin: 0 }}>📄 {f.name}</span>)}</div>}
           {recordRow('📋', 'Quotation', 1, [`${detail.quotation_no} · ${detail.project_type || ''}`], 'quotation')}
           {recordRow('✓', 'Tasks', tasks.length, [`${tasks.filter((t) => t.done || t.status === 'Completed').length} completed`, `${tasks.filter((t) => !(t.done || t.status === 'Completed')).length} open`], 'tasks')}
-          {recordRow('◐', 'Phases', PHASES.length, PHASES.map(([name]) => `${name.replace(' Phase', '')}: ${detail.data?.phases?.[name]?.status || 'To be taken'}`), 'phases')}
+          {recordRow('◐', 'Phases', PHASES.length, PHASES.map((ph) => `${ph[0].replace(' Phase', '')}: ${phaseStatus(ph)}`), 'phases')}
           {recordRow('⚠', 'Issues', issues.length, issues.slice(0, 10).map((x) => x.name || 'Issue'), 'issues')}
           {canTab('payments') && recordRow('₹', 'Payments', (data.payments || []).filter((x) => x.project_id === detail.id).length,
             [`Paid ${inr(pay.paid)}`, `Balance ${inr(pay.balance)}`], 'payments')}
