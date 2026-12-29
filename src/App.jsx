@@ -1905,8 +1905,9 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         } else setNotice('Final Quotation mark removed.');
         loadData();
       };
-      return (<div className="card" style={{ margin: '14px 0', border: '1px solid #2e7d32', background: 'rgba(46,125,50,.12)' }}>
-        <label style={{ display: 'flex', alignItems: 'center', gap: 12, cursor: 'pointer', fontSize: 16 }}>
+      return (<div style={{ margin: '14px 0' }}>
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, cursor: 'pointer', fontSize: 15,
+          border: '1px solid #2e7d32', background: 'rgba(46,125,50,.12)', borderRadius: 99, padding: '10px 16px' }}>
           <input type="checkbox" checked={isFinal} disabled={readOnly || !latestRev}
             onChange={(e) => toggleFinal(e.target.checked)} style={{ width: 22, height: 22 }} />
           <b>Final Quotation</b>
