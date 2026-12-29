@@ -66,11 +66,49 @@ export function Dashboard({ data, profile, canTab, setTab }) {
           <span style={{ float: 'right', color: '#2ecc71', fontSize: 12 }}>{x.right || ''}</span></div>)}
     </div>);
 
+  const adminPerms = [...(data.profiles || [])].filter((x) => x.is_admin)
+    .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))[0]?.permissions || {};
+  const catalogItems = adminPerms.master_items || [];
+  const movements = adminPerms.procurement_movements || [];
+  const stockOf = (item) => movements.filter((m) => m.item_id === item.id || m.item_name === item.name)
+    .reduce((sum, m) => sum + (['Received', 'Returned', 'Adjustment'].includes(m.type) ? Number(m.qty) || 0 : -(Number(m.qty) || 0)), 0);
+  const pendingApprovals = data.projects.flatMap((p) => p.data?.bom_list || [])
+    .filter((b) => ['Pending', 'pending', 'Pending Approval'].includes(b.status) || b.approval?.status === 'pending').length;
+  const outOfStock = catalogItems.filter((i) => stockOf(i) <= 0).length;
+  const lowStock = catalogItems.filter((i) => { const st = stockOf(i); return st > 0 && st <= (Number(i.reorder_level) || 5); }).length;
+  const overdueProjects = data.projects.filter((p) => p.data?.end_date && projStatus(p) !== 'Completed'
+    && new Date(p.data.end_date) < new Date(new Date().toDateString())).length;
+  const critical = outOfStock + overdueProjects;
+  const needsAttention = lowStock + openIssues.length;
+  const toReview = openTasks.filter((t) => t.status === 'In Review').length
+    + data.projects.filter((p) => projStatus(p) === 'In Review').length;
+  const attentionTotal = pendingApprovals + critical + needsAttention + toReview;
+  const pctOf = (n) => attentionTotal ? (n / attentionTotal) * 100 : 0;
+  const donut = attentionTotal
+    ? `conic-gradient(#ff7043 0 ${pctOf(pendingApprovals)}%, #e91e63 ${pctOf(pendingApprovals)}% ${pctOf(pendingApprovals + critical)}%, #ff9800 ${pctOf(pendingApprovals + critical)}% ${pctOf(pendingApprovals + critical + needsAttention)}%, #00bfa5 ${pctOf(pendingApprovals + critical + needsAttention)}% 100%)`
+    : 'conic-gradient(rgba(255,255,255,.25) 0 100%)';
+
   return (<>
     <div className="banner"><small>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</small>
       <h1>{greeting()}, {profile?.full_name?.split(' ')[0] || 'Niranjan'}.</h1>
       <p>Quotations, design files, BOM and payments — synced on laptop and mobile.</p>
-      <span className="chip">Jogur Interior</span><span className="chip">{data.projects.length} projects</span></div>
+      <span className="chip">Jogur Interior</span><span className="chip">{data.projects.length} projects</span>
+      <div className="attention-card" style={{ position: 'absolute', right: 22, top: 22, background: 'rgba(20,16,12,.92)', borderRadius: 18, padding: '16px 20px', display: 'flex', gap: 18, alignItems: 'center', color: '#fff', maxWidth: '92%' }}>
+        <div style={{ width: 104, height: 104, borderRadius: '50%', background: donut, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+          <div style={{ width: 78, height: 78, borderRadius: '50%', background: '#171310', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+            <span><b style={{ fontSize: 30, lineHeight: 1 }}>{attentionTotal}</b><br /><small style={{ letterSpacing: 1 }}>NEED YOU</small></span>
+          </div>
+        </div>
+        <div style={{ fontSize: 15, minWidth: 190 }}>
+          <div style={{ letterSpacing: 2, opacity: .75, marginBottom: 8 }}>ATTENTION</div>
+          <div className="spread" style={{ gap: 24 }}><span><span style={{ color: '#ff7043' }}>■</span> Approvals for you</span><b>{pendingApprovals}</b></div>
+          <div className="spread" style={{ gap: 24 }}><span><span style={{ color: '#e91e63' }}>■</span> Critical</span><b>{critical}</b></div>
+          <div className="spread" style={{ gap: 24 }}><span><span style={{ color: '#ff9800' }}>■</span> Needs attention</span><b>{needsAttention}</b></div>
+          <div className="spread" style={{ gap: 24 }}><span><span style={{ color: '#00bfa5' }}>■</span> To review</span><b>{toReview}</b></div>
+        </div>
+      </div>
+      <p style={{ marginTop: 18, fontWeight: 600 }}>● {pendingApprovals} approvals waiting on you · {outOfStock} items out of stock · {lowStock} items running low</p>
+    </div>
     <div className="grid">
       <div className="card"><span className="muted">Total projects</span><div className="big">{data.projects.length}</div></div>
       <div className="card"><span className="muted">Total quotation value</span><div className="big">{inr(totalValue)}</div></div>

@@ -210,3 +210,5 @@ body{overflow:hidden}
   .sidebar .user-chip>div:last-child{display:block}
   .main{padding:16px 14px 24px}
 }
+
+@media(max-width:900px){.attention-card{position:relative!important;right:auto!important;top:auto!important;margin-top:18px}}
