@@ -531,6 +531,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const [itemFieldSearch, setItemFieldSearch] = useState('');
   const [itemDraftRestored, setItemDraftRestored] = useState(false);
   const [catSearch, setCatSearch] = useState('');
+  const [catPage, setCatPage] = useState(1);
   const [bomCatSearch, setBomCatSearch] = useState('');
   const [bomSelected, setBomSelected] = useState({});
   const [bomAddCategory, setBomAddCategory] = useState('');
@@ -643,6 +644,10 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       if (effectiveSort === 'Rate: High to Low') return (b.rate || 0) - (a.rate || 0);
       return (b.created_at || '').localeCompare(a.created_at || '');
     });
+  const CAT_PAGE_SIZE = 50;
+  const catPageCount = Math.max(1, Math.ceil(visibleItems.length / CAT_PAGE_SIZE));
+  const catPageSafe = Math.min(catPage, catPageCount);
+  const pagedItems = visibleItems.slice((catPageSafe - 1) * CAT_PAGE_SIZE, catPageSafe * CAT_PAGE_SIZE);
   function openItemModal(mode, item) {
     if (!isAdmin) { setError('Only Admin can add, edit or delete catalog items.'); return; }
     if (mode === 'add') {
@@ -1520,7 +1525,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       <div className="row" style={{ alignItems: 'flex-end' }}>
         <span style={{ flex: 2, minWidth: 240 }}><label>Search catalog</label>
           <input placeholder="🔍 Name, SKU, article number, brand, dimensions…" value={catSearch}
-            onChange={(e) => setCatSearch(e.target.value)} /></span>
+            onChange={(e) => { setCatSearch(e.target.value); setCatPage(1); }} /></span>
         <span style={{ flex: 1, minWidth: 150 }}><label>Search in</label>
           <select value={catSearchIn} onChange={(e) => setCatSearchIn(e.target.value)}>
             {['Everything', 'SKU / article number', 'Item name', 'Brand', 'Manufacturer', 'Vendor', 'Description', 'Material type', 'Dimensions', 'HSN code'].map((o) => <option key={o}>{o}</option>)}
@@ -1631,7 +1636,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       </div>}
       <div className="spread" style={{ marginTop: 20, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
         <span>
-          <b>{visibleItems.length} of {catalogItems.length} items</b>
+          <b>{visibleItems.length} of {catalogItems.length} items</b> <span className="muted">· Showing {visibleItems.length ? (catPageSafe - 1) * CAT_PAGE_SIZE + 1 : 0}–{Math.min(visibleItems.length, catPageSafe * CAT_PAGE_SIZE)} · Page {catPageSafe} of {catPageCount}</span>
           {catSearch.trim() && <span className="row" style={{ marginTop: 8 }}>
             <span className="chip" style={{ margin: 0 }}>Search: {catSearch}
               <button style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', marginLeft: 6 }}
@@ -1704,7 +1709,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                       onClick={() => { setCatSearch(''); setCatFilterCategory(''); setCatFilterMaterial(''); setCatFilterBrand(''); }}>
                       Clear filters</button>
                   </span>}</td></tr>
-          : visibleItems.map((item) => <tr key={item.id}>
+          : pagedItems.map((item) => <tr key={item.id}>
               {CATALOG_COLUMNS.filter(([key]) => catCols.includes(key)).map(([key]) => (
                 <td key={key}>{key === 'image' ? '⬡'
                   : key === 'sku' ? <span style={{ color: '#ff5c8a', fontWeight: 600 }}>{item.sku || '-'}</span>
@@ -1736,6 +1741,18 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                   onClick={() => deleteItem(item)}>🗑</button>
               </td></tr>)}
         </tbody></table></div>
+      {visibleItems.length > CAT_PAGE_SIZE && (
+        <div className="spread" style={{ marginTop: 16, flexWrap: 'wrap', gap: 10 }}>
+          <span className="muted">Showing {(catPageSafe - 1) * CAT_PAGE_SIZE + 1}–{Math.min(visibleItems.length, catPageSafe * CAT_PAGE_SIZE)} of {visibleItems.length} items · 50 per page</span>
+          <span className="row">
+            <button className="btn" disabled={catPageSafe <= 1} onClick={() => setCatPage(catPageSafe - 1)}>← Previous</button>
+            {Array.from({ length: catPageCount }, (_, i) => i + 1)
+              .filter((n) => n === 1 || n === catPageCount || Math.abs(n - catPageSafe) <= 2)
+              .map((n) => (
+                <button key={n} className={n === catPageSafe ? 'btn primary' : 'btn'} onClick={() => setCatPage(n)}>{n}</button>))}
+            <button className="btn" disabled={catPageSafe >= catPageCount} onClick={() => setCatPage(catPageSafe + 1)}>Next →</button>
+          </span>
+        </div>)}
       {itemModal && (
         <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.65)', zIndex: 130 }} onClick={() => setItemModal(null)}>
           <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 'min(560px,100vw)', background: 'var(--card)', borderLeft: '1px solid var(--border)', overflowY: 'auto', boxShadow: '-30px 0 80px rgba(0,0,0,.55)', display: 'flex', flexDirection: 'column' }}>
