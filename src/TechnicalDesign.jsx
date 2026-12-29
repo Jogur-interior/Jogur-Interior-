@@ -912,7 +912,31 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       await persistRecord(editorProj, record,
         requestApproval ? `📤 ${actor} requested BOM approval for ${editorProj.client_name} (${record.code})`
           : `📋 ${actor} saved BOM ${record.code} for ${editorProj.client_name}`);
-      setNotice(requestApproval ? 'BOM sent for approval ✅ Admin / Technical Head can approve it.'
+      try {
+        const folder = (data.folders || []).find((f) => f.project_id === editorProj.id);
+        if (folder) {
+          let sub = (data.subfolders || []).find((x) => x.folder_id === folder.id && x.name === 'Sales to Designs');
+          if (!sub) {
+            const si = await supabase.from('subfolders').insert({ folder_id: folder.id, kind: 'design', name: 'Sales to Designs' }).select().single();
+            sub = si.data;
+          }
+          const fileName = `${record.code}-BOM.pdf`;
+          const blob = exportBomPdf({ ...record, proj: editorProj }, true);
+          const existing = (data.files || []).find((f) => f.folder_id === folder.id && f.name === fileName);
+          if (existing) {
+            await supabase.storage.from('client-files').upload(existing.storage_path, blob, { contentType: 'application/pdf', upsert: true });
+            await supabase.from('folder_files').update({ size_bytes: blob.size, subfolder_id: sub?.id || existing.subfolder_id }).eq('id', existing.id);
+          } else {
+            const path = `${folder.id}/documents/${sub?.id || 'main'}/${Date.now()}-${fileName}`;
+            const up = await supabase.storage.from('client-files').upload(path, blob, { contentType: 'application/pdf' });
+            if (!up.error) await supabase.from('folder_files').insert({
+              folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
+              storage_path: path, size_bytes: blob.size, file_type: 'pdf',
+            });
+          }
+        }
+      } catch (e) { /* BOM saved even if PDF upload fails */ }
+      setNotice(requestApproval ? 'BOM sent for approval ✅ PDF saved in Documents → Sales to Designs (one file per BOM).'
         : changed && ['pending', 'approved'].includes(statusOf(orig || {})) ? 'BOM saved ✅ Changes need approval again — tap Request Approval.'
         : 'BOM saved ✅');
       setEditor({ id: record.id, projectId: editorProj.id, isNew: false, original: { ...record, proj: editorProj } });
@@ -1103,7 +1127,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     setBulkText(''); setBulkOpen(false);
     setNotice(`${imported.length} item(s) added — tap Save BOM.`);
   }
-  function exportBomPdf(rec) {
+  function exportBomPdf(rec, returnBlob = false) {
     const doc = new jsPDF();
     const rowsPdf = rec.rows || [];
     doc.setFillColor(20, 16, 12); doc.rect(0, 0, 210, 42, 'F');
@@ -1139,6 +1163,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     const total = rowsPdf.reduce((sum, r) => sum + (Number(r.qty) || 0) * (Number(r.rate) || 0), 0);
     y += 4; doc.setFont(undefined, 'bold'); doc.setFontSize(12);
     doc.text('Estimated cost: Rs. ' + total.toLocaleString('en-IN'), 14, y);
+    if (returnBlob) return doc.output('blob');
     doc.save(`${rec.code}-${rec.proj.client_name}.pdf`);
     setNotice('BOM PDF downloaded.');
   }

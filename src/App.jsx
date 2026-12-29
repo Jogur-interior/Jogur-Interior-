@@ -1795,18 +1795,29 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
           const si = await supabase.from('subfolders').insert({ folder_id: folder.id, kind: 'design', name: 'Quotation Revisions' }).select().single();
           sub = si.data;
         }
-        const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''));
-        const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)(-FINAL)?\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
-        const fileName = `${draft.quotation_no || 'Quotation'}-Quotation-R${rev}.pdf`;
+        const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''))
+          .sort((a, b) => Number((b.name.match(/R(\d+)/) || [])[1] || 0) - Number((a.name.match(/R(\d+)/) || [])[1] || 0));
+        const latest = prevRevs[0];
         const blob = downloadQuotationPdf({ ...draft, grand_total: grand }, true);
-        const path = `${folder.id}/documents/${sub?.id || 'main'}/${Date.now()}-${fileName}`;
-        const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
-        if (!up.error) {
-          await supabase.from('folder_files').insert({
-            folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
-            storage_path: path, size_bytes: blob.size, file_type: 'pdf',
-          });
-          revMsg = ` PDF R${rev} saved in Documents → Quotation Revisions. Tick Final Quotation when it is final.`;
+        if (latest && !/-FINAL\.pdf$/i.test(latest.name || '')) {
+          // Same working quotation: update the one PDF, do not create another file on every save.
+          const up = await supabase.storage.from(BUCKET).upload(latest.storage_path, blob, { contentType: 'application/pdf', upsert: true });
+          if (!up.error) {
+            await supabase.from('folder_files').update({ size_bytes: blob.size }).eq('id', latest.id);
+            revMsg = ` PDF ${latest.name} updated in Documents → Quotation Revisions (one file only).`;
+          }
+        } else {
+          const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)(-FINAL)?\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
+          const fileName = `${draft.quotation_no || 'Quotation'}-Quotation-R${rev}.pdf`;
+          const path = `${folder.id}/documents/${sub?.id || 'main'}/${Date.now()}-${fileName}`;
+          const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
+          if (!up.error) {
+            await supabase.from('folder_files').insert({
+              folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
+              storage_path: path, size_bytes: blob.size, file_type: 'pdf',
+            });
+            revMsg = ` PDF R${rev} saved in Documents → Quotation Revisions. Tick Final Quotation when it is final.`;
+          }
         }
       }
     } catch (e) { /* quotation saved even if PDF upload fails */ }
