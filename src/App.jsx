@@ -1297,22 +1297,6 @@ function ProjectTracker(props) {
         <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginTop: 14 }} /></>}
       </div>
       <div style={{ flex: 1, minWidth: 320 }}>
-    <div className="card" style={{ marginBottom: 14 }}>
-      {can('editQuotation') && <div className="row" style={{ flexWrap: 'wrap', gap: 10, marginTop: 12 }}>
-        <b>Change owner:</b>
-        <select value={bulkOwner} onChange={(e) => setBulkOwner(e.target.value)} style={{ minWidth: 200 }}>
-          <option value="">Select new owner</option>
-          {(data.profiles || []).map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
-        </select>
-        <button className="btn primary" disabled={!bulkOwner || !selected.length}
-          onClick={() => changeOwners(allProjects.filter((p) => selected.includes(p.id)), bulkOwner)}>
-          Change selected ({selected.length})</button>
-        <button className="btn gold" disabled={!bulkOwner || !projects.length}
-          onClick={async () => { if (await askDelete({ title: 'Change All Owners', message: `Change owner to ${bulkOwner} for all ${projects.length} projects showing now?`, confirmLabel: 'Change All' })) changeOwners(projects, bulkOwner); }}>
-          Change all showing ({projects.length})</button>
-        <span className="muted">Tick projects, or change owner directly in Owner column.</span>
-      </div>}
-    </div>
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
       <table className="proj-table-el" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1180 }}>
         <thead><tr style={{ textAlign: 'left' }}>
