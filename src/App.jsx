@@ -188,10 +188,18 @@ function TeamApp() {
 
   async function loadProfileAndData(user) {
     setLoading(true); setError('');
+    const withTimeout = (promise, ms = 20000) => Promise.race([
+      promise,
+      new Promise((resolve) => setTimeout(() => resolve({ data: null, error: { message: 'Loading timed out. Check internet and tap Refresh.' } }), ms)),
+    ]);
     try {
-      // First-ever user becomes admin (safe RPC in schema.sql).
-      try { await supabase.rpc('claim_admin_if_first'); } catch (e) { /* profile check below reports real problems */ }
-      const { data: prof, error: pe } = await supabase.from('profiles').select('*').eq('id', user.id).single();
+      let { data: prof, error: pe } = await withTimeout(supabase.from('profiles').select('*').eq('id', user.id).single());
+      if (pe || !prof) {
+        // First-ever user becomes admin (safe RPC in schema.sql).
+        try { await withTimeout(supabase.rpc('claim_admin_if_first'), 8000); } catch (e) { /* ignore */ }
+        const retry = await withTimeout(supabase.from('profiles').select('*').eq('id', user.id).single());
+        prof = retry.data; pe = retry.error;
+      }
       if (pe) setError('Profile not found. Ask Admin to check Team setup. ' + pe.message);
       setProfile(prof || null);
       await loadData();
@@ -204,7 +212,11 @@ function TeamApp() {
 
   async function loadData() {
     const tables = ['projects', 'client_folders', 'subfolders', 'folder_files', 'boms', 'payments', 'payment_accounts', 'rate_library', 'profiles'];
-    const results = await Promise.all(tables.map((t) => supabase.from(t).select('*').order('created_at', { ascending: false })));
+    const withTimeout = (promise, ms = 20000) => Promise.race([
+      promise,
+      new Promise((resolve) => setTimeout(() => resolve({ data: [], error: { message: 'Loading timed out. Check internet and refresh.' } }), ms)),
+    ]);
+    const results = await Promise.all(tables.map((t) => withTimeout(supabase.from(t).select('*').order('created_at', { ascending: false }))));
     const [projects, folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
     setData({
       projects, folders, subfolders, files, boms, payments, accounts,
@@ -221,7 +233,7 @@ function TeamApp() {
     if (err) setAuthErr(err.message);
   }
 
-  if (authLoading) return <div className="login-wrap"><p>Loading Jogur Interior App…</p></div>;
+  if (authLoading) return <div className="login-wrap"><p style={{ color: '#e8c877', fontSize: 18 }}>Loading Jogur Interior App…</p></div>;
   if (!session) return (
     <div className="login-wrap"><form className="login-card" onSubmit={login}>
       <div className="logo"><div className="logo-mark">JI</div><div><b>Jogur Interior</b><small>Interior Design & Construction</small></div></div>
@@ -559,7 +571,7 @@ function TeamApp() {
         {(notice || error) && <div className={'toast ' + (error ? 'toast-error' : '')}>
           <span>{error || notice}</span>
           <button onClick={() => { setNotice(''); setError(''); }}>✕</button></div>}
-        {!showProfile && (loading ? <p>Loading your projects…</p> : <>
+        {!showProfile && (loading ? <div className="card"><p style={{ fontSize: 17 }}>Loading your projects…</p><p className="muted">If it takes more than 20 seconds, check internet and refresh once.</p></div> : <>
           {activeTab === 'dashboard' && <Dashboard {...ctx} />}
           {activeTab === 'savedProjects' && <SavedProjects {...ctx} />}
           {activeTab === 'quotation' && <Quotation {...ctx} />}
