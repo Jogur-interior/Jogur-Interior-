@@ -1272,10 +1272,17 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   }
   async function deleteProject(p) {
     if (!isAdmin) return;
-    if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Client folder and files will stay.`, confirmLabel: 'Delete Project' }))) return;
+    if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Its client folder in Documents will also be removed.`, confirmLabel: 'Delete Project' }))) return;
     await moveToDeleted(data.profiles, [{ type: 'project', tab: 'Projects', name: p.client_name || 'Project', payload: p }]);
+    const folder = (data.folders || []).find((f) => f.project_id === p.id)
+      || (data.folders || []).find((f) => f.quotation_no && f.quotation_no === p.quotation_no);
+    if (folder) {
+      await supabase.from('folder_files').delete().eq('folder_id', folder.id);
+      await supabase.from('subfolders').delete().eq('folder_id', folder.id);
+      await supabase.from('client_folders').delete().eq('id', folder.id);
+    }
     const { error } = await supabase.from('projects').delete().eq('id', p.id);
-    if (error) setError(error.message); else { setNotice('Project deleted. Folder and files kept.'); loadData(); }
+    if (error) setError(error.message); else { setNotice('Project and its Documents folder deleted.'); loadData(); }
   }
   const stat = (num, label, sub) => (
     <div style={{ flex: 1, minWidth: 130, borderLeft: '1px solid rgba(255,255,255,.35)', paddingLeft: 18 }}>
@@ -1915,7 +1922,9 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   }
 
   if (!folder) {
-    const list = data.folders.filter((f) => !folderArchived(f)).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
+    const list = data.folders.filter((f) => !folderArchived(f))
+      .filter((f) => !f.quotation_no || data.projects.some((p) => p.quotation_no === f.quotation_no || p.id === f.project_id))
+      .filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
     const archivedList = data.folders.filter((f) => folderArchived(f));
     const modalStyle = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 250, display: 'grid', placeItems: 'center', padding: 16 };
     const windowStyle = { width: 'min(760px,100%)', maxHeight: '85vh', overflowY: 'auto', background: 'var(--card, #1d1d1d)', color: 'var(--text, #fff)', border: '1px solid var(--border)', borderRadius: 18, padding: 24, boxShadow: '0 30px 80px rgba(0,0,0,.6)' };
