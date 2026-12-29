@@ -21,6 +21,30 @@ export function downloadQuotationPdf(p) {
   doc.setFillColor(...DARK); doc.rect(0, 0, 210, 297, 'F');
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.rect(10, 10, 190, 277);
   doc.setLineWidth(0.25); doc.rect(13, 13, 184, 271);
+  // Interior-design watermark (faint gold line art behind the text)
+  doc.setDrawColor(74, 63, 42); doc.setLineWidth(0.45);
+  // arched window
+  doc.line(38, 248, 38, 92); doc.line(172, 248, 172, 92); doc.line(38, 248, 172, 248);
+  doc.lines([[0, -62], [18, -34], [49, -48], [49, 14], [18, 34], [0, 62]], 38, 154);
+  doc.line(105, 58, 105, 248); doc.line(38, 150, 172, 150);
+  // wall frames
+  doc.rect(50, 104, 24, 32); doc.rect(136, 104, 24, 32);
+  doc.circle(62, 118, 6); doc.line(142, 128, 154, 114); doc.line(154, 128, 148, 120);
+  // pendant lamps
+  doc.line(72, 62, 72, 88); doc.lines([[-8, 12], [16, 0], [-8, -12]], 72, 88);
+  doc.line(138, 62, 138, 88); doc.lines([[-8, 12], [16, 0], [-8, -12]], 138, 88);
+  doc.circle(72, 103, 2.5); doc.circle(138, 103, 2.5);
+  // sofa
+  doc.roundedRect(58, 208, 94, 24, 5, 5);
+  doc.roundedRect(52, 218, 14, 24, 4, 4); doc.roundedRect(144, 218, 14, 24, 4, 4);
+  doc.line(105, 210, 105, 232); doc.line(64, 242, 64, 248); doc.line(146, 242, 146, 248);
+  doc.roundedRect(76, 214, 20, 14, 3, 3); doc.roundedRect(114, 214, 20, 14, 3, 3);
+  // floor lamp + plant
+  doc.line(30, 248, 30, 196); doc.lines([[-7, -14], [14, 0], [-7, 14]], 30, 196);
+  doc.line(182, 248, 182, 224); doc.roundedRect(174, 224, 16, 14, 2, 2);
+  doc.lines([[0, -18], [-8, -12]], 182, 224); doc.lines([[0, -22], [0, -14]], 182, 224); doc.lines([[0, -18], [8, -12]], 182, 224);
+  // floor perspective
+  doc.line(24, 258, 186, 258); doc.line(38, 248, 24, 258); doc.line(172, 248, 186, 258); doc.line(105, 248, 105, 258);
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.7); doc.circle(105, 52, 15);
   doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(...GOLD);
   doc.text('JI', 105, 59, { align: 'center' });
