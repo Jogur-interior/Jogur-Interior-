@@ -692,10 +692,10 @@ function paymentSummary(data, projectId, approvedFallback) {
 const isArchived = (proj) => Boolean(proj?.data?.archived);
 async function setArchived(proj, archived, setNotice, setError, loadData) {
   const label = archived ? 'Archive' : 'Unarchive';
-  if (!confirm(`${label} project for ${proj.client_name || 'Client'}?${archived ? ' Only Admin can see archived projects.' : ''}`)) return false;
+  if (!(await askDelete({ title: `${label} Project`, message: `${label} project for ${proj.client_name || 'Client'}?`, confirmLabel: `${label} Project` }))) return false;
   const { error } = await supabase.from('projects').update({ data: { ...proj.data, archived, updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() }).eq('id', proj.id);
   if (error) { setError(error.message); return false; }
-  setNotice(archived ? 'Project archived. Only Admin can see it now.' : 'Project unarchived. Team can see it again.');
+  setNotice(archived ? 'Project archived.' : 'Project unarchived.');
   loadData(); return true;
 }
 
