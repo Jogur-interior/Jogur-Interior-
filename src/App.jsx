@@ -1841,7 +1841,24 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
             <span><StatusSelect proj={p} canEdit={!readOnly} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
             <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
             <span>{p.data?.end_date ? fmtDate(p.data.end_date) : '—'}</span>
-            <span />
+            <span onClick={(e) => e.stopPropagation()}>
+              <CardMenu items={[
+                { label: 'Open Quotation', onClick: () => openProject(p) },
+                isAdmin && { label: 'Delete', danger: true, onClick: async () => {
+                  if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Its client folder in Documents will also be removed.`, confirmLabel: 'Delete Project' }))) return;
+                  await moveToDeleted(data.profiles, [{ type: 'project', tab: 'Quotation', name: p.client_name || 'Project', payload: p }]);
+                  const folder = (data.folders || []).find((f) => f.project_id === p.id)
+                    || (data.folders || []).find((f) => f.quotation_no && f.quotation_no === p.quotation_no);
+                  if (folder) {
+                    await supabase.from('folder_files').delete().eq('folder_id', folder.id);
+                    await supabase.from('subfolders').delete().eq('folder_id', folder.id);
+                    await supabase.from('client_folders').delete().eq('id', folder.id);
+                  }
+                  const { error } = await supabase.from('projects').delete().eq('id', p.id);
+                  if (error) setError(error.message); else { setNotice('Project and its Documents folder deleted.'); loadData(); }
+                } },
+              ]} />
+            </span>
           </div>))}</div>}
     </>);
   }
