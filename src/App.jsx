@@ -1200,12 +1200,19 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   const stageOf = (p) => {
     if (['Completed', 'Invoiced'].includes(statusOf(p)) || projProgress(p) >= 100) return 'Delivered';
     const phases = p.data?.phases || {};
-    const names = ['Sales', 'Design', 'Technical Design', 'Procurement', 'Production', 'Execution'];
-    for (const name of names) {
-      const ph = phases[name];
-      if (!ph || (ph.status !== 'Completed' && Number(ph.pct || 0) < 100)) return name;
-    }
-    return 'Execution';
+    const tasks = p.data?.tasks || [];
+    const phaseState = PHASES.map(([name, groups]) => {
+      const pt = tasks.filter((t) => groups.includes(t.group));
+      const done = pt.filter((t) => t.done || t.status === 'Completed').length;
+      const completed = phases[name]?.status === 'Completed' || (pt.length > 0 && done === pt.length);
+      const started = done > 0 || ['In Progress', 'On Track', 'Delayed', 'In Review'].includes(phases[name]?.status);
+      return { name, completed, started };
+    });
+    // Furthest phase work has reached wins, so journey moves with actual phase work.
+    let current = phaseState.find((x) => !x.completed)?.name || 'Execution';
+    phaseState.forEach((x) => { if (x.started && !x.completed) current = x.name; });
+    if (phaseState.every((x) => x.completed)) return 'Delivered';
+    return current;
   };
   const stageCount = (stage) => active.filter((p) => stageOf(p) === stage).length;
   async function copyProject(p) {
@@ -1364,13 +1371,14 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
     <datalist id="owner-names">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
     <div className="card" style={{ overflowX: 'auto', padding: 0 }}>
       <table style={{ minWidth: 980 }}>
-        <thead><tr>{sortHead('Project ID', 'id')}{sortHead('Name', 'name')}{sortHead('Status', 'status')}{sortHead('Team', 'team')}{sortHead('Project Cost', 'cost')}{sortHead('Agreed Value', 'agreed')}{sortHead('Start Date', 'start')}{sortHead('End Date', 'end')}<th></th></tr></thead>
+        <thead><tr>{sortHead('Project ID', 'id')}{sortHead('Name', 'name')}{sortHead('Status', 'status')}<th>Phase</th>{sortHead('Team', 'team')}{sortHead('Project Cost', 'cost')}{sortHead('Agreed Value', 'agreed')}{sortHead('Start Date', 'start')}{sortHead('End Date', 'end')}<th></th></tr></thead>
         <tbody>{list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); return (
           <tr key={p.id} className="clickable" onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>
             <td className="muted">{p.quotation_no || '—'}</td>
             <td><b>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b>
               <small className="muted" style={{ display: 'block' }}>{p.project_type} · {projProgress(p)}%{canTab('payments') ? ` · Balance ${inr(pay.balance)}` : ''}</small></td>
             <td onClick={(e) => e.stopPropagation()}><StatusSelect proj={p} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></td>
+            <td><span className="chip" style={{ margin: 0, background: stageOf(p) === 'Delivered' ? 'rgba(0,200,150,.2)' : 'rgba(201,162,75,.2)', fontWeight: 700 }}>{stageOf(p)}</span></td>
             <td onClick={(e) => e.stopPropagation()}>
               {p.data?.owner
                 ? <span className="chip" style={{ background: 'rgba(0,200,150,.18)' }}>👤 {p.data.owner}</span>
