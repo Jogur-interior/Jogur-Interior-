@@ -1603,7 +1603,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
         <span>■ Not started</span><span style={{ color: '#f44336' }}>■ Under way</span><span style={{ color: '#00c896' }}>■ Delivered</span><span style={{ color: '#ff9800' }}>■ On Hold</span><span style={{ color: '#ab47bc' }}>■ In Review</span>
       </div>
       {(() => {
-        const JOURNEY = [...STAGES, 'On Hold', 'In Review'];
+        const JOURNEY = [...STAGES.filter((x) => x !== 'Delivered'), 'On Hold', 'In Review', 'Delivered'];
         const counts = JOURNEY.map((stage) => stage === 'On Hold' ? onHold
           : stage === 'In Review' ? active.filter((x) => x.data?.status === 'In Review').length
           : stageCount(stage));
@@ -1893,12 +1893,29 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     {openId !== 'new' && (() => {
       const folder = (data.folders || []).find((f) => f.project_id === openId);
       const finalFile = folder ? (data.files || []).find((f) => f.folder_id === folder.id && /-FINAL\.pdf$/i.test(f.name || '')) : null;
+      const revFiles = folder ? (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''))
+        .sort((a, b) => Number((b.name.match(/R(\d+)/) || [])[1] || 0) - Number((a.name.match(/R(\d+)/) || [])[1] || 0)) : [];
+      const latestRev = revFiles[0];
+      const toggleFinal = async (checked) => {
+        if (!folder) { setError('Save quotation first, then tick Final Quotation.'); return; }
+        if (!latestRev && checked) { setError('Save quotation first, then tick Final Quotation.'); return; }
+        for (const old of revFiles.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
+          await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
+        }
+        if (checked && latestRev) {
+          await supabase.from('folder_files').update({ name: latestRev.name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', latestRev.id);
+          setNotice('Marked as Final Quotation ✅');
+        } else setNotice('Final Quotation mark removed.');
+        loadData();
+      };
       return (<div style={{ margin: '10px 0' }}>
-        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, borderRadius: 99, padding: '8px 14px',
+        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 10, borderRadius: 99, padding: '8px 14px', cursor: 'pointer',
           border: `1px solid ${finalFile ? '#2e7d32' : 'var(--border)'}`,
           background: finalFile ? 'rgba(46,125,50,.15)' : 'transparent', fontWeight: 700 }}>
-          {finalFile ? `✅ Final Quotation — ${finalFile.name}` : 'Final Quotation — not marked yet. Tick in Documents → Quotation Revisions.'}
-        </span>
+          <input type="checkbox" checked={Boolean(finalFile)} disabled={readOnly}
+            onChange={(e) => toggleFinal(e.target.checked)} style={{ width: 20, height: 20 }} />
+          {finalFile ? `✅ Final Quotation — ${finalFile.name}` : `Final Quotation${latestRev ? ` — tick to mark ${latestRev.name} final` : ' — save quotation, then tick'}`}
+        </label>
       </div>);
     })()}
     <div className="card" style={{ margin: '14px 0' }}><h3>Client Details</h3>
