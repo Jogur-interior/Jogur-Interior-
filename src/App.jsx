@@ -1841,7 +1841,28 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
             <span><StatusSelect proj={p} canEdit={!readOnly} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
             <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
             <span>{p.data?.end_date ? fmtDate(p.data.end_date) : '—'}</span>
-            <span onClick={(e) => e.stopPropagation()}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 12 }} onClick={(e) => e.stopPropagation()}>
+              {(() => {
+                const folder = (data.folders || []).find((f) => f.project_id === p.id);
+                const revs = folder ? (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''))
+                  .sort((a, b) => Number((b.name.match(/R(\d+)/) || [])[1] || 0) - Number((a.name.match(/R(\d+)/) || [])[1] || 0)) : [];
+                const finalFile = revs.find((f) => /-FINAL\.pdf$/i.test(f.name || ''));
+                return (<label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                  <input type="checkbox" checked={Boolean(finalFile)} style={{ width: 20, height: 20 }}
+                    onChange={async (e) => {
+                      if (!revs[0]) { setError('Save quotation first, then tick Final Quotation.'); return; }
+                      for (const old of revs.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
+                        await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
+                      }
+                      if (e.target.checked) {
+                        await supabase.from('folder_files').update({ name: revs[0].name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', revs[0].id);
+                        setNotice('Marked as Final Quotation ✅');
+                      } else setNotice('Final Quotation mark removed.');
+                      loadData();
+                    }} />
+                  <b>Final Quotation</b>
+                </label>);
+              })()}
               <CardMenu items={[
                 { label: 'Open Quotation', onClick: () => openProject(p) },
                 isAdmin && { label: 'Delete', danger: true, onClick: async () => {
