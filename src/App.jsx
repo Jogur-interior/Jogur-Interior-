@@ -1161,6 +1161,8 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   const [sortKey, setSortKey] = useState('');
   const [sortDir, setSortDir] = useState(1);
   const [showMoreStatus, setShowMoreStatus] = useState(false);
+  const [detailId, setDetailId] = useState(null);
+  const [detailTab, setDetailTab] = useState('Overview');
   const active = data.projects.filter((p) => !isArchived(p));
   const archived = data.projects.filter((p) => isArchived(p));
   const visible = isAdmin && showArchived ? archived : active;
@@ -1237,6 +1239,104 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <div style={{ fontSize: 24, fontWeight: 900, lineHeight: 1 }}>{num}</div>
       <b>{label}</b>{sub && <div style={{ opacity: .85, fontSize: 13 }}>{sub}</div>}
     </div>);
+
+  const detail = data.projects.find((p) => p.id === detailId);
+  if (detail) {
+    const stage = stageOf(detail);
+    const stageIdx = STAGES.indexOf(stage);
+    const boms = detail.data?.bom_list || [];
+    const folder = (data.folders || []).find((f) => (f.name || '').toLowerCase() === (detail.client_name || '').toLowerCase());
+    const subs = folder ? (data.subfolders || []).filter((x) => x.folder_id === folder.id) : [];
+    const files = folder ? (data.files || []).filter((x) => x.folder_id === folder.id) : [];
+    const tasks = detail.data?.tasks || [];
+    const issues = detail.data?.issues || [];
+    const pay = paymentSummary(data, detail.id, detail.grand_total);
+    const owners = [...new Set([detail.data?.owner, ...Object.values(detail.data?.phases || {}).map((x) => x?.owner)].filter(Boolean))];
+    const recordRow = (icon, label, count, chips, tab) => (
+      <div style={{ padding: '14px 0', borderTop: '1px solid var(--border)' }}>
+        <div className="spread" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <span><b style={{ fontSize: 20 }}>{count}</b> <b>{icon} {label}</b></span>
+          {tab && <button className="btn" onClick={() => { sessionStorage.setItem('selectedProjectId', detail.id); if (tab === 'quotation') sessionStorage.setItem('openProjectId', detail.id); setTab(tab); }}>Open {label}</button>}
+        </div>
+        {chips?.length ? <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>{chips.map((c, i) => <span className="chip" key={i} style={{ margin: 0 }}>{c}</span>)}</div>
+          : <p className="muted" style={{ margin: '6px 0 0' }}>No {label.toLowerCase()} yet.</p>}
+      </div>);
+    return (<>
+      <button className="btn" style={{ marginBottom: 12 }} onClick={() => setDetailId(null)}>← Back to projects</button>
+      <div className="banner">
+        <small style={{ letterSpacing: 2 }}>PROJECT</small>
+        <div className="spread" style={{ flexWrap: 'wrap', gap: 12 }}>
+          <h1 style={{ margin: '6px 0' }}>{detail.client_name || 'Client'}</h1>
+          <div style={{ background: 'rgba(0,0,0,.45)', borderRadius: 14, padding: '10px 16px' }}>
+            <small style={{ letterSpacing: 2 }}>PEOPLE · Team</small><br /><b>{owners.length} people</b>
+          </div>
+        </div>
+        <span className="chip">{detail.quotation_no}</span>
+        <span className="chip" style={{ background: STATUS_COLORS[statusOf(detail)], color: '#111', fontWeight: 800 }}>{statusOf(detail)}</span>
+        <span className="chip">{stage} · {projProgress(detail)}%</span>
+        <div className="row" style={{ marginTop: 18, flexWrap: 'wrap', gap: 28 }}>
+          <span><b>{detail.project_type || '—'}</b><br /><small>Project type</small></span>
+          <span><b>{detail.data?.start_date ? fmtDate(detail.data.start_date) : '—'}</b><br /><small>Start</small></span>
+          <span><b>{detail.data?.end_date ? fmtDate(detail.data.end_date) : '—'}</b><br /><small>End</small></span>
+          {canTab('payments') && <span><b>{inr(detail.grand_total)}</b><br /><small>Agreed value · Balance {inr(pay.balance)}</small></span>}
+        </div>
+      </div>
+      <div className="row" style={{ margin: '16px 0' }}>
+        {['Overview', 'Team'].map((t) => <button key={t} className={'btn' + (detailTab === t ? ' primary' : '')} style={{ borderRadius: 99 }}
+          onClick={() => setDetailTab(t)}>{t}</button>)}
+        <button className="btn gold" style={{ borderRadius: 99 }}
+          onClick={() => { sessionStorage.setItem('openProjectId', detail.id); sessionStorage.setItem('selectedProjectId', detail.id); setTab('quotation'); }}>Open Quotation</button>
+      </div>
+      {detailTab === 'Team' ? (
+        <div className="card">
+          <h2 style={{ marginTop: 0 }}>Project team</h2>
+          <p className="muted">People on {detail.client_name} stage by stage.</p>
+          {PHASES.map(([name]) => {
+            const short = name.replace(' Phase', '');
+            const owner = detail.data?.phases?.[name]?.owner;
+            const current = stage === short.replace('Post Installation & Handover', 'Execution');
+            return (<div key={name} style={{ padding: '12px 14px', border: '1px solid ' + (current ? '#e91e63' : 'var(--border)'), borderRadius: 12, marginBottom: 10 }}>
+              <b>{short}</b>{current && <span className="chip" style={{ marginLeft: 8, background: '#00c853', color: '#111', fontWeight: 800 }}>Current stage</span>}
+              <span className="muted"> {owner || 'nobody yet'}</span>
+              <div className="muted">{owner ? `Owner: ${owner}` : 'Nobody on this stage yet.'}</div>
+            </div>);
+          })}
+        </div>
+      ) : (<>
+        <div className="card" style={{ marginBottom: 18 }}>
+          <small className="muted" style={{ letterSpacing: 2 }}>PROJECT JOURNEY</small>
+          <h2 style={{ margin: '4px 0 4px' }}>Where it stands</h2>
+          <b style={{ color: '#e91e63' }}>{stage}</b>
+          <div style={{ display: 'flex', marginTop: 28, overflowX: 'auto', paddingBottom: 8 }}>
+            {STAGES.map((st, i) => (
+              <div key={st} style={{ flex: 1, minWidth: 110, textAlign: 'center', position: 'relative' }}>
+                <div style={{ height: 3, background: i <= stageIdx ? '#e91e63' : 'var(--border)', position: 'absolute', top: 7, left: i === 0 ? '50%' : 0, right: i === STAGES.length - 1 ? '50%' : 0 }} />
+                <div style={{ width: i === stageIdx ? 18 : 14, height: i === stageIdx ? 18 : 14, borderRadius: '50%', margin: '0 auto', position: 'relative',
+                  background: i < stageIdx ? '#e91e63' : i === stageIdx ? '#ff1744' : 'transparent', border: '3px solid ' + (i <= stageIdx ? '#e91e63' : 'var(--muted)') }} />
+                <div style={{ marginTop: 10, fontWeight: i === stageIdx ? 900 : 600 }}>{st}</div>
+                <small className="muted">{i < stageIdx ? 'passed' : i === stageIdx ? (st === 'Delivered' ? 'delivered' : 'under way') : 'to come'}</small>
+              </div>))}
+          </div>
+          <p className="muted">Read from the project phases and tasks. Stages before current show as passed.</p>
+        </div>
+        <div className="card">
+          <small className="muted" style={{ letterSpacing: 2 }}>IN EACH MODULE</small>
+          <h2 style={{ margin: '4px 0 0' }}>Records</h2>
+          <p className="muted" style={{ marginTop: 2 }}>All documents and records for this project.</p>
+          <div style={{ height: 4, background: '#f44336', borderRadius: 4 }} />
+          {recordRow('🧾', 'BOMs', boms.length, boms.map((b) => `${b.code || 'BOM'}${b.bom_kind === 'Additional' || b.kind === 'Additional' ? ' · Additional' : ''} · ${b.status || 'Draft'}`), 'technical')}
+          {recordRow('📁', 'Documents', files.length, subs.map((x) => `${x.name} (${files.filter((f) => f.subfolder_id === x.id).length})`), 'documents')}
+          {files.length > 0 && <div className="row" style={{ flexWrap: 'wrap', marginBottom: 8 }}>{files.slice(0, 20).map((f) => <span className="chip" key={f.id} style={{ margin: 0 }}>📄 {f.name}</span>)}</div>}
+          {recordRow('📋', 'Quotation', 1, [`${detail.quotation_no} · ${detail.project_type || ''}`], 'quotation')}
+          {recordRow('✓', 'Tasks', tasks.length, [`${tasks.filter((t) => t.done || t.status === 'Completed').length} completed`, `${tasks.filter((t) => !(t.done || t.status === 'Completed')).length} open`], 'tasks')}
+          {recordRow('◐', 'Phases', PHASES.length, PHASES.map(([name]) => `${name.replace(' Phase', '')}: ${detail.data?.phases?.[name]?.status || 'To be taken'}`), 'phases')}
+          {recordRow('⚠', 'Issues', issues.length, issues.slice(0, 10).map((x) => x.name || 'Issue'), 'issues')}
+          {canTab('payments') && recordRow('₹', 'Payments', (data.payments || []).filter((x) => x.project_id === detail.id).length,
+            [`Paid ${inr(pay.paid)}`, `Balance ${inr(pay.balance)}`], 'payments')}
+        </div>
+      </>)}
+    </>);
+  }
   return (<>
     <div className="banner">
       <div className="spread" style={{ flexWrap: 'wrap', gap: 12 }}>
@@ -1378,7 +1478,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <table style={{ minWidth: 980 }}>
         <thead><tr>{sortHead('Project ID', 'id')}{sortHead('Name', 'name')}{sortHead('Status', 'status')}<th>Phase</th>{sortHead('Team', 'team')}{sortHead('Project Cost', 'cost')}{sortHead('Agreed Value', 'agreed')}{sortHead('Start Date', 'start')}{sortHead('End Date', 'end')}<th></th></tr></thead>
         <tbody>{list.map((p) => { const pay = paymentSummary(data, p.id, p.grand_total); return (
-          <tr key={p.id} className="clickable" onClick={() => { sessionStorage.setItem('openProjectId', p.id); sessionStorage.setItem('selectedProjectId', p.id); setTab('quotation'); }}>
+          <tr key={p.id} className="clickable" onClick={() => { setDetailTab('Overview'); setDetailId(p.id); }}>
             <td className="muted">{p.quotation_no || '—'}</td>
             <td><b>{p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b>
               <small className="muted" style={{ display: 'block' }}>{p.project_type} · {projProgress(p)}%{canTab('payments') ? ` · Balance ${inr(pay.balance)}` : ''}</small></td>
