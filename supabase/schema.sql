@@ -202,7 +202,7 @@ create policy projects_delete on public.projects for delete to authenticated
 -- Folders / subfolders / files / BOMs: read for design or bom tab; write needs upload; delete needs delete.
 drop policy if exists folders_read on public.client_folders;
 create policy folders_read on public.client_folders for select to authenticated
-  using (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')) or public.has_permission('viewQuotation'));
+  using (public.is_admin() or (public.has_tab('design') or public.has_tab('documents') or public.has_tab('technical')) or (public.has_tab('bom') or public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')) or public.has_permission('viewQuotation'));
 drop policy if exists folders_write on public.client_folders;
 create policy folders_write on public.client_folders for insert to authenticated
   with check (public.has_permission('upload') or public.has_permission('editQuotation'));
@@ -216,7 +216,7 @@ create policy folders_delete on public.client_folders for delete to authenticate
 
 drop policy if exists subfolders_read on public.subfolders;
 create policy subfolders_read on public.subfolders for select to authenticated
-  using (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')));
+  using (public.is_admin() or (public.has_tab('design') or public.has_tab('documents') or public.has_tab('technical')) or (public.has_tab('bom') or public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')));
 drop policy if exists subfolders_write on public.subfolders;
 create policy subfolders_write on public.subfolders for insert to authenticated
   with check (public.has_permission('upload'));
@@ -229,7 +229,7 @@ create policy subfolders_delete on public.subfolders for delete to authenticated
 
 drop policy if exists files_read on public.folder_files;
 create policy files_read on public.folder_files for select to authenticated
-  using (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')));
+  using (public.is_admin() or (public.has_tab('design') or public.has_tab('documents') or public.has_tab('technical')) or (public.has_tab('bom') or public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')));
 drop policy if exists files_write on public.folder_files;
 create policy files_write on public.folder_files for insert to authenticated
   with check (public.has_permission('upload'));
@@ -242,7 +242,7 @@ create policy files_delete on public.folder_files for delete to authenticated
 
 drop policy if exists boms_read on public.boms;
 create policy boms_read on public.boms for select to authenticated
-  using (public.is_admin() or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')));
+  using (public.is_admin() or (public.has_tab('bom') or public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')));
 drop policy if exists boms_write on public.boms;
 create policy boms_write on public.boms for all to authenticated
   using (public.has_permission('upload')) with check (public.has_permission('upload'));
@@ -292,7 +292,7 @@ on conflict (id) do nothing;
 
 drop policy if exists client_files_read on storage.objects;
 create policy client_files_read on storage.objects for select to authenticated
-  using (bucket_id = 'client-files' and (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement'))));
+  using (bucket_id = 'client-files' and (public.is_admin() or (public.has_tab('design') or public.has_tab('documents') or public.has_tab('technical')) or (public.has_tab('bom') or public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement'))));
 drop policy if exists client_files_upload on storage.objects;
 create policy client_files_upload on storage.objects for insert to authenticated
   with check (bucket_id = 'client-files' and public.has_permission('upload'));
@@ -347,5 +347,5 @@ drop policy if exists app_data_read on public.app_data;
 create policy app_data_read on public.app_data for select to authenticated using (true);
 drop policy if exists app_data_write on public.app_data;
 create policy app_data_write on public.app_data for all to authenticated
-  using (public.is_admin() or has_tab('technical') or has_tab('purchase') or has_tab('procurement'))
-  with check (public.is_admin() or has_tab('technical') or has_tab('purchase') or has_tab('procurement'));
+  using (public.is_admin() or public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement'))
+  with check (public.is_admin() or public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement'));
