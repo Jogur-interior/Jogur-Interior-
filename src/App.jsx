@@ -1257,18 +1257,41 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <div className="row muted" style={{ marginBottom: 14, fontSize: 13 }}>
         <span>■ Not started</span><span style={{ color: '#f44336' }}>■ Under way</span><span style={{ color: '#00c896' }}>■ Delivered</span>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: `repeat(${STAGES.length},1fr)`, gap: 8, textAlign: 'center' }}>
-        {STAGES.map((stage, i) => { const count = stageCount(stage); return (
-          <div key={stage}>
-            <div style={{ fontSize: 30, fontWeight: 900, color: count ? 'var(--text)' : 'var(--muted)' }}>{count}</div>
-            <div style={{ height: 54, margin: '10px 0', borderRadius: i === 0 ? '8px 30px 30px 8px' : i === STAGES.length - 1 ? '30px 8px 8px 30px' : 30,
-              background: stage === 'Delivered' ? '#00c896' : count ? 'linear-gradient(90deg,#555,#f44336)' : 'var(--border)',
-              opacity: count ? 1 : .35, display: 'grid', placeItems: 'center' }}>
-              <span style={{ width: 11, height: 11, borderRadius: '50%', border: '2px solid #fff', background: 'transparent' }} />
-            </div>
-            <b style={{ fontSize: 13 }}>{stage}</b>
-          </div>); })}
-      </div>
+      {(() => {
+        const counts = STAGES.map((stage) => stageCount(stage));
+        const maxCount = Math.max(1, ...counts);
+        const W = 980; const H = 150; const mid = 78;
+        const xs = STAGES.map((_, i) => 70 + i * ((W - 140) / (STAGES.length - 1)));
+        const half = counts.map((c) => Math.max(2, (c / maxCount) * 52));
+        const top = xs.map((x, i) => [x, mid - half[i]]);
+        const bottom = xs.map((x, i) => [x, mid + half[i]]).reverse();
+        const smooth = (pts) => pts.map((pt, i) => {
+          if (i === 0) return `M ${pt[0]} ${pt[1]}`;
+          const prev = pts[i - 1]; const cx = (prev[0] + pt[0]) / 2;
+          return `C ${cx} ${prev[1]}, ${cx} ${pt[1]}, ${pt[0]} ${pt[1]}`;
+        }).join(' ');
+        const deliveredX = xs[xs.length - 2];
+        return (<div style={{ overflowX: 'auto' }}>
+          <svg viewBox={`0 0 ${W} ${H + 74}`} style={{ width: '100%', minWidth: 720, display: 'block' }} role="img" aria-label="Project journey wave">
+            <defs>
+              <linearGradient id="journeyWave" x1="0" x2="1">
+                <stop offset="0%" stopColor="#5a5a5a" />
+                <stop offset="38%" stopColor="#8a6a24" />
+                <stop offset="72%" stopColor="#f44336" />
+                <stop offset="100%" stopColor="#00c896" />
+              </linearGradient>
+            </defs>
+            <path d={`${smooth(top)} L ${W - 8} ${mid - half[half.length - 1]} L ${W - 8} ${mid + half[half.length - 1]} ${smooth(bottom).replace(/^M[^C]+/, `L ${bottom[0][0]} ${bottom[0][1]} `)} L 8 ${mid + half[0]} L 8 ${mid - half[0]} Z`}
+              fill="url(#journeyWave)" opacity="0.94" />
+            {STAGES.map((stage, i) => (
+              <g key={stage} textAnchor="middle">
+                <text x={xs[i]} y={18} fontSize="30" fontWeight="900" fill={counts[i] ? 'var(--text)' : 'var(--muted)'}>{counts[i]}</text>
+                <circle cx={xs[i]} cy={mid} r="6" fill="none" stroke="#fff" strokeWidth="2" opacity={counts[i] ? 1 : 0.45} />
+                <text x={xs[i]} y={H + 28} fontSize="14" fontWeight="700" fill="var(--text)">{stage}</text>
+              </g>))}
+          </svg>
+        </div>);
+      })()}
       <p className="muted" style={{ marginBottom: 0 }}>Not on the journey: {cancelled} cancelled, {onHold} on hold.</p>
     </div>
 
