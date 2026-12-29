@@ -2250,10 +2250,8 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
           onClick={(e) => e.stopPropagation()}>
           <div className="spread" style={{ marginBottom: 12 }}>
             <b style={{ wordBreak: 'break-word' }}>{preview.file.name}</b>
-            <div className="row">
-              <button className="btn gold" onClick={() => downloadFile(preview.file)}>⬇ Download</button>
-              <button className="btn" onClick={() => setPreview(null)}>✕ Close</button>
-            </div>
+            <button aria-label="Close preview" onClick={() => setPreview(null)}
+              style={{ background: 'transparent', border: 0, color: 'inherit', fontSize: 26, cursor: 'pointer', lineHeight: 1 }}>✕</button>
           </div>
           {/\.(png|jpe?g|gif|webp)$/i.test(preview.file.name)
             ? <img src={preview.url} alt={preview.file.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', margin: 'auto' }} />
@@ -2261,7 +2259,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
         </div>
       </div>)}
     {filesHere.length === 0 ? <div className="card"><p className="muted">No files here yet.</p></div> :
-      <div className="grid">{filesHere.map((f) => (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>{filesHere.map((f) => (
         <div className="card" key={f.id}>
           <span className="pill pink">{f.file_type || detectFileType(f.name)}</span>
           <h3 style={{ wordBreak: 'break-word', marginTop: 10 }}>{f.name}</h3>
