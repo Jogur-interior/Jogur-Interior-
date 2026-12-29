@@ -1197,7 +1197,7 @@ function ProjectTracker(props) {
   const { data, setTab, loadData, setNotice, setError, can, profile } = props;
   const [detailId, setDetailId] = useState(null);
   const [detailTab, setDetailTab] = useState('Tasks');
-  const [showViews, setShowViews] = useState(true);
+  const [showViews, setShowViews] = useState(false);
   const allProjects = data.projects.filter((p) => !isArchived(p));
   const [view, setView] = useState('All Projects');
   const [q, setQ] = useState('');
@@ -1283,20 +1283,25 @@ function ProjectTracker(props) {
       <h1>Project Tracker</h1>
       <p>Tasks, phases and issues update here automatically when your team completes work.</p>
       <span className="chip">{projects.length} of {allProjects.length} projects</span></div>
-    <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-      <div className="card" style={{ width: 240, flexShrink: 0, padding: 14 }}>
-        <button className="btn" aria-label="Views menu" onClick={() => setShowViews(!showViews)}
-          style={{ fontSize: 20, padding: '6px 12px', marginBottom: 8 }}>☰</button>
-        {showViews && <><small className="muted" style={{ letterSpacing: 1, display: 'block' }}>PREDEFINED VIEWS</small>
-        {['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month',
-          'Sales Phase', 'Design Phase', 'Technical Design Phase', 'Procurement Phase', 'Production Phase', 'Execution Phase', 'Handover Phase'].map((v) => (
-          <button key={v} onClick={() => setView(v)}
-            style={{ display: 'block', width: '100%', textAlign: 'left', padding: '11px 12px', marginTop: 6, borderRadius: 10, border: 0, cursor: 'pointer',
-              background: view === v ? 'rgba(233,30,99,.22)' : 'transparent', color: 'inherit', fontWeight: view === v ? 800 : 500 }}>
-            {v}</button>))}
-        <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%', marginTop: 14 }} /></>}
+    <div className="row" style={{ marginBottom: 14, alignItems: 'flex-start' }}>
+      <div style={{ position: 'relative' }}>
+        <button onClick={() => setShowViews(!showViews)}
+          style={{ background: 'transparent', border: 0, color: '#ff5252', fontSize: 17, fontWeight: 800, cursor: 'pointer', padding: '8px 4px' }}>
+          {view} <span style={{ fontSize: 13 }}>⌄</span></button>
+        {showViews && <div style={{ position: 'absolute', top: '100%', left: 0, zIndex: 80, width: 260, maxHeight: 460, overflowY: 'auto',
+          background: 'var(--card, #1d1d1d)', border: '1px solid var(--border)', borderRadius: 12, padding: 12, boxShadow: '0 24px 60px rgba(0,0,0,.65)' }}>
+          <small className="muted" style={{ letterSpacing: 1 }}>⌄ PREDEFINED VIEWS</small>
+          {['All Projects', 'In Progress', 'Completed', 'Delayed / Overdue', 'My Projects', 'No Owner', 'Ending This Month',
+            'Sales Phase', 'Design Phase', 'Technical Design Phase', 'Procurement Phase', 'Production Phase', 'Execution Phase', 'Handover Phase'].map((v) => (
+            <button key={v} onClick={() => { setView(v); setShowViews(false); }}
+              style={{ display: 'block', width: '100%', textAlign: 'left', padding: '10px 12px', marginTop: 4, borderRadius: 8, border: 0, cursor: 'pointer',
+                background: view === v ? 'rgba(233,30,99,.22)' : 'transparent', color: 'inherit', fontWeight: view === v ? 800 : 500 }}>
+              {v}</button>))}
+        </div>}
       </div>
-      <div style={{ flex: 1, minWidth: 320 }}>
+      <input placeholder="Search project, ID or owner…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
+    </div>
+    <div>
     <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
       <table className="proj-table-el" style={{ width: '100%', borderCollapse: 'collapse', minWidth: 1180 }}>
         <thead><tr style={{ textAlign: 'left' }}>
@@ -1347,7 +1352,6 @@ function ProjectTracker(props) {
       </table>
       {projects.length === 0 && <p className="muted" style={{ padding: 18 }}>No projects yet.</p>}
     </div>
-      </div>
     </div>
   </>);
 }
