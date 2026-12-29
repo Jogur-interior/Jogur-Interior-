@@ -1792,18 +1792,21 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
           const si = await supabase.from('subfolders').insert({ folder_id: folder.id, kind: 'design', name: 'Quotation Revisions' }).select().single();
           sub = si.data;
         }
-        const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+\.pdf$/i.test(f.name || ''));
-        const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
-        const fileName = `${draft.quotation_no || 'Quotation'}-Quotation-R${rev}.pdf`;
+        const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''));
+        const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)(-FINAL)?\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
+        const fileName = `${draft.quotation_no || 'Quotation'}-Quotation-R${rev}-FINAL.pdf`;
         const blob = downloadQuotationPdf({ ...draft, grand_total: grand }, true);
         const path = `${folder.id}/documents/${sub?.id || 'main'}/${Date.now()}-${fileName}`;
         const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
         if (!up.error) {
+          for (const old of prevRevs.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
+            await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
+          }
           await supabase.from('folder_files').insert({
             folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
             storage_path: path, size_bytes: blob.size, file_type: 'pdf',
           });
-          revMsg = ` PDF R${rev} saved in Documents → Quotation Revisions.`;
+          revMsg = ` PDF R${rev}-FINAL saved in Documents → Quotation Revisions.`;
         }
       }
     } catch (e) { /* quotation saved even if PDF upload fails */ }
