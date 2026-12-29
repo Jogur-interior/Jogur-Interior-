@@ -1637,19 +1637,39 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       <div className="spread" style={{ marginTop: 20, borderTop: '1px solid var(--border)', paddingTop: 16 }}>
         <span>
           <b>{visibleItems.length} of {catalogItems.length} items</b> <span className="muted">· Showing {visibleItems.length ? (catPageSafe - 1) * CAT_PAGE_SIZE + 1 : 0}–{Math.min(visibleItems.length, catPageSafe * CAT_PAGE_SIZE)} · Page {catPageSafe} of {catPageCount}</span>
-          {catSearch.trim() && <span className="row" style={{ marginTop: 8 }}>
-            <span className="chip" style={{ margin: 0 }}>Search: {catSearch}
-              <button style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', marginLeft: 6 }}
-                onClick={() => setCatSearch('')}>×</button></span>
-            <button style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer' }}
-              onClick={() => { setCatSearch(''); setCatFilterCategory(''); setCatFilterMaterial(''); setCatFilterBrand('');
-                setCatStandard('All items'); setCatFilterManufacturer(''); setCatFilterUom(''); setCatFilterVendor('');
-                setCatFilterStatus('All items'); setCatFilterDuplicates('All items'); setCatFilterCompanions('All items');
-                setCatFilterMissing('All');
-                setDimFilters({ length: { match: 'Exactly', unit: 'mm', value: '' },
-                  width: { match: 'Exactly', unit: 'mm', value: '' }, thickness: { match: 'Exactly', unit: 'mm', value: '' } }); }}>
-              Clear all</button>
-          </span>}
+          {(() => {
+            const chips = [
+              catSearch.trim() && ['Search', catSearch, () => setCatSearch('')],
+              catFilterCategory && ['Category', catFilterCategory, () => setCatFilterCategory('')],
+              catFilterMaterial && ['Material type', catFilterMaterial, () => setCatFilterMaterial('')],
+              catFilterBrand && ['Brand', catFilterBrand, () => setCatFilterBrand('')],
+              catStandard !== 'All items' && ['Standard', catStandard, () => setCatStandard('All items')],
+              catFilterManufacturer && ['Manufacturer', catFilterManufacturer, () => setCatFilterManufacturer('')],
+              catFilterUom && ['UOM', catFilterUom, () => setCatFilterUom('')],
+              catFilterVendor && ['Vendor', catFilterVendor, () => setCatFilterVendor('')],
+              catFilterStatus !== 'All items' && ['Status', catFilterStatus, () => setCatFilterStatus('All items')],
+              catFilterDuplicates !== 'All items' && ['Duplicates', catFilterDuplicates, () => setCatFilterDuplicates('All items')],
+              catFilterCompanions !== 'All items' && ['Companions', catFilterCompanions, () => setCatFilterCompanions('All items')],
+              catFilterMissing !== 'All' && ['Missing', catFilterMissing, () => setCatFilterMissing('All')],
+            ].filter(Boolean);
+            if (!chips.length) return null;
+            const clearAll = () => { setCatSearch(''); setCatFilterCategory(''); setCatFilterMaterial(''); setCatFilterBrand('');
+              setCatStandard('All items'); setCatFilterManufacturer(''); setCatFilterUom(''); setCatFilterVendor('');
+              setCatFilterStatus('All items'); setCatFilterDuplicates('All items'); setCatFilterCompanions('All items');
+              setCatFilterMissing('All'); setCatPage(1);
+              setDimFilters({ length: { match: 'Exactly', unit: 'mm', value: '' },
+                width: { match: 'Exactly', unit: 'mm', value: '' }, thickness: { match: 'Exactly', unit: 'mm', value: '' } }); };
+            return (<span className="row" style={{ marginTop: 10, flexWrap: 'wrap', gap: 8 }}>
+              {chips.map(([label, value, clear]) => (
+                <span key={label} className="chip" style={{ margin: 0, padding: '8px 14px', fontWeight: 600 }}>
+                  {label}: {value}
+                  <button title={`Clear ${label}`} style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', marginLeft: 8, fontWeight: 800 }}
+                    onClick={() => { clear(); setCatPage(1); }}>✕</button>
+                </span>))}
+              <button style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontWeight: 700 }}
+                onClick={clearAll}>Clear all</button>
+            </span>);
+          })()}
         </span>
         <span className="row" style={{ alignItems: 'flex-end' }}>
           <span><label>Sort</label>
