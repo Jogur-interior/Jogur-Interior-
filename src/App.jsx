@@ -1299,8 +1299,6 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <div className="row" style={{ margin: '16px 0' }}>
         {['Overview', 'Team'].map((t) => <button key={t} className={'btn' + (detailTab === t ? ' primary' : '')} style={{ borderRadius: 99 }}
           onClick={() => setDetailTab(t)}>{t}</button>)}
-        <button className="btn gold" style={{ borderRadius: 99 }}
-          onClick={() => { sessionStorage.setItem('openProjectId', detail.id); sessionStorage.setItem('selectedProjectId', detail.id); setTab('quotation'); }}>Open Quotation</button>
       </div>
       {detailTab === 'Team' ? (
         <div className="card">
