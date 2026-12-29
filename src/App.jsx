@@ -1459,17 +1459,40 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   }
 
   if (!folder) {
-    const list = data.folders.filter((f) => (isAdmin && showArchived ? folderArchived(f) : !folderArchived(f))).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
+    const list = data.folders.filter((f) => !folderArchived(f)).filter((f) => f.name.toLowerCase().includes(q.toLowerCase()));
+    const archivedList = data.folders.filter((f) => folderArchived(f));
+    const modalStyle = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 250, display: 'grid', placeItems: 'center', padding: 16 };
+    const windowStyle = { width: 'min(760px,100%)', maxHeight: '85vh', overflowY: 'auto', background: 'var(--card, #1d1d1d)', color: 'var(--text, #fff)', border: '1px solid var(--border)', borderRadius: 18, padding: 24, boxShadow: '0 30px 80px rgba(0,0,0,.6)' };
     return (<>
       <div className="spread"><h1>Documents</h1>
         {can('upload') && <button className="btn primary" onClick={newFolder}>+ New Folder</button>}</div>
       <p className="muted">Client folders are created automatically when you save a quotation. Inside each project: Sales to Designs, Design to Technical, Production, Procurement, Execution and Client Handover folders.</p>
       <div className="row" style={{ margin: '10px 0 16px' }}><input placeholder="Search client folder…" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 1 }} />
-        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Show active' : '📦 Archived (Admin only)'}</button>}
-        {isAdmin && <button className="btn" onClick={() => setShowTrash(!showTrash)}>🗑 Deleted Files ({deletedFiles.length}) — Admin only</button>}</div>
+        {isAdmin && <button className="btn gold" onClick={() => setShowArchived(true)}>📦 Archived ({archivedList.length}) — Admin only</button>}
+        {isAdmin && <button className="btn" onClick={() => setShowTrash(true)}>🗑 Deleted Files ({deletedFiles.length}) — Admin only</button>}</div>
+      {isAdmin && showArchived && (
+        <div style={modalStyle} onClick={() => setShowArchived(false)}>
+          <div style={windowStyle} onClick={(e) => e.stopPropagation()}>
+            <div className="spread"><h2 style={{ margin: 0 }}>📦 Archived Projects</h2>
+              <button className="btn" onClick={() => setShowArchived(false)}>✕ Close</button></div>
+            <p className="muted">Only Admin can see archived projects. Tap a project to open, or Unarchive to bring it back.</p>
+            {archivedList.length === 0 ? <p className="muted">No archived projects.</p> :
+              archivedList.map((f) => { const proj = folderProject(f); return (
+                <div key={f.id} className="spread" style={{ padding: '14px 4px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
+                  <span><b>📁 {f.name}</b><br /><small className="muted">{f.project_type || ''} {f.quotation_no || ''}</small></span>
+                  <span className="row">
+                    <button className="btn" onClick={() => { setShowArchived(false); setFolderId(f.id); setSubId(null); }}>Open</button>
+                    {proj && <button className="btn primary" onClick={() => setArchived(proj, false, setNotice, setError, loadData)}>Unarchive</button>}
+                  </span>
+                </div>); })}
+          </div>
+        </div>)}
       {isAdmin && showTrash && (
-        <div className="card" style={{ marginBottom: 16 }}>
-          <h3 style={{ marginTop: 0 }}>🗑 Deleted Files <small className="muted">(only Admin can see and restore)</small></h3>
+        <div style={modalStyle} onClick={() => setShowTrash(false)}>
+          <div style={windowStyle} onClick={(e) => e.stopPropagation()}>
+            <div className="spread"><h2 style={{ margin: 0 }}>🗑 Deleted Files</h2>
+              <button className="btn" onClick={() => setShowTrash(false)}>✕ Close</button></div>
+            <p className="muted">Only Admin can see and restore deleted files.</p>
           {deletedFiles.length === 0 ? <p className="muted">No deleted files.</p> :
             deletedFiles.map((entry) => (
               <div key={entry.id} className="spread" style={{ padding: '12px 4px', borderBottom: '1px solid var(--border)', flexWrap: 'wrap', gap: 10 }}>
@@ -1481,6 +1504,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
                   <button className="btn danger" onClick={() => deleteForever(entry)}>Delete forever</button>
                 </span>
               </div>))}
+          </div>
         </div>)}
 
       {list.length === 0 ? <div className="card"><p className="muted">No client folders yet. Save a quotation or tap + New Folder.</p></div> :
