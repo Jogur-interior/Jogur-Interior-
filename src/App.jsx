@@ -413,7 +413,6 @@ function TeamApp() {
         <div className="topbar">
           <button className="hamburger" aria-label="Open menu" onClick={() => setMobileNav(true)}>☰</button>
           <b style={{ fontSize: 18, flex: 1 }}>{showProfile ? 'Profile' : (TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard')}</b>
-          {isAdmin && <button className="btn gold" onClick={() => { sessionStorage.setItem('showArchivedProjects', '1'); setShowProfile(false); setTab('savedProjects'); }}>📦 Archived ({data.projects.filter((p) => isArchived(p)).length})</button>}
           {isAdmin && <button className="btn" onClick={() => setShowDeleted(true)}>🗑 Deleted ({deletedItems.length + deletedFilesAll.length})</button>}
           {isAdmin && showDeleted && (
             <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 260, display: 'grid', placeItems: 'center', padding: 16 }}
@@ -1476,7 +1475,9 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
     </div>
 
     <div className="spread"><h2 style={{ marginBottom: 4 }}>{showArchived ? 'Archived projects' : 'All projects'}</h2>
-      {showArchived && <button className="btn" onClick={() => { setShowArchived(false); sessionStorage.removeItem('showArchivedProjects'); }}>Show active projects</button>}</div>
+      {isAdmin && (showArchived
+        ? <button className="btn" onClick={() => { setShowArchived(false); sessionStorage.removeItem('showArchivedProjects'); }}>Show active projects</button>
+        : <button className="btn gold" onClick={() => setShowArchived(true)}>📦 Archived ({archived.length})</button>)}</div>
     <p className="muted" style={{ marginTop: 0 }}>Search, filter and open a project for its records and team. Archive is only in this Projects tab{isAdmin ? '' : ' and only Admin can archive'} — archived project will hide from all tabs.</p>
     <div className="row" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
       <input placeholder="Search by name, quotation no, or status" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: 2, minWidth: 240 }} />
