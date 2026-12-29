@@ -1284,7 +1284,7 @@ function ProjectTracker(props) {
       <p>Tasks, phases and issues update here automatically when your team completes work.</p>
       <span className="chip">{projects.length} of {allProjects.length} projects</span></div>
     <div style={{ display: 'flex', gap: 16, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-      <div className="card" style={{ width: showViews ? 240 : 64, flexShrink: 0, padding: 14 }}>
+      <div className="card" style={{ width: 240, flexShrink: 0, padding: 14 }}>
         <button className="btn" aria-label="Views menu" onClick={() => setShowViews(!showViews)}
           style={{ fontSize: 20, padding: '6px 12px', marginBottom: 8 }}>☰</button>
         {showViews && <><small className="muted" style={{ letterSpacing: 1, display: 'block' }}>PREDEFINED VIEWS</small>
