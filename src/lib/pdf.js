@@ -1,5 +1,6 @@
 import { jsPDF } from 'jspdf';
 import { projectTotals } from './data';
+import { LOGO_COVER } from './logoCover';
 
 const rs = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const GOLD = [201, 162, 75], DARK = [22, 20, 18], CREAM = [250, 246, 238], MUTED = [120, 112, 100];
@@ -21,20 +22,11 @@ export function downloadQuotationPdf(p) {
   doc.setFillColor(...DARK); doc.rect(0, 0, 210, 297, 'F');
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.rect(10, 10, 190, 277);
   doc.setLineWidth(0.25); doc.rect(13, 13, 184, 271);
-  // Luxury cover design: soft gold glow, arch, corner ornaments
-  for (let r = 95; r > 20; r -= 7) {
-    const shade = Math.round(22 + (95 - r) * 0.22);
-    doc.setFillColor(shade + 8, shade + 2, shade - 6);
-    doc.circle(105, 128, r, 'F');
-  }
-  doc.setFillColor(...DARK); doc.rect(0, 238, 210, 59, 'F'); doc.rect(0, 0, 210, 24, 'F');
-  // gold arch outline behind title
-  doc.setDrawColor(150, 120, 62); doc.setLineWidth(0.55);
-  doc.line(42, 232, 42, 108); doc.line(168, 232, 168, 108); doc.line(42, 232, 168, 232);
-  doc.lines([[0, -30], [14, -30], [49, -40], [49, 10], [14, 30], [0, 30]], 42, 108);
-  doc.setDrawColor(96, 78, 44); doc.setLineWidth(0.3);
-  doc.line(47, 232, 47, 112); doc.line(163, 232, 163, 112);
-  doc.lines([[0, -26], [13, -27], [45, -36], [45, 9], [13, 27], [0, 27]], 47, 112);
+  // Luxury logo (gold JI in a circle, living room + house drawing),
+  // feathered into the cover background so no image box shows.
+  try { doc.addImage(LOGO_COVER, 'JPEG', 63, 17, 84, 93.3); } catch (e) { /* cover still renders without logo */ }
+  doc.setDrawColor(150, 120, 62); doc.setLineWidth(0.45); doc.roundedRect(60, 14, 90, 99.3, 3, 3);
+  doc.setDrawColor(96, 78, 44); doc.setLineWidth(0.25); doc.roundedRect(62.5, 16.5, 85, 94.3, 2.5, 2.5);
   // corner ornaments
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.7);
   [[16,16,1,1],[194,16,-1,1],[16,281,1,-1],[194,281,-1,-1]].forEach(([x,y,dx,dy]) => {
@@ -44,24 +36,16 @@ export function downloadQuotationPdf(p) {
   // fine gold dust dots
   doc.setFillColor(170, 138, 72);
   [[34,70],[176,70],[28,150],[182,150],[36,214],[174,214],[58,34],[152,34]].forEach(([x,y]) => doc.circle(x, y, 0.8, 'F'));
-  doc.setDrawColor(...GOLD); doc.setLineWidth(0.7); doc.circle(105, 52, 15);
-  doc.setFont('times', 'bold'); doc.setFontSize(25); doc.setTextColor(...GOLD);
-  doc.text('JI', 105, 56.8, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(15); doc.setTextColor(255, 255, 255);
-  doc.text('J O G U R   I N T E R I O R', 105, 82, { align: 'center' });
-  doc.setFontSize(9); doc.setTextColor(...GOLD);
-  doc.text('I N T E R I O R   D E S I G N   &   C O N S T R U C T I O N', 105, 90, { align: 'center' });
-  goldRule(75, 135, 98);
   doc.setFont('times', 'italic'); doc.setFontSize(15); doc.setTextColor(230, 222, 205);
-  doc.text('Your dream home, designed to be lived in.', 105, 118, { align: 'center' });
+  doc.text('Your dream home, designed to be lived in.', 105, 124, { align: 'center' });
   doc.setFont('times', 'bold'); doc.setFontSize(34); doc.setTextColor(255, 255, 255);
-  doc.text('Project Quotation', 105, 138, { align: 'center' });
+  doc.text('Project Quotation', 105, 142, { align: 'center' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GOLD);
-  doc.text('P R E P A R E D   E X C L U S I V E L Y   F O R', 105, 154, { align: 'center' });
+  doc.text('P R E P A R E D   E X C L U S I V E L Y   F O R', 105, 156, { align: 'center' });
   doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(255, 255, 255);
-  doc.text(p.client_name || 'Client', 105, 166, { align: 'center' });
+  doc.text(p.client_name || 'Client', 105, 168, { align: 'center' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(220, 214, 200);
-  doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 105, 176, { align: 'center' });
+  doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 105, 178, { align: 'center' });
   // Investment card
   doc.setFillColor(34, 31, 27); doc.roundedRect(45, 190, 120, 34, 3, 3, 'F');
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.4); doc.roundedRect(45, 190, 120, 34, 3, 3);
