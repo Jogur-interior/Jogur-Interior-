@@ -13,6 +13,14 @@ import { adminProfileOf, moveToDeleted, saveDeletedItems } from './lib/trash';
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
 const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
 const projStatus = (proj) => proj?.data?.status || 'To be taken';
+const nextQuotationNo = (projects) => {
+  const year = new Date().getFullYear();
+  const nums = (projects || []).map((p) => {
+    const m = String(p.quotation_no || p.data?.quotation_no || '').match(new RegExp(`^JI-${year}-(\d+)$`));
+    return m ? Number(m[1]) : 0;
+  });
+  return `JI-${year}-${String(Math.max(0, ...nums) + 1).padStart(3, '0')}`;
+};
 const DOC_FOLDERS = ['Sales to Designs', 'Design to Technical Designs', 'Technical Designs to Production', 'Technical Designs to Procurement', 'Technical Designs to Execution', 'Production to Execution', 'Execution to Client Handover'];
 const projProgress = (proj) => Math.min(100, Math.max(0, Number(proj?.data?.progress) || 0));
 async function updateProjectField(proj, patch, setNotice, setError, loadData) {
@@ -1224,7 +1232,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   };
   const stageCount = (stage) => active.filter((p) => stageOf(p) === stage).length;
   async function copyProject(p) {
-    const copy = { ...p.data, archived: false, client_name: (p.client_name || 'Client') + ' (Copy)', quotation_no: p.quotation_no + '-COPY' };
+    const copy = { ...p.data, archived: false, client_name: (p.client_name || 'Client') + ' (Copy)', quotation_no: nextQuotationNo(data.projects) };
     const { error } = await supabase.from('projects').insert({ client_name: copy.client_name, project_type: copy.project_type, quotation_no: copy.quotation_no, grand_total: projectTotals(copy).grand, data: copy });
     if (error) setError(error.message); else { setNotice('Project copied.'); loadData(); }
   }
@@ -1545,13 +1553,14 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
   }, []);
 
   function openProject(p) { sessionStorage.setItem('selectedProjectId', p.id); setOpenId(p.id); setDraft(JSON.parse(JSON.stringify(p.data))); setShareUrl(''); }
-  function newProject() { setOpenId('new'); setDraft(blankProject(rates)); setShareUrl(''); }
+  function newProject() { setOpenId('new'); setDraft({ ...blankProject(rates), quotation_no: nextQuotationNo(data.projects) }); setShareUrl(''); }
 
   async function save() {
     if (readOnly) return;
     if (!draft.client_name.trim()) { setError('Please enter client name before saving.'); return; }
     setSaving(true);
     const grand = projectTotals(draft).grand;
+    if (openId === 'new') draft.quotation_no = nextQuotationNo(data.projects);
     const latest = data.projects.find((x) => x.id === openId)?.data || {};
     const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: { ...draft, tasks: latest.tasks ?? draft.tasks, phases: latest.phases ?? draft.phases, issues: latest.issues ?? draft.issues, bom_list: latest.bom_list ?? draft.bom_list, bom_approval: latest.bom_approval ?? draft.bom_approval, bom_meta: latest.bom_meta ?? draft.bom_meta, activity: latest.activity ?? draft.activity, quote_start_date: draft.quote_start_date || draft.start_date || '', quote_end_date: draft.quote_end_date || draft.end_date || '', start_date: data.projects.find((x) => x.id === openId)?.data?.start_date || draft.quote_start_date || draft.start_date || '', end_date: data.projects.find((x) => x.id === openId)?.data?.end_date || draft.quote_end_date || draft.end_date || '', updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() };
     let projectId = openId;
