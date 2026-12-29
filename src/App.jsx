@@ -765,8 +765,14 @@ function CardMenu({ items }) {
   const visible = items.filter(Boolean);
   if (!visible.length) return null;
   return (<div className="card-menu" ref={ref} onClick={(e) => e.stopPropagation()}>
-    <button className="dots" aria-label="More options" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setPos({ top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) }); setOpen(!open); }}>⋮</button>
-    {open && <div className="card-menu-list" style={pos ? { position: 'fixed', top: pos.top, right: pos.right } : undefined}>{visible.map((it, i) => (
+    <button className="dots" aria-label="More options" onClick={(e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      const menuH = Math.min(visible.length * 47 + 14, window.innerHeight - 24);
+      const top = r.bottom + 6 + menuH > window.innerHeight ? Math.max(8, r.top - menuH - 6) : r.bottom + 6;
+      setPos({ top, right: Math.max(8, window.innerWidth - r.right), maxHeight: menuH });
+      setOpen(!open);
+    }}>⋮</button>
+    {open && <div className="card-menu-list" style={pos ? { position: 'fixed', top: pos.top, right: pos.right, maxHeight: pos.maxHeight, overflowY: 'auto' } : undefined}>{visible.map((it, i) => (
       <button key={i} className={it.danger ? 'danger-text' : ''} onClick={() => { setOpen(false); it.onClick(); }}>{it.label}</button>))}</div>}
   </div>);
 }
