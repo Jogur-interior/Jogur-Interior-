@@ -13,6 +13,7 @@ import { adminProfileOf, moveToDeleted, saveDeletedItems } from './lib/trash';
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
 const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
 const projStatus = (proj) => proj?.data?.status || 'To be taken';
+const DOC_FOLDERS = ['Sales to Designs', 'Design to Technical Designs', 'Technical Designs to Production', 'Technical Designs to Procurement', 'Technical Designs to Execution', 'Production to Execution', 'Execution to Client Handover'];
 const projProgress = (proj) => Math.min(100, Math.max(0, Number(proj?.data?.progress) || 0));
 async function updateProjectField(proj, patch, setNotice, setError, loadData) {
   const actor = window.__actor || 'Team member';
@@ -1784,7 +1785,6 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   const folderProject = (f) => data.projects.find((p) => p.id === f.project_id);
   const folderArchived = (f) => isArchived(folderProject(f));
   const isDesign = true;
-  const DOC_FOLDERS = ['Sales to Designs', 'Design to Technical Designs', 'Technical Designs to Production', 'Technical Designs to Procurement', 'Technical Designs to Execution', 'Production to Execution', 'Execution to Client Handover'];
   const folder = data.folders.find((f) => f.id === folderId);
   const sub = data.subfolders.find((s) => s.id === subId);
   const filesHere = data.files.filter((f) => f.folder_id === folderId && (subId ? f.subfolder_id === subId : !f.subfolder_id));
