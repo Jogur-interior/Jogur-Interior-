@@ -1600,13 +1600,16 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       <div className="spread"><h2 style={{ margin: '4px 0 14px' }}>Project journey</h2>
         <span className="chip" style={{ margin: 0 }}>Whole portfolio</span></div>
       <div className="row muted" style={{ marginBottom: 14, fontSize: 13 }}>
-        <span>■ Not started</span><span style={{ color: '#f44336' }}>■ Under way</span><span style={{ color: '#00c896' }}>■ Delivered</span>
+        <span>■ Not started</span><span style={{ color: '#f44336' }}>■ Under way</span><span style={{ color: '#00c896' }}>■ Delivered</span><span style={{ color: '#ff9800' }}>■ On Hold</span><span style={{ color: '#ab47bc' }}>■ In Review</span>
       </div>
       {(() => {
-        const counts = STAGES.map((stage) => stageCount(stage));
+        const JOURNEY = [...STAGES, 'On Hold', 'In Review'];
+        const counts = JOURNEY.map((stage) => stage === 'On Hold' ? onHold
+          : stage === 'In Review' ? active.filter((x) => x.data?.status === 'In Review').length
+          : stageCount(stage));
         const maxCount = Math.max(1, ...counts);
         const W = 980; const H = 58; const mid = 33;
-        const xs = STAGES.map((_, i) => 70 + i * ((W - 140) / (STAGES.length - 1)));
+        const xs = JOURNEY.map((_, i) => 70 + i * ((W - 140) / (JOURNEY.length - 1)));
         const half = counts.map((c) => Math.max(1.5, (c / maxCount) * 17));
         const top = xs.map((x, i) => [x, mid - half[i]]);
         const bottom = xs.map((x, i) => [x, mid + half[i]]).reverse();
@@ -1628,7 +1631,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
             </defs>
             <path d={`${smooth(top)} L ${W - 8} ${mid - half[half.length - 1]} L ${W - 8} ${mid + half[half.length - 1]} ${smooth(bottom).replace(/^M[^C]+/, `L ${bottom[0][0]} ${bottom[0][1]} `)} L 8 ${mid + half[0]} L 8 ${mid - half[0]} Z`}
               fill="url(#journeyWave)" opacity="0.94" />
-            {STAGES.map((stage, i) => (
+            {JOURNEY.map((stage, i) => (
               <g key={stage} textAnchor="middle">
                 <text x={xs[i]} y={16} fontSize="16" fontWeight="900" fill={counts[i] ? 'var(--text)' : 'var(--muted)'}>{counts[i]}</text>
                 <circle cx={xs[i]} cy={mid} r="6" fill="none" stroke="#fff" strokeWidth="2" opacity={counts[i] ? 1 : 0.45} />
@@ -1637,7 +1640,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
           </svg>
         </div>);
       })()}
-      <p className="muted" style={{ marginBottom: 0 }}>Not on the journey: {cancelled} cancelled, {onHold} on hold.</p>
+      <p className="muted" style={{ marginBottom: 0 }}>Not on the journey: {cancelled} cancelled.</p>
     </div>
 
     <div className="spread"><h2 style={{ marginBottom: 4 }}>{showArchived ? 'Archived projects' : 'All projects'}</h2>
