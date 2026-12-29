@@ -1349,8 +1349,8 @@ function ProjectTracker(props) {
                   {(data.profiles || []).map((x) => <option key={x.id} value={x.full_name || x.email}>{x.full_name || x.email}</option>)}
                   {p.data?.owner && !(data.profiles || []).some((x) => (x.full_name || x.email) === p.data.owner) && <option value={p.data.owner}>{p.data.owner}</option>}
                 </select> : owner}</td>
-              <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)' }}>
-                <span style={{ display: 'block', textAlign: 'center', padding: '9px 10px', borderRadius: 4, fontWeight: 700, color: '#111', background: STATUS_COLORS[projStatus(p)] || '#b8c4ce', whiteSpace: 'nowrap' }}>{projStatus(p)}</span></td>
+              <td style={{ padding: '10px 12px', borderBottom: '1px solid var(--border)', minWidth: 150 }}>
+                <StatusSelect proj={p} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /></td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{bar(taskDone, tasks.length)}</td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{bar(phaseDone, PHASES.length)}</td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{issues.length ? bar(issueDone, issues.length) : <span className="chip" style={{ margin: 0 }}>No Issues</span>}</td>
