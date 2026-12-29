@@ -2316,22 +2316,6 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
               {/-FINAL\.pdf$/i.test(f.name || '') && <span style={{ marginLeft: 8, color: '#66bb6a', fontWeight: 800 }}>✅ FINAL</span>}</span>
             <span className="muted">{fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 14 }} onClick={(e) => e.stopPropagation()}>
-              {/Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || '') && can('upload') &&
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', whiteSpace: 'nowrap' }}>
-                  <input type="checkbox" checked={/-FINAL\.pdf$/i.test(f.name || '')} style={{ width: 20, height: 20 }}
-                    onChange={async (e) => {
-                      const revs = (data.files || []).filter((x) => x.folder_id === f.folder_id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(x.name || ''));
-                      for (const old of revs.filter((x) => /-FINAL\.pdf$/i.test(x.name || ''))) {
-                        await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
-                      }
-                      if (e.target.checked) {
-                        await supabase.from('folder_files').update({ name: f.name.replace(/\.pdf$/i, '-FINAL.pdf') }).eq('id', f.id);
-                        setNotice('Marked as Final Quotation ✅');
-                      } else setNotice('Final Quotation mark removed.');
-                      loadData();
-                    }} />
-                  <b>Final Quotation</b>
-                </label>}
               <CardMenu items={[
                 can('download') && { label: '👁 Preview', onClick: () => openFile(f) },
                 can('download') && { label: '⬇ Download', onClick: () => downloadFile(f) },
