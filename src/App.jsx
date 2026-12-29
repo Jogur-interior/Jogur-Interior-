@@ -1519,11 +1519,6 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
         <div><label>Project type</label><input disabled={readOnly} value={draft.project_type} onChange={(e) => set({ project_type: e.target.value })} /></div>
         <div><label>Location</label><input disabled={readOnly} value={draft.location} onChange={(e) => set({ location: e.target.value })} /></div>
         <div><label>Quotation No.</label><input disabled={readOnly} value={draft.quotation_no} onChange={(e) => set({ quotation_no: e.target.value })} /></div>
-        <div><label>Owner (worker in charge)</label><input disabled={readOnly} list="owner-names-q" placeholder="Type or select worker name" value={draft.owner || ''} onChange={(e) => set({ owner: e.target.value })} />
-          <datalist id="owner-names-q">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist></div>
-        <div><label>Status</label><select disabled={readOnly} value={draft.status || 'To be taken'} onChange={(e) => set({ status: e.target.value })}>
-          {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}</select></div>
-        <div><label>Project completed %</label><input disabled={readOnly} type="number" min="0" max="100" value={draft.progress ?? 0} onChange={(e) => set({ progress: Math.min(100, Math.max(0, Number(e.target.value) || 0)) })} /></div>
         <div><label>Quotation start date (final — locked after save)</label><DatePicker disabled={readOnly || openId !== 'new'} value={draft.quote_start_date || draft.start_date || ''} onChange={(v) => set({ quote_start_date: v })} /></div>
         <div><label>Quotation end date (final — locked after save)</label><DatePicker disabled={readOnly || openId !== 'new'} value={draft.quote_end_date || draft.end_date || ''} onChange={(v) => set({ quote_end_date: v })} /></div>
       </div>
