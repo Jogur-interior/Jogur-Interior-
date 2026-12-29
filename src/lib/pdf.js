@@ -19,7 +19,24 @@ export function downloadQuotationPdf(p) {
   const goldRule = (x1, x2, yy) => { doc.setDrawColor(...GOLD); doc.setLineWidth(0.6); doc.line(x1, yy, x2, yy); };
 
   // ---------- Luxury cover ----------
-  doc.setFillColor(...DARK); doc.rect(0, 0, 210, 297, 'F');
+  doc.setFillColor(250, 246, 238); doc.rect(0, 0, 210, 297, 'F');
+  // 2D floor-plan + 3D home watermark (light gold, behind text)
+  doc.setDrawColor(222, 204, 164); doc.setLineWidth(0.5);
+  // 2D plan left-bottom
+  doc.rect(18, 196, 52, 62); doc.line(18, 224, 48, 224); doc.line(48, 196, 48, 240); doc.line(48, 240, 70, 240);
+  doc.rect(24, 202, 18, 14); doc.circle(58, 210, 7); doc.line(24, 248, 42, 248); doc.line(24, 252, 42, 252);
+  doc.lines([[0, -10], [10, 0]], 48, 224);
+  // 2D plan right-top
+  doc.rect(146, 30, 46, 54); doc.line(146, 56, 170, 56); doc.line(170, 30, 170, 70); doc.line(170, 70, 192, 70);
+  doc.rect(152, 36, 14, 12); doc.circle(181, 44, 6);
+  // 3D home outline right-bottom
+  doc.lines([[28, -14], [0, 34], [-28, 14], [0, -34]], 142, 214);
+  doc.lines([[28, -14], [0, 34], [-28, 14], [0, -34]], 142, 200);
+  doc.line(142, 214, 142, 200); doc.line(170, 200, 170, 186); doc.line(170, 234, 170, 220); doc.line(142, 248, 142, 234);
+  doc.lines([[14, -20], [14, 6]], 142, 200); doc.rect(150, 218, 10, 14);
+  // 3D cube left-top
+  doc.rect(22, 42, 30, 30); doc.rect(32, 32, 30, 30);
+  doc.line(22, 42, 32, 32); doc.line(52, 42, 62, 32); doc.line(52, 72, 62, 62); doc.line(22, 72, 32, 62);
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.rect(10, 10, 190, 277);
   doc.setLineWidth(0.25); doc.rect(13, 13, 184, 271);
   // Luxury logo (gold JI in a circle, living room + house drawing),
@@ -36,23 +53,23 @@ export function downloadQuotationPdf(p) {
   // fine gold dust dots
   doc.setFillColor(170, 138, 72);
   [[34,70],[176,70],[28,150],[182,150],[36,214],[174,214],[58,34],[152,34]].forEach(([x,y]) => doc.circle(x, y, 0.8, 'F'));
-  doc.setFont('times', 'italic'); doc.setFontSize(15); doc.setTextColor(230, 222, 205);
+  doc.setFont('times', 'italic'); doc.setFontSize(15); doc.setTextColor(110, 96, 72);
   doc.text('Your dream home, designed to be lived in.', 105, 124, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(34); doc.setTextColor(255, 255, 255);
+  doc.setFont('times', 'bold'); doc.setFontSize(34); doc.setTextColor(34, 30, 24);
   doc.text('Project Quotation', 105, 142, { align: 'center' });
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GOLD);
   doc.text('P R E P A R E D   E X C L U S I V E L Y   F O R', 105, 156, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(255, 255, 255);
+  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(34, 30, 24);
   doc.text(p.client_name || 'Client', 105, 168, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(220, 214, 200);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(110, 96, 72);
   doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 105, 178, { align: 'center' });
   // Investment card
-  doc.setFillColor(34, 31, 27); doc.roundedRect(45, 190, 120, 34, 3, 3, 'F');
+  doc.setFillColor(255, 253, 248); doc.roundedRect(45, 190, 120, 34, 3, 3, 'F');
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.4); doc.roundedRect(45, 190, 120, 34, 3, 3);
   doc.setFontSize(9); doc.setTextColor(...GOLD); doc.text('T O T A L   I N V E S T M E N T', 105, 201, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(255, 255, 255);
+  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(34, 30, 24);
   doc.text(rs(t.grand), 105, 215, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(200, 194, 180);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(120, 108, 88);
   doc.text(`Quotation No: ${p.quotation_no || ''}    •    ${new Date().toLocaleDateString('en-IN')}`, 105, 238, { align: 'center' });
   doc.setTextColor(...GOLD); doc.setFontSize(11);
   doc.text('Call / WhatsApp: +91 96066 57028', 105, 262, { align: 'center' });
