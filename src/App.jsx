@@ -2101,9 +2101,27 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     }
     setNotice('Files uploaded. Team can now see them on mobile and laptop.'); loadData();
   }
+  const [preview, setPreview] = useState(null);
   async function openFile(f) {
     const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.storage_path, 3600);
-    if (error) setError(error.message); else window.open(signed.signedUrl, '_blank');
+    if (error) setError(error.message); else setPreview({ file: f, url: signed.signedUrl });
+  }
+  async function generateFinalPdf() {
+    const proj = folderProject(folder);
+    if (!proj) { setError('Project not found for this folder.'); return; }
+    const draft = { ...proj.data, client_name: proj.client_name, project_type: proj.project_type, quotation_no: proj.quotation_no, grand_total: proj.grand_total, rooms: proj.data?.rooms || [] };
+    const prevRevs = (data.files || []).filter((f) => f.folder_id === folder.id && /Quotation-R\d+(-FINAL)?\.pdf$/i.test(f.name || ''));
+    const rev = prevRevs.reduce((m, f) => Math.max(m, Number((f.name.match(/Quotation-R(\d+)(-FINAL)?\.pdf$/i) || [])[1] ?? -1)), -1) + 1;
+    const fileName = `${proj.quotation_no || 'Quotation'}-Quotation-R${rev}-FINAL.pdf`;
+    const blob = downloadQuotationPdf(draft, true);
+    const path = `${folder.id}/documents/${subId || 'main'}/${Date.now()}-${fileName}`;
+    const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
+    if (up.error) { setError(up.error.message); return; }
+    for (const old of prevRevs.filter((f) => /-FINAL\.pdf$/i.test(f.name || ''))) {
+      await supabase.from('folder_files').update({ name: old.name.replace(/-FINAL\.pdf$/i, '.pdf') }).eq('id', old.id);
+    }
+    await supabase.from('folder_files').insert({ folder_id: folder.id, subfolder_id: subId, kind: 'design', name: fileName, storage_path: path, size_bytes: blob.size, file_type: 'pdf' });
+    setNotice(`Final quotation PDF R${rev}-FINAL created.`); loadData();
   }
   async function downloadFile(f) {
     const { data: signed, error } = await supabase.storage.from(BUCKET).createSignedUrl(f.storage_path, 3600, { download: f.name });
@@ -2214,7 +2232,26 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
       </div>
     </>}
 
-    <h2 style={{ marginTop: 22 }}>{sub ? `Files in ${sub.name}` : 'Files'}</h2>
+    <div className="spread" style={{ marginTop: 22 }}><h2 style={{ margin: 0 }}>{sub ? `Files in ${sub.name}` : 'Files'}</h2>
+      {sub?.name === 'Quotation Revisions' && can('upload') &&
+        <button className="btn primary" onClick={generateFinalPdf}>Generate Final Quotation PDF</button>}</div>
+    {preview && (
+      <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.8)', zIndex: 300, display: 'grid', placeItems: 'center', padding: 16 }}
+        onClick={() => setPreview(null)}>
+        <div style={{ width: 'min(980px,100%)', height: '90vh', background: 'var(--card, #1d1d1d)', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column' }}
+          onClick={(e) => e.stopPropagation()}>
+          <div className="spread" style={{ marginBottom: 12 }}>
+            <b style={{ wordBreak: 'break-word' }}>{preview.file.name}</b>
+            <div className="row">
+              <button className="btn gold" onClick={() => downloadFile(preview.file)}>⬇ Download</button>
+              <button className="btn" onClick={() => setPreview(null)}>✕ Close</button>
+            </div>
+          </div>
+          {/\.(png|jpe?g|gif|webp)$/i.test(preview.file.name)
+            ? <img src={preview.url} alt={preview.file.name} style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain', margin: 'auto' }} />
+            : <iframe title={preview.file.name} src={preview.url} style={{ flex: 1, width: '100%', border: 0, borderRadius: 10, background: '#fff' }} />}
+        </div>
+      </div>)}
     {filesHere.length === 0 ? <div className="card"><p className="muted">No files here yet.</p></div> :
       <div className="grid">{filesHere.map((f) => (
         <div className="card" key={f.id}>
@@ -2222,7 +2259,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
           <h3 style={{ wordBreak: 'break-word', marginTop: 10 }}>{f.name}</h3>
           <p className="muted">{fmtSize(f.size_bytes)} · {fmtDate(f.created_at)}</p>
           <div className="row">
-            {can('download') && <button className="btn primary" onClick={() => openFile(f)}>👁 View / Open</button>}
+            {can('download') && <button className="btn primary" onClick={() => openFile(f)}>👁 Preview</button>}
             {can('download') && <button className="btn gold" onClick={() => downloadFile(f)}>⬇ Download</button>}
             {can('delete') && <button className="btn danger" onClick={() => deleteFile(f)}>Delete</button>}
           </div></div>))}</div>}
