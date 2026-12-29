@@ -3,6 +3,7 @@ import * as XLSX from 'xlsx';
 import { supabase } from './lib/supabaseClient';
 import { uid, fmtDate } from './lib/utils';
 import { askDelete } from './lib/deleteConfirm';
+import { downloadRfqPdf } from './lib/pdf';
 
 const SUBS = ['Dashboard', 'All Items', 'Material Issuance', 'Stock Movements', 'Replenishment',
   'Locations', 'Procurement BOMs', 'Receiving History', 'Returns & Damage', 'Tools & Consumables', 'Reports', 'BOM Details'];
@@ -782,6 +783,10 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
             onChange={(e) => saveKey('procurement_rfqs', rfqs.map((x) => x.id === r.id ? { ...x, status: e.target.value } : x), 'RFQ status updated ✅')}>
             {['Draft', 'Sent', 'Quoted', 'Approved', 'Cancelled'].map((t) => <option key={t}>{t}</option>)}</select></td>
           <td><span className="row" style={{ flexWrap: 'nowrap' }}>
+            <button className="btn" title="Download RFQ PDF" onClick={() => {
+              downloadRfqPdf(r, vendors.find((v) => v.name === r.vendor));
+              setNotice('RFQ PDF downloaded ✅');
+            }}>PDF</button>
             <button className="btn" title="Edit RFQ" onClick={() => setEditRfq({ ...r })}>✎</button>
             <button className="btn" title="Create PO from RFQ" onClick={() => { setPoForm({ vendor: r.vendor || '', items: r.items || '', amount: '', expectedDate: r.requiredDate || '', status: 'Draft' }); setSub('Purchase Orders'); }}>PO</button>
             {isAdmin && <button className="btn danger" onClick={async () => {

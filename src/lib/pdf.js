@@ -160,6 +160,118 @@ export function downloadQuotationPdf(p) {
   doc.save(`Jogur-Interior-Quotation-${(p.client_name || 'Client').replace(/\s+/g, '-')}.pdf`);
 }
 
+export function downloadRfqPdf(rfq, vendor) {
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  let y = 0, pageNo = 1;
+  const fmt = (value) => {
+    if (!value) return '—';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+  const footer = () => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...MUTED);
+    doc.text('JOGUR INTERIOR  •  Interior Design & Construction  •  +91 96066 57028', 105, 290, { align: 'center' });
+    doc.text(String(pageNo), 196, 290, { align: 'right' });
+  };
+  const header = () => {
+    doc.setFillColor(...CREAM); doc.rect(0, 0, 210, 297, 'F');
+    doc.setFillColor(...DARK); doc.rect(0, 0, 210, 34, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(255, 255, 255);
+    doc.text('JOGUR INTERIOR', 14, 15);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GOLD);
+    doc.text('Interior Design & Construction  •  Bengaluru', 14, 22);
+    doc.text('Call / WhatsApp: +91 96066 57028', 14, 28);
+    doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(255, 255, 255);
+    doc.text('Request for Quotation', 196, 17, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GOLD);
+    doc.text(rfq.code || 'RFQ', 196, 25, { align: 'right' });
+    footer();
+    y = 44;
+  };
+  const itemsHeader = () => {
+    doc.setFillColor(...DARK); doc.roundedRect(14, y - 6, 182, 11, 2, 2, 'F');
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...GOLD);
+    doc.text('NO.', 18, y + 1);
+    doc.text('ITEM & QUANTITY', 30, y + 1);
+    doc.text('RATE', 151, y + 1, { align: 'right' });
+    doc.text('AMOUNT', 191, y + 1, { align: 'right' });
+    y += 11;
+  };
+  const newPage = () => { doc.addPage(); pageNo++; header(); itemsHeader(); };
+
+  header();
+  doc.setFont('times', 'bold'); doc.setFontSize(18); doc.setTextColor(...DARK);
+  const titleLines = doc.splitTextToSize(rfq.title || 'Material quotation request', 182);
+  doc.text(titleLines, 14, y); y += titleLines.length * 7 + 3;
+
+  const vendorName = vendor?.name || rfq.vendor || '—';
+  const vendorLines = [
+    vendor?.contact ? `Contact: ${vendor.contact}` : '',
+    vendor?.phone ? `Phone: ${vendor.phone}` : '',
+    vendor?.email ? `Email: ${vendor.email}` : '',
+    [vendor?.address, vendor?.city, vendor?.state].filter(Boolean).join(', '),
+  ].filter(Boolean);
+  const projects = (rfq.projects || []).filter(Boolean).join(', ');
+  const details = [
+    ['Vendor', vendorName],
+    ['RFQ date', fmt(rfq.when || new Date())],
+    ['Required date', fmt(rfq.requiredDate)],
+    projects ? ['Project', projects] : null,
+    rfq.category ? ['Category', rfq.category] : null,
+    (rfq.bomCodes || []).length ? ['BOM', rfq.bomCodes.join(', ')] : null,
+  ].filter(Boolean);
+
+  doc.setFillColor(243, 236, 222); doc.roundedRect(14, y, 182, 10 + details.length * 6.5 + vendorLines.length * 5, 2, 2, 'F');
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.3); doc.roundedRect(14, y, 182, 10 + details.length * 6.5 + vendorLines.length * 5, 2, 2);
+  y += 8;
+  details.forEach(([label, value]) => {
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.setTextColor(...MUTED);
+    doc.text(label, 19, y);
+    doc.setFont('helvetica', 'bold'); doc.setTextColor(...DARK);
+    doc.text(doc.splitTextToSize(String(value), 128), 58, y);
+    y += 6.5;
+  });
+  vendorLines.forEach((line) => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...MUTED);
+    doc.text(doc.splitTextToSize(line, 168), 19, y); y += 5;
+  });
+  y += 12;
+
+  itemsHeader();
+  const items = String(rfq.items || '').split('\n').map((line) => line.trim()).filter(Boolean);
+  (items.length ? items : ['—']).forEach((item, i) => {
+    const lines = doc.splitTextToSize(item, 104);
+    const rowH = Math.max(11, lines.length * 5 + 5);
+    if (y + rowH > 274) newPage();
+    if (i % 2 === 0) { doc.setFillColor(243, 236, 222); doc.rect(14, y - 5, 182, rowH, 'F'); }
+    doc.setDrawColor(220, 210, 190); doc.setLineWidth(0.2); doc.line(14, y - 5 + rowH, 196, y - 5 + rowH);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...DARK);
+    doc.text(String(i + 1), 18, y + 1);
+    doc.text(lines, 30, y + 1);
+    y += rowH;
+  });
+
+  y += 8;
+  if (y > 252) { doc.addPage(); pageNo++; header(); }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(...DARK);
+  doc.text('Please share:', 14, y); y += 7;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
+  ['Rate and total amount for each item', 'GST included or extra', 'Delivery time and delivery charges', 'Payment terms'].forEach((line) => {
+    doc.setFillColor(...GOLD); doc.circle(17, y - 1.2, 1.2, 'F');
+    doc.text(line, 22, y); y += 6;
+  });
+  y += 5;
+  doc.setFont('times', 'italic'); doc.setFontSize(12); doc.setTextColor(...DARK);
+  doc.text('Thank you,', 14, y); y += 6;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(11);
+  doc.text('Jogur Interior', 14, y); y += 5;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...MUTED);
+  doc.text('+91 96066 57028  •  @jogur_interior', 14, y);
+
+  const safeCode = String(rfq.code || 'RFQ').replace(/[^a-zA-Z0-9-]+/g, '-');
+  doc.save(`Jogur-Interior-${safeCode}.pdf`);
+}
+
 export function downloadBomPdf(clientName, rows) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   let y = 18;
