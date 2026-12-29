@@ -21,30 +21,29 @@ export function downloadQuotationPdf(p) {
   doc.setFillColor(...DARK); doc.rect(0, 0, 210, 297, 'F');
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.rect(10, 10, 190, 277);
   doc.setLineWidth(0.25); doc.rect(13, 13, 184, 271);
-  // Interior-design watermark (faint gold line art behind the text)
-  doc.setDrawColor(74, 63, 42); doc.setLineWidth(0.45);
-  // arched window
-  doc.line(38, 248, 38, 92); doc.line(172, 248, 172, 92); doc.line(38, 248, 172, 248);
-  doc.lines([[0, -62], [18, -34], [49, -48], [49, 14], [18, 34], [0, 62]], 38, 154);
-  doc.line(105, 58, 105, 248); doc.line(38, 150, 172, 150);
-  // wall frames
-  doc.rect(50, 104, 24, 32); doc.rect(136, 104, 24, 32);
-  doc.circle(62, 118, 6); doc.line(142, 128, 154, 114); doc.line(154, 128, 148, 120);
-  // pendant lamps
-  doc.line(72, 62, 72, 88); doc.lines([[-8, 12], [16, 0], [-8, -12]], 72, 88);
-  doc.line(138, 62, 138, 88); doc.lines([[-8, 12], [16, 0], [-8, -12]], 138, 88);
-  doc.circle(72, 103, 2.5); doc.circle(138, 103, 2.5);
-  // sofa
-  doc.roundedRect(58, 208, 94, 24, 5, 5);
-  doc.roundedRect(52, 218, 14, 24, 4, 4); doc.roundedRect(144, 218, 14, 24, 4, 4);
-  doc.line(105, 210, 105, 232); doc.line(64, 242, 64, 248); doc.line(146, 242, 146, 248);
-  doc.roundedRect(76, 214, 20, 14, 3, 3); doc.roundedRect(114, 214, 20, 14, 3, 3);
-  // floor lamp + plant
-  doc.line(30, 248, 30, 196); doc.lines([[-7, -14], [14, 0], [-7, 14]], 30, 196);
-  doc.line(182, 248, 182, 224); doc.roundedRect(174, 224, 16, 14, 2, 2);
-  doc.lines([[0, -18], [-8, -12]], 182, 224); doc.lines([[0, -22], [0, -14]], 182, 224); doc.lines([[0, -18], [8, -12]], 182, 224);
-  // floor perspective
-  doc.line(24, 258, 186, 258); doc.line(38, 248, 24, 258); doc.line(172, 248, 186, 258); doc.line(105, 248, 105, 258);
+  // Luxury cover design: soft gold glow, arch, corner ornaments
+  for (let r = 95; r > 20; r -= 7) {
+    const shade = Math.round(22 + (95 - r) * 0.22);
+    doc.setFillColor(shade + 8, shade + 2, shade - 6);
+    doc.circle(105, 128, r, 'F');
+  }
+  doc.setFillColor(...DARK); doc.rect(0, 238, 210, 59, 'F'); doc.rect(0, 0, 210, 24, 'F');
+  // gold arch outline behind title
+  doc.setDrawColor(150, 120, 62); doc.setLineWidth(0.55);
+  doc.line(42, 232, 42, 108); doc.line(168, 232, 168, 108); doc.line(42, 232, 168, 232);
+  doc.lines([[0, -30], [14, -30], [49, -40], [49, 10], [14, 30], [0, 30]], 42, 108);
+  doc.setDrawColor(96, 78, 44); doc.setLineWidth(0.3);
+  doc.line(47, 232, 47, 112); doc.line(163, 232, 163, 112);
+  doc.lines([[0, -26], [13, -27], [45, -36], [45, 9], [13, 27], [0, 27]], 47, 112);
+  // corner ornaments
+  doc.setDrawColor(...GOLD); doc.setLineWidth(0.7);
+  [[16,16,1,1],[194,16,-1,1],[16,281,1,-1],[194,281,-1,-1]].forEach(([x,y,dx,dy]) => {
+    doc.line(x, y, x + 16 * dx, y); doc.line(x, y, x, y + 16 * dy);
+    doc.circle(x + 5 * dx, y + 5 * dy, 1.4);
+  });
+  // fine gold dust dots
+  doc.setFillColor(170, 138, 72);
+  [[34,70],[176,70],[28,150],[182,150],[36,214],[174,214],[58,34],[152,34]].forEach(([x,y]) => doc.circle(x, y, 0.8, 'F'));
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.7); doc.circle(105, 52, 15);
   doc.setFont('times', 'bold'); doc.setFontSize(20); doc.setTextColor(...GOLD);
   doc.text('JI', 105, 56.5, { align: 'center' });
