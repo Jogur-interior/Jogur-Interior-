@@ -1206,7 +1206,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
       const done = pt.filter((t) => t.done || t.status === 'Completed').length;
       const completed = phases[name]?.status === 'Completed' || (pt.length > 0 && done === pt.length);
       const started = done > 0 || ['In Progress', 'On Track', 'Delayed', 'In Review'].includes(phases[name]?.status);
-      return { name, completed, started };
+      return { name: name.replace(' Phase', '').replace('Post Installation & Handover', 'Execution'), completed, started };
     });
     // Furthest phase work has reached wins, so journey moves with actual phase work.
     let current = phaseState.find((x) => !x.completed)?.name || 'Execution';
