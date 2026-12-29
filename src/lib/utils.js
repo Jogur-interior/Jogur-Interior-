@@ -1,7 +1,7 @@
 export const inr = (n) => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
-export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+export const uid = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID().replaceAll('-', '') : Math.random().toString(36).slice(2, 10) + Date.now().toString(36));
 export const today = () => new Date().toISOString().slice(0, 10);
-export const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+export const fmtDate = (d) => { if (!d) return '—'; const dt = new Date(d); return Number.isNaN(dt.getTime()) ? '—' : dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
 export const fmtSize = (b) => {
   if (!b && b !== 0) return '';
   if (b < 1024) return b + ' B';
@@ -16,7 +16,7 @@ export function qtyFromSize(size) {
   const parts = s.split(/[x×*]/).map((p) => parseFloat(p.trim()));
   if (parts.some((p) => Number.isNaN(p))) return null;
   if (parts.length === 1) return parts[0];
-  if (parts.length >= 2) return Math.round(parts[0] * parts[1] * 100) / 100;
+  if (parts.length >= 2) return Math.round(parts.reduce((a, b) => a * b, 1) * 100) / 100;
   return null;
 }
 

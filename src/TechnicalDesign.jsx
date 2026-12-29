@@ -330,13 +330,14 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
   const [catOverride, setCatOverride] = useState(null);
   const [catModal, setCatModal] = useState(null); // {mode:'add'|'edit', originalCode}
   const [catForm, setCatForm] = useState({ code: '', name: '', description: '', scope: '' });
-  const adminProfile = (data.profiles || []).find((x) => x.is_admin);
+  const adminProfile = [...(data.profiles || [])].filter((x) => x.is_admin).sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))[0];
   const categories = catOverride || adminProfile?.permissions?.master_categories || DEFAULT_CATEGORIES;
   async function saveMaster(key, next, message, setOverride) {
     if (!isAdmin) { setError('Only Admin can add, edit or delete master data.'); return false; }
     if (!adminProfile) { setError('Admin profile not found. Refresh and try again.'); return false; }
+    const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', adminProfile.id).single();
     const { error } = await supabase.from('profiles')
-      .update({ permissions: { ...(adminProfile.permissions || {}), [key]: next } })
+      .update({ permissions: { ...(latest?.permissions || adminProfile.permissions || {}), [key]: next } })
       .eq('id', adminProfile.id);
     if (error) { setError(error.message); return false; }
     setOverride(next); setNotice(message); loadData(); return true;
@@ -883,7 +884,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       const stamp = now.slice(0, 10).replaceAll('-', '');
       const record = {
         id: editor.id && !String(editor.id).startsWith('legacy-') ? editor.id : (editor.id || uid()),
-        code: orig?.code || `BOM-${stamp}-${String(records.filter((r) => r.proj.id === editorProj.id).length + 1).padStart(4, '0')}`,
+        code: orig?.code || `BOM-${stamp}-${String(Math.max(0, ...records.map((r) => Number((r.code || '').split('-').pop()) || 0)) + 1).padStart(4, '0')}`,
         type: bomType, kind: editorKind, required_date: requiredDate,
         assignee: assignee || actor, created_by: orig?.created_by || actor,
         created_at: orig?.created_at || now, updated_at: now,
@@ -952,7 +953,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
       .filter((g) => !existing.some((x) => x.category === g.category && (x.vendor || '') === g.vendor
         && [...g.bomCodes].every((code) => (x.bomCodes || []).includes(code))))
       .map((g, i) => ({
-        id: uid(), code: `RFQ-${stamp}-${String(existing.length + i + 1).padStart(3, '0')}`,
+        id: uid(), code: `RFQ-${stamp}-${String(Math.max(0, ...existing.map((x) => Number((x.code || '').split('-').pop()) || 0)) + i + 1).padStart(3, '0')}`,
         title: `${g.category} material for ${[...g.projects].join(', ')}`,
         vendor: g.vendor, category: g.category,
         projects: [...g.projects], bomCodes: [...g.bomCodes],
@@ -983,10 +984,16 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (!readyRecs.length) return;
     try {
       const rfqCount = await createGroupedRfqs(readyRecs);
-      for (const rec of readyRecs) {
-        const { proj, legacy: _l, ...rest } = rec;
-        await persistRecord(proj, { ...rest, workflow: 'in_procurement', updated_at: new Date().toISOString() },
-          `🏭 ${actor} sent BOM ${rec.code} of ${proj.client_name} to procurement`);
+      const byProject = {};
+      readyRecs.forEach((rec) => { (byProject[rec.proj.id] = byProject[rec.proj.id] || []).push(rec); });
+      for (const recs of Object.values(byProject)) {
+        let proj = recs[0].proj;
+        for (const rec of recs) {
+          const { proj: _p, legacy: _l, ...rest } = rec;
+          const list = await persistRecord(proj, { ...rest, workflow: 'in_procurement', updated_at: new Date().toISOString() },
+            `🏭 ${actor} sent BOM ${rec.code} of ${proj.client_name} to procurement`);
+          proj = { ...proj, data: { ...proj.data, bom_list: list } };
+        }
       }
       setNotice(`${readyRecs.length} BOMs sent to Procurement ✅ ${rfqCount} grouped RFQ${rfqCount === 1 ? '' : 's'} created — same category + same vendor combined in one RFQ.`);
       loadData();
@@ -1960,7 +1967,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                   </select></span>
 
                 <span><label>GST Rate (%) <span style={{ color: '#e91e63' }}>*</span></label>
-                  <select value={itemForm.gstRate || ''} style={{ borderRadius: 12, padding: '13px 14px' }}
+                  <select value={itemForm.gstRate ?? ''} style={{ borderRadius: 12, padding: '13px 14px' }}
                     onChange={(e) => setItemForm({ ...itemForm, gstRate: e.target.value })}>
                     <option value="">Select GST rate</option>
                     {[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}
@@ -2873,12 +2880,12 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
                   <h3 style={{ margin: '28px 0 12px' }}>Downstream</h3>
                   <div className="card" style={{ marginBottom: 12 }}>
                     <b>📄 RFQs for this BOM</b>
-                    <p className="muted" style={{ margin: '6px 0 0' }}>0 RFQs</p>
+                    <p className="muted" style={{ margin: '6px 0 0' }}>{(adminProfile?.permissions?.procurement_rfqs || []).filter((x) => (x.bomCodes || []).includes(rec.code)).length} RFQs</p>
                     <small style={{ color: '#ff5c8a' }}>View all RFQs ›</small>
                   </div>
                   <div className="card">
                     <b>🛒 Purchase orders for this BOM</b>
-                    <p className="muted" style={{ margin: '6px 0 0' }}>0 POs · ₹0 PO total · all statuses</p>
+                    <p className="muted" style={{ margin: '6px 0 0' }}>{(adminProfile?.permissions?.procurement_pos || []).length} POs · all statuses</p>
                     <small style={{ color: '#ff5c8a' }}>View all purchase orders ›</small>
                   </div>
                   <div className="row" style={{ marginTop: 18 }}>

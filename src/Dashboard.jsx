@@ -17,7 +17,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
   const totals = data.projects.map((p) => Number(p.grand_total) || projectTotals(p.data).grand);
   const totalValue = totals.reduce((a, b) => a + b, 0);
   const received = data.payments.reduce((s, p) => s + Number(p.amount || 0), 0);
-  const thisMonth = data.projects.filter((p) => new Date(p.created_at).getMonth() === new Date().getMonth()).length;
+  const thisMonth = data.projects.filter((p) => { const d = new Date(p.created_at); const n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear(); }).length;
   const me = (profile?.full_name || '').toLowerCase();
   const isMe = (name) => name && me && String(name).toLowerCase() === me;
 
@@ -29,7 +29,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
   const phaseRows = data.projects.flatMap((p) => PHASES.map(([phaseName, groups]) => {
     const ph = { name: phaseName, groups };
     const tasks = (p.data?.tasks || []).filter((t) => groups.includes(t.group));
-    const done = tasks.filter((t) => t.done).length;
+    const done = tasks.filter((t) => t.done || t.status === 'Completed').length;
     const pct = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
     const meta = p.data?.phases?.[ph.name] || {};
     return { name: ph.name, project: p, pct, owner: meta.owner || p.data?.owner || '', closed: pct === 100 || meta.status === 'Completed' };
@@ -173,7 +173,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
             <div className="spread"><div><small className="muted">INVENTORY</small><h2 style={{ margin: 2 }}>Stores</h2></div>
               <button className="btn" onClick={() => setTab('technical')}>Open →</button></div>
             <small className="muted">STOCK HEALTH · {bomRows.length} BOM material items</small>
-            <Donut pct={bomRows.length ? 97 : 0} label="HEALTHY" color="#00c9a7" />
+            <Donut pct={bomRows.length ? Math.round((bomRows.filter((r) => Number(r.qty) > 0).length / bomRows.length) * 100) : 0} label="HEALTHY" color="#00c9a7" />
             <p>● Healthy <b style={{ float: 'right' }}>{bomRows.length}</b><br />
                ● Low / to order <b style={{ float: 'right' }}>{bomRows.filter((r) => !Number(r.qty)).length}</b></p>
             <p className="muted">Material list is inside Documents → project → Required Materials List. Import/Export Excel there.</p>

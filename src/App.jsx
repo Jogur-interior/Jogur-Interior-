@@ -208,7 +208,7 @@ function TeamApp() {
     const [projects, folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
     setData({
       projects, folders, subfolders, files, boms, payments, accounts,
-      rates: rates.length ? [...rates, ...STARTER_RATES.filter((x) => !rates.some((y) => y.item === x.item))].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : STARTER_RATES,
+      rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : STARTER_RATES,
       profiles,
     });
     const firstErr = results.find((r) => r.error);
@@ -792,7 +792,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   const tasks = proj?.data?.tasks?.length ? proj.data.tasks : [];
   const doneCount = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
-  const canEdit = can('editQuotation');
+  const canEdit = can('editTasks') || can('editQuotation');
   const [view, setView] = useState('All Open');
   const myName = profile?.full_name || profile?.email || '';
   const overdue = proj?.data?.end_date && new Date(proj.data.end_date) < new Date(new Date().toDateString());
@@ -888,7 +888,7 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
   const proj = projects.find((x) => x.id === projectId);
   const tasks = proj?.data?.tasks || [];
   const saved = proj?.data?.phases || {};
-  const canEdit = can('editQuotation');
+  const canEdit = can('editTasks') || can('editQuotation');
   const [view, setView] = useState('All Phases');
   const myName = profile?.full_name || profile?.email || '';
 
@@ -978,7 +978,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
   const [projectId, setProjectId] = useState(null);
   const proj = projects.find((x) => x.id === projectId);
   const issues = proj?.data?.issues || [];
-  const canEdit = can('editQuotation');
+  const canEdit = can('editTasks') || can('editQuotation');
   const [view, setView] = useState('All Issues');
   const myName = profile?.full_name || profile?.email || '';
   const isMine = (x) => x && (x === myName || x === profile?.email);
@@ -1051,7 +1051,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   const visible = data.projects.filter((p) => isAdmin && showArchived ? isArchived(p) : !isArchived(p));
   const list = visible.filter((p) => (p.client_name || '').toLowerCase().includes(q.toLowerCase()));
   async function copyProject(p) {
-    const copy = { ...p.data, client_name: (p.client_name || 'Client') + ' (Copy)', quotation_no: p.quotation_no + '-COPY' };
+    const copy = { ...p.data, archived: false, client_name: (p.client_name || 'Client') + ' (Copy)', quotation_no: p.quotation_no + '-COPY' };
     const { error } = await supabase.from('projects').insert({ client_name: copy.client_name, project_type: copy.project_type, quotation_no: copy.quotation_no, grand_total: projectTotals(copy).grand, data: copy });
     if (error) setError(error.message); else { setNotice('Project copied.'); loadData(); }
   }
@@ -1120,7 +1120,8 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
     if (!draft.client_name.trim()) { setError('Please enter client name before saving.'); return; }
     setSaving(true);
     const grand = projectTotals(draft).grand;
-    const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: { ...draft, quote_start_date: draft.quote_start_date || draft.start_date || '', quote_end_date: draft.quote_end_date || draft.end_date || '', start_date: data.projects.find((x) => x.id === openId)?.data?.start_date || draft.quote_start_date || draft.start_date || '', end_date: data.projects.find((x) => x.id === openId)?.data?.end_date || draft.quote_end_date || draft.end_date || '', updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() };
+    const latest = data.projects.find((x) => x.id === openId)?.data || {};
+    const row = { client_name: draft.client_name, project_type: draft.project_type, quotation_no: draft.quotation_no, grand_total: grand, data: { ...draft, tasks: latest.tasks ?? draft.tasks, phases: latest.phases ?? draft.phases, issues: latest.issues ?? draft.issues, bom_list: latest.bom_list ?? draft.bom_list, bom_approval: latest.bom_approval ?? draft.bom_approval, bom_meta: latest.bom_meta ?? draft.bom_meta, activity: latest.activity ?? draft.activity, quote_start_date: draft.quote_start_date || draft.start_date || '', quote_end_date: draft.quote_end_date || draft.end_date || '', start_date: data.projects.find((x) => x.id === openId)?.data?.start_date || draft.quote_start_date || draft.start_date || '', end_date: data.projects.find((x) => x.id === openId)?.data?.end_date || draft.quote_end_date || draft.end_date || '', updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() };
     let projectId = openId;
     let result;
     if (openId === 'new') { result = await supabase.from('projects').insert(row).select().single(); projectId = result.data?.id; }
@@ -1519,13 +1520,13 @@ function BomTable({ folder, data, loadData, can, setNotice, setError, isAdmin })
   }
   const setRow = (i, patch) => { const a = [...rows]; a[i] = { ...a[i], ...patch }; setRows(a); };
   function exportExcel() {
-    const dataOut = rows.map((r) => ({ Material: r.material, Specification: r.specification, Size: r.size, Unit: r.unit, Qty: Number(r.qty) || 0, 'Rate': Number(r.rate) || 0, Amount: (Number(r.qty) || 0) * (Number(r.rate) || 0) }));
+    const dataOut = rows.map((r) => ({ Room: r.room, Item: r.item, Specification: r.specification, Unit: r.unit, Standard: Number(r.standard) || 0, Premium: Number(r.premium) || 0, Luxury: Number(r.luxury) || 0 }));
     const ws = XLSX.utils.json_to_sheet(dataOut);
     ws['!cols'] = [{ wch: 28 }, { wch: 24 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'BOM');
-    XLSX.writeFile(wb, `BOM-${folder.name.replace(/[^\w ]/g, '')}.xlsx`);
-    setNotice('BOM Excel downloaded.');
+    XLSX.utils.book_append_sheet(wb, ws, 'Rate Library');
+    XLSX.writeFile(wb, 'Jogur_Rate_Library.xlsx');
+    setNotice('Rate library Excel downloaded.');
   }
   async function importExcel(e) {
     const file = e.target.files[0]; e.target.value = '';
@@ -1536,18 +1537,19 @@ function BomTable({ folder, data, loadData, can, setNotice, setError, isAdmin })
       const raw = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       const pick = (r, names) => { for (const n of names) { const k = Object.keys(r).find((x) => x.trim().toLowerCase() === n); if (k) return r[k]; } return ''; };
       const imported = raw.map((r) => ({
-        id: uid(),
-        material: String(pick(r, ['material', 'item', 'name']) || ''),
+        id: 'new-' + uid(),
+        room: String(pick(r, ['room']) || ''),
+        item: String(pick(r, ['item', 'material', 'name']) || ''),
         specification: String(pick(r, ['specification', 'spec', 'description']) || ''),
-        size: String(pick(r, ['size']) || ''),
         unit: String(pick(r, ['unit']) || 'Nos'),
-        qty: Number(pick(r, ['qty', 'quantity'])) || 0,
-        rate: Number(pick(r, ['rate', 'rate ₹', 'price'])) || 0,
-      })).filter((r) => r.material.trim());
-      if (!imported.length) { setError('No materials found in that Excel. First row must be: Material, Specification, Size, Unit, Qty, Rate'); return; }
-      const next = rows.length && confirm(`Import ${imported.length} materials?\n\nOK = add below current list\nCancel = replace current list`) ? [...rows, ...imported] : imported;
-      setRows(next); await save(next);
-      setNotice(`${imported.length} materials imported from Excel and saved.`);
+        standard: Number(pick(r, ['standard'])) || 0,
+        premium: Number(pick(r, ['premium'])) || 0,
+        luxury: Number(pick(r, ['luxury'])) || 0,
+      })).filter((r) => r.item.trim());
+      if (!imported.length) { setError('No rates found in that Excel. First row must be: Room, Item, Specification, Unit, Standard, Premium, Luxury'); return; }
+      const next = rows.length && confirm(`Import ${imported.length} rates?\n\nOK = add below current list\nCancel = replace current list`) ? [...rows, ...imported] : imported;
+      setRows(next);
+      setNotice(`${imported.length} rates imported. Tap Save rates to save.`);
     } catch (err) { setError('Could not read that Excel file: ' + err.message); }
   }
 
@@ -1604,7 +1606,7 @@ function Payments({ data, loadData, can, setNotice, setError }) {
   const totalReceived = summaries.reduce((s, x) => s + x.paid, 0);
 
   async function addPayment() {
-    if (!Number(form.amount)) { setError('Enter payment amount.'); return; }
+    if (!(Number(form.amount) > 0)) { setError('Enter payment amount.'); return; }
     const { error } = await supabase.from('payments').insert({
       project_id: openId, payment_date: form.date, amount: Number(form.amount),
       method: form.method, stage: form.stage, reference: form.reference,
@@ -1704,13 +1706,13 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
   const readOnly = !can('editRates');
   const setRow = (i, patch) => { const a = [...rows]; a[i] = { ...a[i], ...patch }; setRows(a); };
   function exportExcel() {
-    const dataOut = rows.map((r) => ({ Material: r.material, Specification: r.specification, Size: r.size, Unit: r.unit, Qty: Number(r.qty) || 0, 'Rate': Number(r.rate) || 0, Amount: (Number(r.qty) || 0) * (Number(r.rate) || 0) }));
+    const dataOut = rows.map((r) => ({ Room: r.room, Item: r.item, Specification: r.specification, Unit: r.unit, Standard: Number(r.standard) || 0, Premium: Number(r.premium) || 0, Luxury: Number(r.luxury) || 0 }));
     const ws = XLSX.utils.json_to_sheet(dataOut);
     ws['!cols'] = [{ wch: 28 }, { wch: 24 }, { wch: 14 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'BOM');
-    XLSX.writeFile(wb, `BOM-${folder.name.replace(/[^\w ]/g, '')}.xlsx`);
-    setNotice('BOM Excel downloaded.');
+    XLSX.utils.book_append_sheet(wb, ws, 'Rate Library');
+    XLSX.writeFile(wb, 'Jogur_Rate_Library.xlsx');
+    setNotice('Rate library Excel downloaded.');
   }
   async function importExcel(e) {
     const file = e.target.files[0]; e.target.value = '';
@@ -1721,22 +1723,26 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
       const raw = XLSX.utils.sheet_to_json(sheet, { defval: '' });
       const pick = (r, names) => { for (const n of names) { const k = Object.keys(r).find((x) => x.trim().toLowerCase() === n); if (k) return r[k]; } return ''; };
       const imported = raw.map((r) => ({
-        id: uid(),
-        material: String(pick(r, ['material', 'item', 'name']) || ''),
+        id: 'new-' + uid(),
+        room: String(pick(r, ['room']) || ''),
+        item: String(pick(r, ['item', 'material', 'name']) || ''),
         specification: String(pick(r, ['specification', 'spec', 'description']) || ''),
-        size: String(pick(r, ['size']) || ''),
         unit: String(pick(r, ['unit']) || 'Nos'),
-        qty: Number(pick(r, ['qty', 'quantity'])) || 0,
-        rate: Number(pick(r, ['rate', 'rate ₹', 'price'])) || 0,
-      })).filter((r) => r.material.trim());
-      if (!imported.length) { setError('No materials found in that Excel. First row must be: Material, Specification, Size, Unit, Qty, Rate'); return; }
-      const next = rows.length && confirm(`Import ${imported.length} materials?\n\nOK = add below current list\nCancel = replace current list`) ? [...rows, ...imported] : imported;
-      setRows(next); await save(next);
-      setNotice(`${imported.length} materials imported from Excel and saved.`);
+        standard: Number(pick(r, ['standard'])) || 0,
+        premium: Number(pick(r, ['premium'])) || 0,
+        luxury: Number(pick(r, ['luxury'])) || 0,
+      })).filter((r) => r.item.trim());
+      if (!imported.length) { setError('No rates found in that Excel. First row must be: Room, Item, Specification, Unit, Standard, Premium, Luxury'); return; }
+      const next = rows.length && confirm(`Import ${imported.length} rates?\n\nOK = add below current list\nCancel = replace current list`) ? [...rows, ...imported] : imported;
+      setRows(next);
+      setNotice(`${imported.length} rates imported. Tap Save rates to save.`);
     } catch (err) { setError('Could not read that Excel file: ' + err.message); }
   }
 
+  const [savingRates, setSavingRates] = useState(false);
   async function save() {
+    if (savingRates) return; setSavingRates(true);
+    try {
     for (const [i, r] of rows.entries()) {
       const payload = {
         room: r.room, item: r.item, specification: r.specification, unit: r.unit,
@@ -1749,6 +1755,7 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
     }
     setNotice('Rates saved. New quotations will use these rates. Saved quotations change only with Update rates.');
     loadData();
+    } finally { setSavingRates(false); }
   }
   async function removeRow(r, i) {
     if (!(await askDelete({ title: 'Delete Item', message: `Delete ${r.item} from rate library? This cannot be undone.`, confirmLabel: 'Delete Item' }))) return;
@@ -1849,7 +1856,9 @@ function Team({ data, loadData, setNotice, setError }) {
         <div><label>Role</label><select value={editing.role || 'Designer'} onChange={(e) => {
           const role = e.target.value;
           const preset = ROLE_PRESETS[role] || editing.permissions;
-          setEditing({ ...editing, role, permissions: { ...preset,
+          const keep = Object.fromEntries(Object.entries(editing.permissions || {})
+            .filter(([k]) => k.startsWith('master_') || k.startsWith('procurement_')));
+          setEditing({ ...editing, role, permissions: { ...preset, ...keep,
             department: editing.permissions?.department, departmentPosition: editing.permissions?.departmentPosition,
             phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
         }}>{Object.keys(ROLE_PRESETS).map((r) => <option key={r}>{r}</option>)}</select></div>

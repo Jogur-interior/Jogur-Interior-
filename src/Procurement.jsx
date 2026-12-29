@@ -15,7 +15,7 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
   const [moveFilter, setMoveFilter] = useState('All');
   const [selectedBom, setSelectedBom] = useState(null);
   const [overrides, setOverrides] = useState({});
-  const adminProfile = (data.profiles || []).find((x) => x.is_admin);
+  const adminProfile = [...(data.profiles || [])].filter((x) => x.is_admin).sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))[0];
   const perms = adminProfile?.permissions || {};
   // Items come automatically from Item Catalog — nothing is added here.
   const items = perms.master_items || [];
@@ -27,8 +27,9 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
 
   async function saveKey(key, next, message) {
     if (!adminProfile) { setError('Admin profile not found. Refresh and try again.'); return false; }
+    const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', adminProfile.id).single();
     const { error } = await supabase.from('profiles')
-      .update({ permissions: { ...perms, [key]: next } }).eq('id', adminProfile.id);
+      .update({ permissions: { ...(latest?.permissions || perms), [key]: next } }).eq('id', adminProfile.id);
     if (error) { setError(error.message); return false; }
     setOverrides((o) => ({ ...o, [key]: next })); setNotice(message); loadData(); return true;
   }
@@ -50,7 +51,7 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
   async function addMovement(type) {
     const item = items.find((it) => it.id === form.itemId);
     if (!item) { setError('Select an item first. Items come from Item Catalog.'); return; }
-    if (!(Number(form.qty) > 0)) { setError('Enter quantity.'); return; }
+    if (!Number(form.qty) || (type !== 'Adjustment' && Number(form.qty) < 0)) { setError(type === 'Adjustment' ? 'Enter quantity. Use minus number to reduce stock, e.g. -5.' : 'Enter quantity.'); return; }
     const entry = { id: uid(), itemId: item.id, itemName: item.name, sku: item.sku || '', uom: item.uom || 'Nos',
       type, qty: Number(form.qty), project: form.project, location: form.location, vendor: form.vendor,
       note: form.note, by: actor, when: new Date().toISOString() };
@@ -470,7 +471,7 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
       <p className="muted" style={{ marginTop: 0 }}>Issue returnable machinery to carpenters and electricians, track returns and overdue tools, and issue consumables to workers.</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 14, marginBottom: 16 }}>
         {[['Out on Loan', tools.filter((t) => t.status === 'Issued').length],
-          ['Overdue', 0],
+          ['Overdue', tools.filter((t) => t.status === 'Issued').length],
           ['Under Repair', tools.filter((t) => t.status === 'Under repair').length],
           ['Available', tools.filter((t) => t.status === 'Available').length]]
           .map(([label, value]) => <div key={label} className="card"><small className="muted">{label}</small><div className="big">{value}</div></div>)}
@@ -565,7 +566,7 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
           {[['Total Requests', movements.filter((m) => m.type === 'Issued').length],
             ['Total Items Issued', movements.filter((m) => m.type === 'Issued').reduce((sum, m) => sum + (Number(m.qty) || 0), 0)],
             ['Avg Processing Time', '—'],
-            ['Fulfillment Rate', movements.filter((m) => m.type === 'Issued').length ? '100%' : '—']]
+            ['Fulfillment Rate', movements.filter((m) => m.type === 'Issued').length ? Math.round((movements.filter((m) => m.type === 'Issued').length / Math.max(1, movements.length)) * 100) + '%' : '—']]
             .map(([label, value]) => <div key={label} className="card"><small className="muted">{label}</small><div className="big">{value}</div></div>)}
         </div>
         {movementTable(movements.filter((m) => m.type === 'Issued'))}
@@ -588,7 +589,7 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
           || `${b.code} ${b.proj.client_name} ${(b.rows || []).map((r) => r.material).join(' ')}`.toLowerCase().includes(bomSearch.toLowerCase()));
         return (<>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 14, marginBottom: 16 }}>
-            {[['Total BOMs', boms.length, `${boms.length} Technical, 0 Procurement`],
+            {[['Total BOMs', boms.length, `${boms.length} Technical, ${boms.filter((b) => b.workflow === 'in_procurement').length} in Procurement`],
               ['Items in BOMs', uniqueItems, 'Unique items across all BOMs'],
               ['Total Project Cost', inr(totalCost), ''],
               ['Materials Procured', procuredPct + '%', `${100 - procuredPct}% still needed`],
@@ -681,7 +682,7 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
   const [poForm, setPoForm] = useState({ vendor: '', items: '', amount: '', expectedDate: '', status: 'Draft' });
   const [editRfq, setEditRfq] = useState(null);
   const [editPo, setEditPo] = useState(null);
-  const adminProfile = (data.profiles || []).find((x) => x.is_admin);
+  const adminProfile = [...(data.profiles || [])].filter((x) => x.is_admin).sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))[0];
   const perms = adminProfile?.permissions || {};
   const vendors = perms.master_vendors || [];
   const catalogItems = perms.master_items || [];
@@ -694,8 +695,9 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
 
   async function saveKey(key, next, message) {
     if (!adminProfile) { setError('Admin profile not found. Refresh and try again.'); return false; }
+    const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', adminProfile.id).single();
     const { error } = await supabase.from('profiles')
-      .update({ permissions: { ...perms, [key]: next } }).eq('id', adminProfile.id);
+      .update({ permissions: { ...(latest?.permissions || perms), [key]: next } }).eq('id', adminProfile.id);
     if (error) { setError(error.message); return false; }
     setOverrides((o) => ({ ...o, [key]: next })); setNotice(message); loadData(); return true;
   }
@@ -760,7 +762,7 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
             if (editRfq) {
               if (await saveKey('procurement_rfqs', rfqs.map((r) => r.id === editRfq.id ? editRfq : r), 'RFQ updated ✅')) setEditRfq(null);
             } else if (await saveKey('procurement_rfqs',
-              [{ id: uid(), code: `RFQ-${stamp()}-${String(rfqs.length + 1).padStart(3, '0')}`, ...rfqForm, by: actor, when: new Date().toISOString() }, ...rfqs], 'RFQ created ✅')) {
+              [{ id: uid(), code: `RFQ-${stamp()}-${String(Math.max(0, ...rfqs.map((x) => Number((x.code || '').split('-').pop()) || 0)) + 1).padStart(3, '0')}`, ...rfqForm, by: actor, when: new Date().toISOString() }, ...rfqs], 'RFQ created ✅')) {
               setRfqForm({ title: '', vendor: '', items: '', requiredDate: '', status: 'Draft' });
             }
           }}>{editRfq ? 'Save RFQ' : '+ Create RFQ'}</button>
@@ -820,7 +822,7 @@ export function PurchaseProcurement({ data, loadData, setNotice, setError, isAdm
             if (editPo) {
               if (await saveKey('procurement_pos', pos.map((p) => p.id === editPo.id ? editPo : p), 'Purchase order updated ✅')) setEditPo(null);
             } else if (await saveKey('procurement_pos',
-              [{ id: uid(), code: `PO-${stamp()}-${String(pos.length + 1).padStart(3, '0')}`, ...poForm, by: actor, when: new Date().toISOString() }, ...pos], 'Purchase order created ✅')) {
+              [{ id: uid(), code: `PO-${stamp()}-${String(Math.max(0, ...pos.map((x) => Number((x.code || '').split('-').pop()) || 0)) + 1).padStart(3, '0')}`, ...poForm, by: actor, when: new Date().toISOString() }, ...pos], 'Purchase order created ✅')) {
               setPoForm({ vendor: '', items: '', amount: '', expectedDate: '', status: 'Draft' });
             }
           }}>{editPo ? 'Save PO' : '+ Create PO'}</button>

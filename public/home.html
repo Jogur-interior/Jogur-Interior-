@@ -53,7 +53,7 @@ footer{background:#0b0908;color:#b8ab94;padding:52px 0;font-family:Arial,sans-se
 .gallery figure:hover img{transform:scale(1.07)}.gallery figcaption{position:absolute;left:0;right:0;bottom:0;padding:34px 18px 16px;color:#fff;font-family:Arial,sans-serif;font-weight:700;background:linear-gradient(transparent,rgba(0,0,0,.75))}
 .ba{position:relative;border-radius:24px;overflow:hidden;max-width:900px;margin:34px auto 0}
 .ba img{width:100%;height:480px;object-fit:cover;display:block}.ba .after{position:absolute;inset:0;overflow:hidden}
-.ba .after img{width:900px;max-width:none}.ba input{position:absolute;left:5%;right:5%;bottom:24px;width:90%}
+.ba .after img{width:100vw;max-width:900px}.ba input{position:absolute;left:5%;right:5%;bottom:24px;width:90%}
 .ba span{position:absolute;top:16px;background:rgba(0,0,0,.65);color:#fff;font-family:Arial,sans-serif;padding:7px 13px;border-radius:99px}
 </style></head><body>
 <header><div class="wrap nav">
@@ -101,7 +101,7 @@ footer{background:#0b0908;color:#b8ab94;padding:52px 0;font-family:Arial,sans-se
 </div>
 <label>Estimated investment</label><div class="estimate" id="estimate">₹0</div>
 <p style="font-family:Arial,sans-serif;color:#5c5342">Standard ₹7–8 lakh · Premium ₹10–12 lakh · Luxury ₹15–17 lakh for a full 3 BHK. Rough range, excluding GST. Final quotation is itemised room by room.</p>
-<a class="btn" id="waEstimate" href="https://wa.me/919606657028" target="_blank" style="margin-top:18px">Send this estimate on WhatsApp</a>
+<a class="btn" id="waEstimate" href="https://wa.me/919606657028" target="_blank" rel="noopener noreferrer" style="margin-top:18px">Send this estimate on WhatsApp</a>
 </div></div></section>
 
 <section id="gallery" style="padding-top:0"><div class="wrap reveal">
@@ -111,18 +111,18 @@ footer{background:#0b0908;color:#b8ab94;padding:52px 0;font-family:Arial,sans-se
 <button data-f="living">Living</button><button data-f="bedroom">Bedrooms</button>
 </div>
 <div class="gallery" id="galleryGrid">
-<figure data-cat="kitchen"><img src="https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1000&q=80"><figcaption>Modular kitchen</figcaption></figure>
-<figure data-cat="living"><img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1000&q=80"><figcaption>Living room</figcaption></figure>
-<figure data-cat="bedroom"><img src="https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1000&q=80"><figcaption>Master bedroom</figcaption></figure>
-<figure data-cat="kitchen"><img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=80"><figcaption>Kitchen &amp; dining</figcaption></figure>
-<figure data-cat="living"><img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1000&q=80"><figcaption>Luxury living</figcaption></figure>
-<figure data-cat="bedroom"><img src="https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=1000&q=80"><figcaption>Wardrobe &amp; dresser</figcaption></figure>
+<figure data-cat="kitchen"><img src="https://images.unsplash.com/photo-1556911220-bff31c812dba?auto=format&fit=crop&w=1000&q=80" alt="Modular kitchen"><figcaption>Modular kitchen</figcaption></figure>
+<figure data-cat="living"><img src="https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=1000&q=80" alt="Living room"><figcaption>Living room</figcaption></figure>
+<figure data-cat="bedroom"><img src="https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=1000&q=80" alt="Master bedroom"><figcaption>Master bedroom</figcaption></figure>
+<figure data-cat="kitchen"><img src="https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1000&q=80" alt="Kitchen &amp; dining"><figcaption>Kitchen &amp; dining</figcaption></figure>
+<figure data-cat="living"><img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1000&q=80" alt="Luxury living"><figcaption>Luxury living</figcaption></figure>
+<figure data-cat="bedroom"><img src="https://images.unsplash.com/photo-1595428774223-ef52624120d2?auto=format&fit=crop&w=1000&q=80" alt="Wardrobe &amp; dresser"><figcaption>Wardrobe &amp; dresser</figcaption></figure>
 </div>
 
 <h2 style="margin-top:70px;text-align:center">Drag to see the <em>transformation</em></h2>
 <div class="ba">
-<img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=80">
-<div class="after" id="baAfter" style="width:50%"><img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1400&q=80"></div>
+<img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1400&q=80" alt="Before interior design">
+<div class="after" id="baAfter" style="width:50%"><img src="https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1400&q=80" alt="After interior design"></div>
 <span style="left:16px">After</span><span style="right:16px">Before</span>
 <input type="range" id="baRange" min="0" max="100" value="50">
 </div>
@@ -184,14 +184,16 @@ function calc(){
  const home=+document.getElementById('homeType').value;
  const tier=+document.getElementById('tier').value;
  document.getElementById('tierName').textContent=['','Standard','Premium','Luxury'][tier];
- let base=0;document.querySelectorAll('#roomPick button.on').forEach(b=>base+=+b.dataset.cost);
+ let base=0;const picked=[];document.querySelectorAll('#roomPick button.on').forEach(b=>{base+=+b.dataset.cost;picked.push(b.textContent.trim())});
+ if(!picked.length){document.getElementById('estimate').textContent='Select at least one room';
+  document.getElementById('waEstimate').href='https://wa.me/919606657028?text='+encodeURIComponent('Hi Jogur Interior, I want a quotation for my home. Please share details.');return}
  const ranges={1:[700000,800000],2:[1000000,1200000],3:[1500000,1700000]};
  const roomFactor=Math.max(.55,Math.min(1.15,base/390000));
  const homeFactor=home===2?.85:home===4?1.35:1;
  let lo=ranges[tier][0]*roomFactor*homeFactor, hi=ranges[tier][1]*roomFactor*homeFactor;
  if(tier===3&&home===3&&base>=390000){lo=Math.max(lo,1500000)}
  document.getElementById('estimate').textContent=inr(lo)+' – '+inr(hi);
- const msg=`Hi Jogur Interior, I used your website estimator. Home: ${home} BHK, Finish: ${document.getElementById('tierName').textContent}, Estimate: ${document.getElementById('estimate').textContent}. Please share my itemised quotation.`;
+ const msg=`Hi Jogur Interior, I used your website estimator. Home: ${home} BHK, Finish: ${document.getElementById('tierName').textContent}, Rooms: ${picked.join(', ')}, Estimate: ${document.getElementById('estimate').textContent}. Please share my itemised quotation.`;
  document.getElementById('waEstimate').href='https://wa.me/919606657028?text='+encodeURIComponent(msg);
 }
 document.querySelectorAll('#roomPick button').forEach(b=>b.onclick=()=>{b.classList.toggle('on');calc()});

@@ -136,10 +136,16 @@ $$;
 create or replace function public.claim_admin_if_first()
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if auth.uid() is not null
-     and not exists (select 1 from public.profiles where is_admin)
-     and (select count(*) from public.profiles) <= 1 then
-    update public.profiles set is_admin = true, role = 'Admin' where id = auth.uid();
+  if auth.uid() is not null then
+    -- Create the profile if the login user was made before this schema ran.
+    insert into public.profiles (id, email, full_name)
+    select id, email, coalesce(raw_user_meta_data->>'full_name', '')
+    from auth.users where id = auth.uid()
+    on conflict (id) do nothing;
+    if not exists (select 1 from public.profiles where is_admin)
+       and (select count(*) from public.profiles) <= 1 then
+      update public.profiles set is_admin = true, role = 'Admin' where id = auth.uid();
+    end if;
   end if;
 end;
 $$;
@@ -196,7 +202,7 @@ create policy projects_delete on public.projects for delete to authenticated
 -- Folders / subfolders / files / BOMs: read for design or bom tab; write needs upload; delete needs delete.
 drop policy if exists folders_read on public.client_folders;
 create policy folders_read on public.client_folders for select to authenticated
-  using (public.is_admin() or public.has_tab('design') or public.has_tab('bom') or public.has_permission('viewQuotation'));
+  using (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')) or public.has_permission('viewQuotation'));
 drop policy if exists folders_write on public.client_folders;
 create policy folders_write on public.client_folders for insert to authenticated
   with check (public.has_permission('upload') or public.has_permission('editQuotation'));
@@ -210,7 +216,7 @@ create policy folders_delete on public.client_folders for delete to authenticate
 
 drop policy if exists subfolders_read on public.subfolders;
 create policy subfolders_read on public.subfolders for select to authenticated
-  using (public.is_admin() or public.has_tab('design') or public.has_tab('bom'));
+  using (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')));
 drop policy if exists subfolders_write on public.subfolders;
 create policy subfolders_write on public.subfolders for insert to authenticated
   with check (public.has_permission('upload'));
@@ -223,7 +229,7 @@ create policy subfolders_delete on public.subfolders for delete to authenticated
 
 drop policy if exists files_read on public.folder_files;
 create policy files_read on public.folder_files for select to authenticated
-  using (public.is_admin() or public.has_tab('design') or public.has_tab('bom'));
+  using (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')));
 drop policy if exists files_write on public.folder_files;
 create policy files_write on public.folder_files for insert to authenticated
   with check (public.has_permission('upload'));
@@ -236,7 +242,7 @@ create policy files_delete on public.folder_files for delete to authenticated
 
 drop policy if exists boms_read on public.boms;
 create policy boms_read on public.boms for select to authenticated
-  using (public.is_admin() or public.has_tab('bom'));
+  using (public.is_admin() or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement')));
 drop policy if exists boms_write on public.boms;
 create policy boms_write on public.boms for all to authenticated
   using (public.has_permission('upload')) with check (public.has_permission('upload'));
@@ -269,7 +275,7 @@ returns jsonb language sql stable security definer set search_path = public as $
   select snapshot from public.share_links where token = share_token limit 1;
 $$;
 grant execute on function public.get_shared_quotation(text) to anon, authenticated;
-drop policy if exists share_public_read on public.share_links;
+drop policy if exists share_team_read on public.share_links;
 create policy share_team_read on public.share_links for select to authenticated
   using (public.is_admin() or public.has_permission('createClientLink'));
 drop policy if exists share_create on public.share_links;
@@ -286,7 +292,7 @@ on conflict (id) do nothing;
 
 drop policy if exists client_files_read on storage.objects;
 create policy client_files_read on storage.objects for select to authenticated
-  using (bucket_id = 'client-files' and (public.is_admin() or public.has_tab('design') or public.has_tab('bom')));
+  using (bucket_id = 'client-files' and (public.is_admin() or public.(has_tab('design') or has_tab('documents') or has_tab('technical')) or public.(has_tab('bom') or has_tab('technical') or has_tab('purchase') or has_tab('procurement'))));
 drop policy if exists client_files_upload on storage.objects;
 create policy client_files_upload on storage.objects for insert to authenticated
   with check (bucket_id = 'client-files' and public.has_permission('upload'));
@@ -326,3 +332,20 @@ where not exists (select 1 from public.rate_library);
 -- 2. Storage -> confirm bucket "client-files" exists (created above).
 -- 3. Add team users the same way, then set permissions in app Team tab.
 -- ============================================================
+
+
+-- Shared app data (master data, catalog, procurement, store) — future home,
+-- so it does not live inside one admin profile's permissions.
+create table if not exists public.app_data (
+  key text primary key,
+  value jsonb not null default 'null'::jsonb,
+  updated_by uuid references auth.users(id),
+  updated_at timestamptz default now()
+);
+alter table public.app_data enable row level security;
+drop policy if exists app_data_read on public.app_data;
+create policy app_data_read on public.app_data for select to authenticated using (true);
+drop policy if exists app_data_write on public.app_data;
+create policy app_data_write on public.app_data for all to authenticated
+  using (public.is_admin() or has_tab('technical') or has_tab('purchase') or has_tab('procurement'))
+  with check (public.is_admin() or has_tab('technical') or has_tab('purchase') or has_tab('procurement'));
