@@ -971,7 +971,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
                 onChange={(e) => patchTask(t.id, { status: e.target.value, done: e.target.value === 'Completed' })}>
                 {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
               </select>
-              {can('delete') ? <button className="dots" title="Delete task" onClick={async () => { if (await askDelete({ title: 'Delete Task', message: `Delete task "${t.name}"? Admin can restore from Deleted.`, confirmLabel: 'Delete Task' })) { await moveToDeleted(data.profiles, [{ type: 'task', tab: 'Tasks', name: t.name, payload: { projectId: proj.id, item: t } }]); saveTasks(tasks.filter((x) => x.id !== t.id), 'Task deleted.'); } }}>✕</button> : <span />}
+              {can('delete') ? <button className="dots" title="Delete task" onClick={async () => { if (await askDelete({ title: 'Delete Task', message: `Delete task "${t.name}"?`, confirmLabel: 'Delete Task' })) { await moveToDeleted(data.profiles, [{ type: 'task', tab: 'Tasks', name: t.name, payload: { projectId: proj.id, item: t } }]); saveTasks(tasks.filter((x) => x.id !== t.id), 'Task deleted.'); } }}>✕</button> : <span />}
             </div>); })}
           {canEdit && <div className="task-row"><span /><button className="add-task" onClick={() => addTask(group)}>+ Add Task</button><span /><span /><span /></div>}
         </div>);
@@ -1137,7 +1137,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile }) {
         <span><DatePicker disabled={!canEdit} value={x.due || ''} onChange={(v) => patch(x.id, { due: v })} />
           {x.due && x.status !== 'Completed' && new Date(x.due) < new Date(new Date().toDateString()) &&
             <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block' }}>Overdue</small>}</span>
-        {can('delete') ? <button className="dots" title="Delete issue" onClick={async () => { if (await askDelete({ title: 'Delete Issue', message: `Delete issue "${x.name}"? Admin can restore from Deleted.`, confirmLabel: 'Delete Issue' })) { await moveToDeleted(data.profiles, [{ type: 'issue', tab: 'Issues', name: x.name, payload: { projectId: proj.id, item: x } }]); saveIssues(issues.filter((y) => y.id !== x.id), 'Issue deleted.'); } }}>✕</button> : <span />}
+        {can('delete') ? <button className="dots" title="Delete issue" onClick={async () => { if (await askDelete({ title: 'Delete Issue', message: `Delete issue "${x.name}"?`, confirmLabel: 'Delete Issue' })) { await moveToDeleted(data.profiles, [{ type: 'issue', tab: 'Issues', name: x.name, payload: { projectId: proj.id, item: x } }]); saveIssues(issues.filter((y) => y.id !== x.id), 'Issue deleted.'); } }}>✕</button> : <span />}
       </div>))}
       {canEdit && <div className="issue-row"><span /><button className="add-task" onClick={addIssue}>+ Add Issue</button><span /><span /><span /><span /><span /><span /><span /></div>}
       <datalist id="issue-owners">{data.profiles.map((x) => <option key={x.id} value={x.full_name || x.email} />)}</datalist>
@@ -1222,7 +1222,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   }
   async function deleteProject(p) {
     if (!isAdmin) return;
-    if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Admin can restore from Deleted. Client folder and files will stay.`, confirmLabel: 'Delete Project' }))) return;
+    if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Client folder and files will stay.`, confirmLabel: 'Delete Project' }))) return;
     await moveToDeleted(data.profiles, [{ type: 'project', tab: 'Projects', name: p.client_name || 'Project', payload: p }]);
     const { error } = await supabase.from('projects').delete().eq('id', p.id);
     if (error) setError(error.message); else { setNotice('Project deleted. Folder and files kept.'); loadData(); }
@@ -1748,10 +1748,10 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     document.body.appendChild(a); a.click(); a.remove();
   }
   async function deleteFile(f) {
-    if (!(await askDelete({ title: 'Delete File', message: `Delete file ${f.name}? Admin can restore it from Deleted Files.`, confirmLabel: 'Delete File' }))) return;
+    if (!(await askDelete({ title: 'Delete File', message: `Delete file ${f.name}?`, confirmLabel: 'Delete File' }))) return;
     await moveToTrash([f]);
     const { error } = await supabase.from('folder_files').delete().eq('id', f.id);
-    if (error) setError(error.message); else { setNotice('File deleted. Admin can restore from Deleted Files.'); loadData(); }
+    if (error) setError(error.message); else { setNotice('File deleted.'); loadData(); }
   }
 
   if (!folder) {
@@ -1986,7 +1986,7 @@ function Payments({ data, loadData, can, setNotice, setError }) {
     else { setForm({ ...form, amount: '', reference: '' }); setNotice('Payment added.'); loadData(); }
   }
   async function deletePayment(pay) {
-    if (!(await askDelete({ title: 'Delete Payment', message: 'Delete this payment entry? Admin can restore from Deleted.', confirmLabel: 'Delete Payment' }))) return;
+    if (!(await askDelete({ title: 'Delete Payment', message: 'Delete this payment entry?', confirmLabel: 'Delete Payment' }))) return;
     await moveToDeleted(data.profiles, [{ type: 'payment', tab: 'Payments', name: `Payment ${inr(pay.amount)}`, payload: pay }]);
     const { error } = await supabase.from('payments').delete().eq('id', pay.id);
     if (error) setError(error.message); else loadData();
@@ -2130,7 +2130,7 @@ function RateLibrary({ data, loadData, can, setNotice, setError }) {
     } finally { setSavingRates(false); }
   }
   async function removeRow(r, i) {
-    if (!(await askDelete({ title: 'Delete Item', message: `Delete ${r.item} from rate library? Admin can restore from Deleted.`, confirmLabel: 'Delete Item' }))) return;
+    if (!(await askDelete({ title: 'Delete Item', message: `Delete ${r.item} from rate library?`, confirmLabel: 'Delete Item' }))) return;
     await moveToDeleted(data.profiles, [{ type: 'rate', tab: 'My Rate Library', name: r.item, payload: r }]);
     if (!String(r.id).startsWith('rate-') && !String(r.id).startsWith('new-')) {
       const { error } = await supabase.from('rate_library').delete().eq('id', r.id);
