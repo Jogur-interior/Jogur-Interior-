@@ -701,6 +701,15 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
     if (!(await askDelete({ title: 'Delete Item', message: `Delete item ${item.name} from catalog?` + ' This cannot be undone.', confirmLabel: 'Delete Item' }))) return;
     await saveMaster('master_items', catalogItems.filter((it) => it.id !== item.id), `Item ${item.name} deleted.`, setItemOverride);
   }
+  async function deleteAllItems() {
+    if (!isAdmin) { setError('Only Admin can delete catalog items.'); return; }
+    if (!catalogItems.length) { setError('No items in catalog.'); return; }
+    if (!(await askDelete({ title: 'Delete All Items',
+      message: `Delete all ${catalogItems.length} items from Item Catalog? This cannot be undone.`,
+      confirmLabel: 'Delete All Items' }))) return;
+    await saveMaster('master_items', [], `All ${catalogItems.length} catalog items deleted.`, setItemOverride);
+    setCatPage(1);
+  }
   async function toggleItemField(item, field, value, message) {
     if (!isAdmin) { setError('Only Admin can change catalog items.'); return; }
     const next = catalogItems.map((it) => it.id === item.id ? { ...it, [field]: value } : it);
@@ -1540,6 +1549,9 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
             onChange={(e) => { if (e.target.files[0]) importCatalogItems(e.target.files[0]); e.target.value = ''; }} /></label>
         <button className="btn primary" style={{ borderRadius: 99, padding: '13px 24px' }}
           onClick={() => openItemModal('add', null)}>+ Add Item</button>
+        {isAdmin && catalogItems.length > 0 && (
+          <button className="btn" style={{ borderRadius: 99, padding: '13px 22px', color: '#ff5c8a', borderColor: '#ff5c8a' }}
+            onClick={deleteAllItems}>🗑 Delete all items</button>)}
       </div>
       <div className="row" style={{ marginTop: 18, alignItems: 'flex-end' }}>
         {[['category', 'Category', catFilterCategory, setCatFilterCategory,
