@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import { projectTotals } from './data';
 import { LOGO_COVER } from './logoCover';
+import { COVER_PHOTO } from './coverPhoto';
 
 const rs = (n) => 'Rs. ' + Math.round(Number(n) || 0).toLocaleString('en-IN');
 const GOLD = [201, 162, 75], DARK = [22, 20, 18], CREAM = [250, 246, 238], MUTED = [120, 112, 100];
@@ -18,62 +19,36 @@ export function downloadQuotationPdf(p) {
   const need = (h) => { if (y + h > 278) page(); };
   const goldRule = (x1, x2, yy) => { doc.setDrawColor(...GOLD); doc.setLineWidth(0.6); doc.line(x1, yy, x2, yy); };
 
-  // ---------- Luxury cover ----------
-  doc.setFillColor(43, 39, 34); doc.rect(0, 0, 210, 297, 'F');
-  // 2D floor-plan + 3D home watermark (light gold, behind text)
-  doc.setDrawColor(84, 72, 52); doc.setLineWidth(0.4);
-  // 2D plan left-bottom
-  doc.rect(18, 196, 52, 62); doc.line(18, 224, 48, 224); doc.line(48, 196, 48, 240); doc.line(48, 240, 70, 240);
-  doc.rect(24, 202, 18, 14); doc.circle(58, 210, 7); doc.line(24, 248, 42, 248); doc.line(24, 252, 42, 252);
-  doc.lines([[0, -10], [10, 0]], 48, 224);
-  // 2D plan right-top
-  doc.rect(146, 30, 46, 54); doc.line(146, 56, 170, 56); doc.line(170, 30, 170, 70); doc.line(170, 70, 192, 70);
-  doc.rect(152, 36, 14, 12); doc.circle(181, 44, 6);
-  // 3D home outline right-bottom
-  doc.lines([[28, -14], [0, 34], [-28, 14], [0, -34]], 142, 214);
-  doc.lines([[28, -14], [0, 34], [-28, 14], [0, -34]], 142, 200);
-  doc.line(142, 214, 142, 200); doc.line(170, 200, 170, 186); doc.line(170, 234, 170, 220); doc.line(142, 248, 142, 234);
-  doc.lines([[14, -20], [14, 6]], 142, 200); doc.rect(150, 218, 10, 14);
-  // 3D cube left-top
-  doc.rect(22, 42, 30, 30); doc.rect(32, 32, 30, 30);
-  doc.line(22, 42, 32, 32); doc.line(52, 42, 62, 32); doc.line(52, 72, 62, 62); doc.line(22, 72, 32, 62);
-  doc.setDrawColor(...GOLD); doc.setLineWidth(0.8); doc.rect(10, 10, 190, 277);
-  doc.setLineWidth(0.25); doc.rect(13, 13, 184, 271);
-  // Luxury logo (gold JI in a circle, living room + house drawing),
-  // feathered into the cover background so no image box shows.
-  try { doc.addImage(LOGO_COVER, 'JPEG', 63, 17, 84, 93.3); } catch (e) { /* cover still renders without logo */ }
-  doc.setDrawColor(150, 120, 62); doc.setLineWidth(0.45); doc.roundedRect(60, 14, 90, 99.3, 3, 3);
-  doc.setDrawColor(96, 78, 44); doc.setLineWidth(0.25); doc.roundedRect(62.5, 16.5, 85, 94.3, 2.5, 2.5);
-  // corner ornaments
-  doc.setDrawColor(...GOLD); doc.setLineWidth(0.7);
-  [[16,16,1,1],[194,16,-1,1],[16,281,1,-1],[194,281,-1,-1]].forEach(([x,y,dx,dy]) => {
-    doc.line(x, y, x + 16 * dx, y); doc.line(x, y, x, y + 16 * dy);
-    doc.circle(x + 5 * dx, y + 5 * dy, 1.4);
-  });
-  // fine gold dust dots
-  doc.setFillColor(170, 138, 72);
-  [[34,70],[176,70],[28,150],[182,150],[36,214],[174,214],[58,34],[152,34]].forEach(([x,y]) => doc.circle(x, y, 0.8, 'F'));
-  doc.setFont('times', 'italic'); doc.setFontSize(15); doc.setTextColor(232, 224, 208);
-  doc.text('Your dream home, designed to be lived in.', 105, 124, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(34); doc.setTextColor(255, 255, 255);
-  doc.text('Project Quotation', 105, 142, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(...GOLD);
-  doc.text('P R E P A R E D   E X C L U S I V E L Y   F O R', 105, 156, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(255, 255, 255);
-  doc.text(p.client_name || 'Client', 105, 168, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.setTextColor(222, 214, 198);
-  doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 105, 178, { align: 'center' });
-  // Investment card
-  doc.setFillColor(56, 51, 44); doc.roundedRect(45, 190, 120, 34, 3, 3, 'F');
-  doc.setDrawColor(...GOLD); doc.setLineWidth(0.4); doc.roundedRect(45, 190, 120, 34, 3, 3);
-  doc.setFontSize(9); doc.setTextColor(...GOLD); doc.text('T O T A L   I N V E S T M E N T', 105, 201, { align: 'center' });
-  doc.setFont('times', 'bold'); doc.setFontSize(24); doc.setTextColor(255, 255, 255);
-  doc.text(rs(t.grand), 105, 215, { align: 'center' });
-  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(205, 198, 182);
-  doc.text(`Quotation No: ${p.quotation_no || ''}    •    ${new Date().toLocaleDateString('en-IN')}`, 105, 238, { align: 'center' });
-  doc.setTextColor(...GOLD); doc.setFontSize(11);
-  doc.text('Call / WhatsApp: +91 96066 57028', 105, 262, { align: 'center' });
-  doc.text('@jogur_interior', 105, 270, { align: 'center' });
+  // ---------- Design Quotation cover (cream / brown, photo) ----------
+  const BROWN = [122, 88, 62], DBROWN = [74, 54, 38];
+  doc.setFillColor(250, 246, 240); doc.rect(0, 0, 210, 297, 'F');
+  doc.setFillColor(...BROWN); doc.rect(0, 0, 210, 10, 'F'); doc.rect(0, 287, 210, 10, 'F');
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...BROWN);
+  doc.text('F U L L   S E R V I C E   -   I N T E R I O R   D E S I G N', 105, 24, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(40); doc.setTextColor(...DBROWN);
+  doc.text('Design Quotation', 105, 40, { align: 'center' });
+  doc.setDrawColor(...BROWN); doc.setLineWidth(0.5); doc.line(75, 46, 135, 46);
+  try { doc.addImage(COVER_PHOTO, 'JPEG', 14, 52, 182, 96); } catch (e) { /* cover still renders */ }
+  doc.setDrawColor(...BROWN); doc.setLineWidth(0.6); doc.rect(14, 52, 182, 96);
+  try { doc.addImage(LOGO_COVER, 'JPEG', 88, 128, 34, 37.8); } catch (e) { /* ignore */ }
+  doc.setDrawColor(...BROWN); doc.setLineWidth(0.4); doc.roundedRect(86.5, 126.5, 37, 40.8, 2, 2);
+  doc.setFont('times', 'italic'); doc.setFontSize(14); doc.setTextColor(...BROWN);
+  doc.text('Your dream home, designed to be lived in.', 105, 178, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...BROWN);
+  doc.text('P R E P A R E D   E X C L U S I V E L Y   F O R', 105, 190, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(26); doc.setTextColor(...DBROWN);
+  doc.text(p.client_name || 'Client', 105, 202, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(...BROWN);
+  doc.text([p.project_type, p.location].filter(Boolean).join('  •  '), 105, 210, { align: 'center' });
+  doc.setFillColor(...BROWN); doc.roundedRect(50, 220, 110, 30, 3, 3, 'F');
+  doc.setFontSize(8.5); doc.setTextColor(240, 226, 210);
+  doc.text('T O T A L   I N V E S T M E N T', 105, 230, { align: 'center' });
+  doc.setFont('times', 'bold'); doc.setFontSize(23); doc.setTextColor(255, 255, 255);
+  doc.text(rs(t.grand), 105, 243, { align: 'center' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...BROWN);
+  doc.text(`Quotation No: ${p.quotation_no || ''}    •    ${new Date().toLocaleDateString('en-IN')}`, 105, 260, { align: 'center' });
+  doc.setFontSize(10.5); doc.setTextColor(...DBROWN);
+  doc.text('Jogur Interior  •  Call / WhatsApp: +91 96066 57028  •  @jogur_interior', 105, 272, { align: 'center' });
 
   // ---------- Rooms ----------
   page();
