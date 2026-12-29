@@ -894,17 +894,18 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
   const pct = tasks.length ? Math.round((doneCount / tasks.length) * 100) : 0;
   const canEdit = can('editTasks') || can('editQuotation');
   const [view, setView] = useState('All Open');
+  const [justCompleted, setJustCompleted] = useState([]);
   const myName = profile?.full_name || profile?.email || '';
   const overdue = proj?.data?.end_date && new Date(proj.data.end_date) < new Date(new Date().toDateString());
   const taskVisible = (t) => {
     const done = t.done || t.status === 'Completed';
     const mine = t.owner && (t.owner === myName || t.owner === profile?.email);
     switch (view) {
-      case 'All Open': return !done;
+      case 'All Open': return !done || justCompleted.includes(t.id);
       case 'All Closed': return done;
       case 'All Overdue & Open': return !done && overdue;
       case 'Unassigned': return !t.owner;
-      case 'My Open': return mine && !done;
+      case 'My Open': return mine && (!done || justCompleted.includes(t.id));
       case 'My Closed': return mine && done;
       case 'My Overdue & Open': return mine && !done && overdue;
       case "Today's Tasks": return !done && (t.status === 'In Progress' || t.status === 'On Track');
@@ -929,19 +930,22 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
     }).eq('id', proj.id);
     if (error) setError(error.message); else { if (msg) setNotice(msg); loadData(); }
   }
-  const patchTask = (id, patch) => saveTasks(tasks.map((t) => t.id === id ? { ...t, ...patch } : t));
+  const patchTask = (id, patch) => {
+    if (patch.done || patch.status === 'Completed') setJustCompleted((x) => x.includes(id) ? x : [...x, id]);
+    saveTasks(tasks.map((t) => t.id === id ? { ...t, ...patch } : t));
+  };
   function addTask(group) {
     const name = prompt(`New task in ${group}:`);
     if (!name?.trim()) return;
     saveTasks([...tasks, { id: uid(), group, name: name.trim(), owner: '', status: 'To be taken', done: false }], 'Task added.');
   }
 
-  if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={setProjectId} />;
+  if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={(id) => { setJustCompleted([]); setProjectId(id); }} />;
   return (<>
     <div className="row" style={{ marginBottom: 14 }}>
       <ViewMenu label="All Tasks" value={view} onChange={setView}
         views={['All Tasks', 'All Open', 'All Closed', 'All Overdue & Open', 'Unassigned', 'My Open', 'My Closed', 'My Overdue & Open', "Today's Tasks"]} />
-      <button className="btn" onClick={() => { setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
+      <button className="btn" onClick={() => { setJustCompleted([]); setProjectId(null); sessionStorage.removeItem('selectedProjectId'); }}>← Back to Projects</button>
     </div>
     <div className="banner"><small>TASKS</small><h1>{proj.client_name || 'Client'}</h1>
       <p>{doneCount} of {tasks.length} tasks completed · {pct}% project completed</p>
