@@ -180,7 +180,9 @@ export function downloadQuotationPdf(p) {
   });
   y += 4; need(42);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...MUTED);
-  doc.text('Terms: Quotation valid for 15 days. Work starts after advance payment and design finalisation.', 14, y); y += 10;
+  doc.text('Terms:', 14, y); y += 6;
+  doc.text('1. Quotation valid for 15 days. Work starts after advance payment and design finalisation.', 14, y); y += 6;
+  doc.text('2. Handles are considered up to Rs. 200 in this quotation only. Handles above Rs. 200 will be charged separately.', 14, y); y += 10;
   // Thank-you panel
   doc.setFillColor(...DARK); doc.roundedRect(14, y, 182, 30, 3, 3, 'F');
   doc.setDrawColor(...GOLD); doc.setLineWidth(0.4); doc.roundedRect(14, y, 182, 30, 3, 3);
