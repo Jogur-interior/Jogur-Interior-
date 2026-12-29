@@ -422,6 +422,23 @@ function TeamApp() {
                 <div className="spread"><h2 style={{ margin: 0 }}>🗑 Deleted — All Tabs</h2>
                   <button className="btn" onClick={() => setShowDeleted(false)}>✕ Close</button></div>
                 <p className="muted">Only Admin can see and restore. Deleted from Projects, Quotation, Documents, Technical, Procurement, Store, Tasks, Issues, Payments and Rate Library will show here.</p>
+                {deletedItems.length + deletedFilesAll.length > 0 && (
+                  <div className="row" style={{ margin: '12px 0' }}>
+                    <button className="btn primary" onClick={async () => {
+                      const entries = [...deletedFilesAll.map((f) => ({ id: 'file-' + f.id, type: 'file', name: f.name, payload: f })), ...deletedItems];
+                      for (const entry of entries) await restoreDeleted(entry);
+                      setNotice('All deleted items restored ✅'); loadData();
+                    }}>↩ Restore all</button>
+                    <button className="btn danger" onClick={async () => {
+                      if (!(await askDelete({ title: 'Delete All Forever', message: 'Permanently delete all deleted items? This cannot be undone.', confirmLabel: 'Delete All' }))) return;
+                      const paths = deletedFilesAll.map((f) => f.storage_path).filter(Boolean);
+                      if (paths.length) await supabase.storage.from(BUCKET).remove(paths);
+                      const admin = adminProfileOf(data.profiles);
+                      const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', admin.id).single();
+                      await supabase.from('profiles').update({ permissions: { ...(latest?.permissions || {}), deleted_files: [], deleted_items: [] } }).eq('id', admin.id);
+                      setNotice('All deleted items deleted forever.'); loadData();
+                    }}>Delete all</button>
+                  </div>)}
                 {deletedItems.length + deletedFilesAll.length === 0 ? <p className="muted">Nothing deleted.</p> :
                   [...deletedFilesAll.map((f) => ({ id: 'file-' + f.id, type: 'file', name: f.name, tab: 'Documents', deleted_by: f.deleted_by, deleted_at: f.deleted_at, payload: f })),
                    ...deletedItems].map((entry) => (
