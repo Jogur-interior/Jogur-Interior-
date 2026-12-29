@@ -680,7 +680,10 @@ function TeamApp() {
         {(notice || error) && <div className={'toast ' + (error ? 'toast-error' : '')}>
           <span>{error || notice}</span>
           <button onClick={() => { setNotice(''); setError(''); }}>✕</button></div>}
-        {!showProfile && (loading ? <div className="card"><p style={{ fontSize: 17 }}>Loading your projects…</p><p className="muted">If it takes more than 20 seconds, check internet and refresh once.</p></div> : <>
+        {!showProfile && (loading ? <div style={{ minHeight: '70vh', display: 'grid', placeItems: 'center', textAlign: 'center' }}>
+          <div><div className="loading-spinner" />
+            <p style={{ fontSize: 18, fontWeight: 700, marginTop: 18 }}>Loading your projects…</p>
+            <p className="muted">Please wait a moment</p></div></div> : <>
           {activeTab === 'dashboard' && <Dashboard {...ctx} />}
           {activeTab === 'savedProjects' && <SavedProjects {...ctx} />}
           {activeTab === 'quotation' && <Quotation {...ctx} />}

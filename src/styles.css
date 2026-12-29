@@ -212,3 +212,6 @@ body{overflow:hidden}
 }
 
 @media(max-width:900px){.attention-card{position:relative!important;right:auto!important;top:auto!important;margin-top:18px}}
+
+.loading-spinner{width:54px;height:54px;margin:0 auto;border-radius:50%;border:5px solid rgba(201,162,75,.25);border-top-color:#e91e63;animation:ji-spin .8s linear infinite}
+@keyframes ji-spin{to{transform:rotate(360deg)}}
