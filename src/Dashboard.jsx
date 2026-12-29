@@ -91,7 +91,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
   return (<>
     <div className="banner"><small>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</small>
       <h1>{greeting()}, {profile?.full_name?.split(' ')[0] || 'Niranjan'}.</h1>
-      <p>Quotations, design files, BOM and payments — synced on laptop and mobile.</p>
+      <p>BOMs, approvals and the item catalogue at a glance.</p>
       <span className="chip">Jogur Interior</span><span className="chip">{data.projects.length} projects</span>
       <div className="attention-card" style={{ position: 'absolute', right: 22, top: 22, background: 'rgba(20,16,12,.92)', borderRadius: 18, padding: '16px 20px', display: 'flex', gap: 18, alignItems: 'center', color: '#fff', maxWidth: '92%' }}>
         <div style={{ width: 104, height: 104, borderRadius: '50%', background: donut, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
