@@ -22,7 +22,7 @@ export function downloadQuotationPdf(p) {
 
   // ---------- Teal arch cover ----------
   const TEAL = [18, 74, 82], DTEAL = [12, 52, 60];
-  doc.setFillColor(252, 252, 250); doc.rect(0, 0, 210, 297, 'F');
+  doc.setFillColor(250, 246, 238); doc.rect(0, 0, 210, 297, 'F');
   try { doc.addImage(LOGO_COVER, 'JPEG', 14, 14, 26, 28.9); } catch (e) { /* ignore */ }
   doc.setFont('times', 'bold'); doc.setFontSize(30); doc.setTextColor(...DTEAL);
   doc.text('INTERIOR', 14, 62); doc.text('DESIGN', 14, 75);
@@ -30,7 +30,7 @@ export function downloadQuotationPdf(p) {
   doc.text(doc.splitTextToSize('Your dream home, designed to be lived in. Thoughtfully designed and transparently priced.', 78), 14, 84);
   // arch photo right (photo + white arch mask corners)
   try { doc.addImage(COVER_PHOTO, 'JPEG', 104, 14, 92, 150); } catch (e) { /* ignore */ }
-  doc.setFillColor(252, 252, 250);
+  doc.setFillColor(250, 246, 238);
   doc.triangle(104, 14, 150, 14, 104, 60, 'F'); doc.triangle(196, 14, 150, 14, 196, 60, 'F');
   doc.setDrawColor(...TEAL); doc.setLineWidth(0.7);
   doc.lines([[46, -46]], 104, 60); doc.lines([[46, 46]], 150, 14);
