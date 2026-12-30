@@ -2467,7 +2467,7 @@ function BomTable({ folder, data, loadData, can, setNotice, setError, isAdmin })
   </div>);
 }
 
-function Payments({ data, loadData, can, setNotice, setError }) {
+function Payments({ data, setData, loadData, can, setNotice, setError }) {
   const [openId, setOpenId] = useState(null);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
@@ -2484,16 +2484,24 @@ function Payments({ data, loadData, can, setNotice, setError }) {
       project_id: openId, payment_date: form.date, amount: Number(form.amount),
       method: form.method, stage: form.stage, reference: form.reference,
     };
-    const { error } = editingId
-      ? await supabase.from('payments').update(payload).eq('id', editingId)
-      : await supabase.from('payments').insert(payload);
+    if (editingId) {
+      const id = editingId;
+      setData((d) => ({ ...d, payments: d.payments.map((x) => x.id === id ? { ...x, ...payload } : x) }));
+      setEditingId(null); setForm({ ...form, amount: '', reference: '' }); setNotice('Payment updated ✅');
+      const { error } = await supabase.from('payments').update(payload).eq('id', id);
+      if (error) { setError(error.message); loadData(); }
+      return;
+    }
+    const { data: inserted, error } = await supabase.from('payments').insert(payload).select().single();
     if (error) setError(error.message);
-    else { setForm({ ...form, amount: '', reference: '' }); setNotice(editingId ? 'Payment updated ✅' : 'Payment added.'); setEditingId(null); loadData(); }
+    else {
+      if (inserted) setData((d) => ({ ...d, payments: [inserted, ...d.payments] }));
+      setForm({ ...form, amount: '', reference: '' }); setNotice('Payment added.');
+    }
   }
   function editPayment(pay) {
     setEditingId(pay.id);
     setForm({ date: pay.payment_date, amount: pay.amount, method: pay.method || 'UPI', stage: pay.stage || 'Booking advance', reference: pay.reference || '' });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function deletePayment(pay) {
     if (!(await askDelete({ title: 'Delete Payment', message: 'Delete this payment entry?', confirmLabel: 'Delete Payment' }))) return;
@@ -2535,7 +2543,7 @@ function Payments({ data, loadData, can, setNotice, setError }) {
           return <p key={i}>{st.label} ({st.pct}%) — <b>{inr(due)}</b> <span className={'pill ' + (label === 'Paid' ? 'green' : label === 'Part paid' ? 'orange' : 'pink')}>{label}</span></p>;
         })}
       </div>
-      {can('editPayments') && <div className="card" style={{ marginTop: 16 }}><h3>{editingId ? 'Edit Payment' : 'Add Payment'}</h3>
+      {can('editPayments') && !editingId && <div className="card" style={{ marginTop: 16 }}><h3>Add Payment</h3>
         <div className="form-grid">
           <div><label>Date</label><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
           <div><label>Amount ₹</label><input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
@@ -2546,10 +2554,30 @@ function Payments({ data, loadData, can, setNotice, setError }) {
           <div><label>Reference / UTR (optional)</label><input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></div>
         </div>
         <div className="row" style={{ marginTop: 14 }}>
-          <button className="btn primary" onClick={addPayment}>{editingId ? 'Update Payment' : '+ Add Payment'}</button>
-          {editingId && <button className="btn" onClick={() => { setEditingId(null); setForm({ date: today(), amount: '', method: 'UPI', stage: 'Booking advance', reference: '' }); }}>Cancel edit</button>}
+          <button className="btn primary" onClick={addPayment}>+ Add Payment</button>
         </div>
       </div>}
+      {editingId && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 280, display: 'grid', placeItems: 'center', padding: 16 }}
+          onClick={() => setEditingId(null)}>
+          <div className="card" style={{ width: 'min(760px,100%)', maxHeight: '90vh', overflowY: 'auto' }} onClick={(e) => e.stopPropagation()}>
+            <div className="spread"><h3 style={{ margin: 0 }}>Edit Payment</h3>
+              <button aria-label="Close" onClick={() => setEditingId(null)} style={{ background: 'transparent', border: 0, color: 'inherit', fontSize: 24, cursor: 'pointer' }}>✕</button></div>
+            <div className="form-grid" style={{ marginTop: 14 }}>
+              <div><label>Date</label><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
+              <div><label>Amount ₹</label><input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
+              <div><label>Method</label><select value={form.method} onChange={(e) => setForm({ ...form, method: e.target.value })}>
+                {['Cash', 'UPI', 'Bank transfer', 'Cheque', 'Card'].map((m) => <option key={m}>{m}</option>)}</select></div>
+              <div><label>Stage / note</label><select value={form.stage} onChange={(e) => setForm({ ...form, stage: e.target.value })}>
+                {['Booking advance', 'Production', 'Before dispatch', 'Handover', 'Other'].map((m) => <option key={m}>{m}</option>)}</select></div>
+              <div><label>Reference / UTR (optional)</label><input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></div>
+            </div>
+            <div className="row" style={{ marginTop: 16 }}>
+              <button className="btn primary" onClick={addPayment}>Update Payment</button>
+              <button className="btn" onClick={() => setEditingId(null)}>Cancel</button>
+            </div>
+          </div>
+        </div>)}
       <h2>Payment Entries</h2>
       {entries.length === 0 ? <div className="card"><p className="muted">No payments added yet.</p></div> :
         <div className="card"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Stage</th><th>Reference</th><th></th></tr></thead>
