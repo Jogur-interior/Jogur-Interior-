@@ -2575,14 +2575,19 @@ function Payments({ data, loadData, can, setNotice, setError }) {
       <input placeholder="Search client…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 340 }} />
       {['All', 'Balance pending', 'Fully paid'].map((f) => <button key={f} className={'btn' + (filter === f ? ' primary' : '')} onClick={() => setFilter(f)}>{f}</button>)}
     </div>
-    <div className="grid">{list.map(({ p, approved, paid, balance, pct, status }) => (
-      <button className="card folder-card" key={p.id} onClick={() => setOpenId(p.id)}>
-        <h3 style={{ fontSize: 20 }}>{p.client_name}</h3>
-        <p className="muted">{p.project_type} · {p.quotation_no}</p>
-        <p>Approved <b>{inr(approved)}</b><br />Paid <b>{inr(paid)}</b> · Balance <b>{inr(balance)}</b></p>
-        <div className="progress"><div style={{ width: pct + '%' }} /></div>
-        <p>{pct}% paid · <span className="pill green">{status}</span></p>
-      </button>))}</div>
+    <div className="proj-table">
+      <div className="proj-row proj-head"><span>Project Name</span><span>Approved</span><span>Paid</span><span>Balance</span><span>% Paid</span><span>Status</span><span></span></div>
+      {list.map(({ p, approved, paid, balance, pct, status }) => (
+        <div className="proj-row clickable" key={p.id} onClick={() => setOpenId(p.id)}>
+          <span><b>{p.client_name}</b><br /><small className="muted">{p.project_type} · {p.quotation_no}</small></span>
+          <span><b>{inr(approved)}</b></span>
+          <span>{inr(paid)}</span>
+          <span>{inr(balance)}</span>
+          <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
+          <span><span className="pill green">{status}</span></span>
+          <span style={{ fontSize: 20 }}>›</span>
+        </div>))}
+    </div>
     {list.length === 0 && <div className="card"><p className="muted">No payment projects found. Save a quotation first.</p></div>}
   </>);
 }
