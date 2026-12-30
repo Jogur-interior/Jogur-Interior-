@@ -124,7 +124,7 @@ function PublicQuotation({ token }) {
 
 export default function App() {
   const shareMatch = window.location.pathname.match(/^\/q\/(.+)$/);
-  if (shareMatch) return <PublicQuotation token={decodeURIComponent(shareMatch[1])} />;
+  if (shareMatch) { let tok = shareMatch[1]; try { tok = decodeURIComponent(tok); } catch (e) {} return <PublicQuotation token={tok} />; }
   if (!isConfigured) return <SetupScreen />;
   return <TeamApp />;
 }
@@ -244,7 +244,7 @@ function TeamApp() {
       const queries = [
         supabase.from('client_folders').select('id,project_id,name,project_type,quotation_no,created_at').order('created_at', { ascending: false }),
         supabase.from('subfolders').select('id,folder_id,name,kind,created_at').order('created_at', { ascending: false }),
-        supabase.from('folder_files').select('id,folder_id,subfolder_id,name,file_type,kind,storage_path,size_bytes,created_at').order('created_at', { ascending: false }),
+        supabase.from('folder_files').select('id,folder_id,subfolder_id,name,file_type,kind,storage_path,size_bytes,created_at,uploaded_by').order('created_at', { ascending: false }),
         supabase.from('boms').select('*').order('created_at', { ascending: false }),
         supabase.from('payments').select('*').order('created_at', { ascending: false }),
         supabase.from('payment_accounts').select('*').order('created_at', { ascending: false }),
@@ -746,7 +746,7 @@ function paymentSummary(data, projectId, approvedFallback) {
   const rawBalance = approved - paid;
   const balance = rawBalance <= 1 ? 0 : rawBalance;
   const pct = approved > 0 ? Math.min(100, Math.round((paid / approved) * 100)) : 0;
-  const status = paid <= 0 ? 'Not started' : balance <= 0 || pct >= 100 ? 'Fully paid' : pct <= 15 ? 'Advance paid' : 'Part paid';
+  const status = paid <= 0 ? 'Not started' : approved > 0 && balance <= 0 ? 'Fully paid' : pct <= 15 ? 'Advance paid' : 'Part paid';
   return { approved, paid, balance, pct, status };
 }
 

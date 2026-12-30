@@ -70,12 +70,12 @@ export function Dashboard({ data, profile, canTab, setTab }) {
     .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))[0]?.permissions || {};
   const catalogItems = adminPerms.master_items || [];
   const movements = adminPerms.procurement_movements || [];
-  const stockOf = (item) => movements.filter((m) => m.item_id === item.id || m.item_name === item.name)
+  const stockOf = (item) => movements.filter((m) => (m.itemId || m.item_id) === item.id || (m.itemName || m.item_name) === item.name)
     .reduce((sum, m) => sum + (['Received', 'Returned', 'Adjustment'].includes(m.type) ? Number(m.qty) || 0 : -(Number(m.qty) || 0)), 0);
   const pendingApprovals = data.projects.flatMap((p) => p.data?.bom_list || [])
     .filter((b) => ['Pending', 'pending', 'Pending Approval'].includes(b.status) || b.approval?.status === 'pending').length;
   const outOfStock = catalogItems.filter((i) => stockOf(i) <= 0).length;
-  const lowStock = catalogItems.filter((i) => { const st = stockOf(i); return st > 0 && st <= (Number(i.reorder_level) || 5); }).length;
+  const lowStock = catalogItems.filter((i) => { const st = stockOf(i); return st > 0 && st <= (Number(i.minOrderQty || i.reorder_level) || 5); }).length;
   const overdueProjects = data.projects.filter((p) => p.data?.end_date && projStatus(p) !== 'Completed'
     && new Date(p.data.end_date) < new Date(new Date().toDateString())).length;
   const critical = outOfStock + overdueProjects;

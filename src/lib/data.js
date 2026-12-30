@@ -41,7 +41,7 @@ export function roomsFromPackage(pkg, tier, rates) {
     if (!byRoom[r.room]) byRoom[r.room] = { id: uid(), name: r.room, items: [] };
     byRoom[r.room].items.push({
       id: uid(), name: r.item, size: '', specification: r.specification, unit: r.unit,
-      qty: r.unit === 'Lump sum' ? 1 : 0, rate: Number(r[tier.toLowerCase()]) || 0, libraryItem: r.item,
+      qty: r.unit === 'Lump sum' ? 1 : 0, rate: Number(r[String(tier || 'Premium').toLowerCase()]) || 0, libraryItem: r.item,
     });
   });
   return Object.values(byRoom);

@@ -184,6 +184,12 @@ create policy profiles_read on public.profiles for select to authenticated using
 drop policy if exists profiles_admin_write on public.profiles;
 create policy profiles_admin_write on public.profiles for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+-- Team with Technical/Procurement/Store tabs update shared master/procurement
+-- data stored on the Admin profile (until app_data migration completes).
+drop policy if exists profiles_shared_update on public.profiles;
+create policy profiles_shared_update on public.profiles for update to authenticated
+  using (is_admin and (public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')))
+  with check (is_admin and (public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')));
 
 -- Projects: view needs viewQuotation tab/action; write needs editQuotation; delete needs delete.
 drop policy if exists projects_read on public.projects;
@@ -296,6 +302,10 @@ create policy client_files_read on storage.objects for select to authenticated
 drop policy if exists client_files_upload on storage.objects;
 create policy client_files_upload on storage.objects for insert to authenticated
   with check (bucket_id = 'client-files' and public.has_permission('upload'));
+drop policy if exists client_files_update on storage.objects;
+create policy client_files_update on storage.objects for update to authenticated
+  using (bucket_id = 'client-files' and public.has_permission('upload'))
+  with check (bucket_id = 'client-files' and public.has_permission('upload'));
 drop policy if exists client_files_delete on storage.objects;
 create policy client_files_delete on storage.objects for delete to authenticated
   using (bucket_id = 'client-files' and public.has_permission('delete'));
@@ -319,7 +329,11 @@ select * from (values
   ('Whole Home','False ceiling','Gypsum false ceiling with cove','Sq.ft',75,95,130,13),
   ('Whole Home','Painting','Premium emulsion painting','Sq.ft',24,32,45,14),
   ('Whole Home','Electrical & lighting','Points, wiring and light fittings','Lump sum',45000,65000,95000,15),
-  ('Whole Home','Deep cleaning','Full home deep cleaning before handover','Lump sum',8000,12000,18000,16)
+  ('Whole Home','Deep cleaning','Full home deep cleaning before handover','Lump sum',8000,12000,18000,16),
+  ('Accessories','Curtains & blinds','Curtains / blinds with fittings','Sq.ft',250,350,500,17),
+  ('Accessories','Wallpaper','Designer wallpaper with installation','Sq.ft',120,180,280,18),
+  ('Accessories','Decorative lights','Decorative light fittings','Nos',2500,4000,7000,19),
+  ('Accessories','Mirrors & decor','Mirrors and wall decor','Lump sum',15000,25000,45000,20)
 ) as v(room,item,specification,unit,standard,premium,luxury,sort_order)
 where not exists (select 1 from public.rate_library);
 
