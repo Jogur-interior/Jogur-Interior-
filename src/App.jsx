@@ -2471,6 +2471,7 @@ function Payments({ data, loadData, can, setNotice, setError }) {
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
   const [form, setForm] = useState({ date: today(), amount: '', method: 'UPI', stage: 'Booking advance', reference: '' });
+  const [editingId, setEditingId] = useState(null);
   const project = data.projects.find((p) => p.id === openId);
   const summaries = data.projects.filter((p) => !isArchived(p)).map((p) => ({ p, ...paymentSummary(data, p.id, p.grand_total) }));
   const totalApproved = summaries.reduce((s, x) => s + x.approved, 0);
@@ -2478,12 +2479,20 @@ function Payments({ data, loadData, can, setNotice, setError }) {
 
   async function addPayment() {
     if (!(Number(form.amount) > 0)) { setError('Enter payment amount.'); return; }
-    const { error } = await supabase.from('payments').insert({
+    const payload = {
       project_id: openId, payment_date: form.date, amount: Number(form.amount),
       method: form.method, stage: form.stage, reference: form.reference,
-    });
+    };
+    const { error } = editingId
+      ? await supabase.from('payments').update(payload).eq('id', editingId)
+      : await supabase.from('payments').insert(payload);
     if (error) setError(error.message);
-    else { setForm({ ...form, amount: '', reference: '' }); setNotice('Payment added.'); loadData(); }
+    else { setForm({ ...form, amount: '', reference: '' }); setNotice(editingId ? 'Payment updated ✅' : 'Payment added.'); setEditingId(null); loadData(); }
+  }
+  function editPayment(pay) {
+    setEditingId(pay.id);
+    setForm({ date: pay.payment_date, amount: pay.amount, method: pay.method || 'UPI', stage: pay.stage || 'Booking advance', reference: pay.reference || '' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   async function deletePayment(pay) {
     if (!(await askDelete({ title: 'Delete Payment', message: 'Delete this payment entry?', confirmLabel: 'Delete Payment' }))) return;
@@ -2525,7 +2534,7 @@ function Payments({ data, loadData, can, setNotice, setError }) {
           return <p key={i}>{st.label} ({st.pct}%) — <b>{inr(due)}</b> <span className={'pill ' + (label === 'Paid' ? 'green' : label === 'Part paid' ? 'orange' : 'pink')}>{label}</span></p>;
         })}
       </div>
-      {can('editPayments') && <div className="card" style={{ marginTop: 16 }}><h3>Add Payment</h3>
+      {can('editPayments') && <div className="card" style={{ marginTop: 16 }}><h3>{editingId ? 'Edit Payment' : 'Add Payment'}</h3>
         <div className="form-grid">
           <div><label>Date</label><input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} /></div>
           <div><label>Amount ₹</label><input type="number" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} /></div>
@@ -2535,14 +2544,20 @@ function Payments({ data, loadData, can, setNotice, setError }) {
             {['Booking advance', 'Production', 'Before dispatch', 'Handover', 'Other'].map((m) => <option key={m}>{m}</option>)}</select></div>
           <div><label>Reference / UTR (optional)</label><input value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} /></div>
         </div>
-        <button className="btn primary" style={{ marginTop: 14 }} onClick={addPayment}>+ Add Payment</button>
+        <div className="row" style={{ marginTop: 14 }}>
+          <button className="btn primary" onClick={addPayment}>{editingId ? 'Update Payment' : '+ Add Payment'}</button>
+          {editingId && <button className="btn" onClick={() => { setEditingId(null); setForm({ date: today(), amount: '', method: 'UPI', stage: 'Booking advance', reference: '' }); }}>Cancel edit</button>}
+        </div>
       </div>}
       <h2>Payment Entries</h2>
       {entries.length === 0 ? <div className="card"><p className="muted">No payments added yet.</p></div> :
         <div className="card"><table><thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Stage</th><th>Reference</th><th></th></tr></thead>
           <tbody>{entries.map((pay) => <tr key={pay.id}><td>{fmtDate(pay.payment_date)}</td><td><b>{inr(pay.amount)}</b></td>
             <td>{pay.method}</td><td>{pay.stage}</td><td>{pay.reference}</td>
-            <td>{can('delete') && <button className="btn danger" onClick={() => deletePayment(pay)}>Delete</button>}</td></tr>)}</tbody></table></div>}
+            <td><CardMenu items={[
+              can('editPayments') && { label: '✏️ Edit', onClick: () => editPayment(pay) },
+              can('delete') && { label: 'Delete', danger: true, onClick: () => deletePayment(pay) },
+            ]} /></td></tr>)}</tbody></table></div>}
     </>);
   }
 
