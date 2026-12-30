@@ -743,9 +743,10 @@ function paymentSummary(data, projectId, approvedFallback) {
   const account = data.accounts.find((a) => a.project_id === projectId);
   const approved = account?.approved_amount != null ? Number(account.approved_amount) : Number(approvedFallback) || 0;
   const paid = data.payments.filter((p) => p.project_id === projectId).reduce((s, p) => s + Number(p.amount || 0), 0);
-  const balance = approved - paid;
+  const rawBalance = approved - paid;
+  const balance = rawBalance <= 1 ? 0 : rawBalance;
   const pct = approved > 0 ? Math.min(100, Math.round((paid / approved) * 100)) : 0;
-  const status = paid <= 0 ? 'Not started' : balance <= 0 ? 'Fully paid' : pct <= 15 ? 'Advance paid' : 'Part paid';
+  const status = paid <= 0 ? 'Not started' : balance <= 0 || pct >= 100 ? 'Fully paid' : pct <= 15 ? 'Advance paid' : 'Part paid';
   return { approved, paid, balance, pct, status };
 }
 
