@@ -2467,7 +2467,7 @@ function BomTable({ folder, data, loadData, can, setNotice, setError, isAdmin })
   </div>);
 }
 
-function Payments({ data, setData, loadData, can, setNotice, setError }) {
+function Payments({ data, setData, loadData, can, setNotice, setError, isAdmin }) {
   const [openId, setOpenId] = useState(null);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('All');
@@ -2614,7 +2614,25 @@ function Payments({ data, setData, loadData, can, setNotice, setError }) {
           <span>{inr(balance)}</span>
           <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
           <span><span className="pill green">{status}</span></span>
-          <span style={{ fontSize: 20 }}>›</span>
+          <span onClick={(e) => e.stopPropagation()}>
+            <CardMenu items={[
+              { label: 'Open', onClick: () => setOpenId(p.id) },
+              can('editPayments') && { label: '✏️ Edit', onClick: () => setOpenId(p.id) },
+              isAdmin && { label: 'Delete', danger: true, onClick: async () => {
+                if (!(await askDelete({ title: 'Delete Project', message: `Delete project for ${p.client_name}? Its client folder in Documents will also be removed.`, confirmLabel: 'Delete Project' }))) return;
+                await moveToDeleted(data.profiles, [{ type: 'project', tab: 'Payments', name: p.client_name || 'Project', payload: p }]);
+                const folder = (data.folders || []).find((f) => f.project_id === p.id);
+                if (folder) {
+                  await supabase.from('folder_files').delete().eq('folder_id', folder.id);
+                  await supabase.from('subfolders').delete().eq('folder_id', folder.id);
+                  await supabase.from('client_folders').delete().eq('id', folder.id);
+                }
+                const { error } = await supabase.from('projects').delete().eq('id', p.id);
+                if (error) setError(error.message);
+                else { setData((d) => ({ ...d, projects: d.projects.filter((x) => x.id !== p.id) })); setNotice('Project deleted.'); }
+              } },
+            ]} />
+          </span>
         </div>))}
     </div>
     {list.length === 0 && <div className="card"><p className="muted">No payment projects found. Save a quotation first.</p></div>}
