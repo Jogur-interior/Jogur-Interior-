@@ -72,7 +72,7 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
             {withStock.map((it) => <option key={it.id} value={it.id}>{it.name}{it.sku ? ` (${it.sku})` : ''} — stock {it.stock} {it.uom || 'Nos'}</option>)}
           </select></span>
         <span><label>Quantity *</label>
-          <input type="number" min="0" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} placeholder="0" /></span>
+          <input type="number" value={form.qty} onChange={(e) => setForm({ ...form, qty: e.target.value })} placeholder="0" /></span>
         {extra.project && <span><label>Project</label>
           <select value={form.project} onChange={(e) => setForm({ ...form, project: e.target.value })}>
             <option value="">Select project</option>
@@ -173,7 +173,7 @@ export function Procurement({ data, loadData, setNotice, setError, isAdmin, prof
           <div className="row" style={{ marginTop: 16, justifyContent: 'flex-end' }}>
             <button className="btn" style={{ borderRadius: 99 }} onClick={() => setEditMove(null)}>Cancel</button>
             <button className="btn primary" style={{ borderRadius: 99 }} onClick={async () => {
-              if (!(Number(editMove.qty) > 0)) { setError('Enter quantity.'); return; }
+              if (!Number(editMove.qty)) { setError('Enter quantity.'); return; }
               if (await saveKey('procurement_movements',
                 movements.map((m) => m.id === editMove.id ? { ...editMove, qty: Number(editMove.qty) } : m), 'Entry updated ✅'))
                 setEditMove(null);

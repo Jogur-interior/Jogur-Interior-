@@ -17,7 +17,8 @@ export async function saveDeletedItems(profiles, next) {
 export async function moveToDeleted(profiles, entries) {
   if (!entries?.length) return;
   const admin = adminProfileOf(profiles);
-  const current = admin?.permissions?.deleted_items || [];
+  const { data: latest } = admin ? await supabase.from('profiles').select('permissions').eq('id', admin.id).single() : { data: null };
+  const current = latest?.permissions?.deleted_items || admin?.permissions?.deleted_items || [];
   const stamped = entries.map((e) => ({
     id: uid(), deleted_by: window.__actor || 'Team member',
     deleted_at: new Date().toISOString(), ...e,

@@ -2510,6 +2510,7 @@ function Payments({ data, setData, loadData, can, setNotice, setError, isAdmin }
     if (error) setError(error.message); else loadData();
   }
   async function setApproved(value) {
+    if (value === '' || value == null || Number.isNaN(Number(value))) { setError('Enter approved amount.'); return; }
     const existing = data.accounts.find((a) => a.project_id === openId);
     const res = existing
       ? await supabase.from('payment_accounts').update({ approved_amount: Number(value) }).eq('id', existing.id)
@@ -2524,7 +2525,7 @@ function Payments({ data, setData, loadData, can, setNotice, setError, isAdmin }
     const stages = project.data?.payment_stages || [];
     let running = s.paid;
     return (<>
-      <button className="btn" onClick={() => setOpenId(null)}>← Back to Payments</button>
+      <button className="btn" onClick={() => { setOpenId(null); setEditingId(null); }}>← Back to Payments</button>
       <h1>{project.client_name}</h1>
       <div className="grid">
         <div className="card"><span className="muted">Approved amount</span><div className="big">{inr(s.approved)}</div>
@@ -2533,7 +2534,7 @@ function Payments({ data, setData, loadData, can, setNotice, setError, isAdmin }
           <p className="muted">Change this only if client approved at a negotiated amount.</p></div>
         <div className="card"><span className="muted">Total paid</span><div className="big">{inr(s.paid)}</div></div>
         <div className="card"><span className="muted">Balance to pay</span><div className="big">{inr(s.balance)}</div>
-          <div className="progress"><div style={{ width: s.pct + '%' }} /></div><p>{s.pct}% paid · <span className="pill green">{s.status}</span></p></div>
+          <div className="progress"><div style={{ width: s.pct + '%' }} /></div><p>{s.pct}% paid · <span className={"pill " + (s.status === "Fully paid" ? "green" : s.status === "Not started" ? "pink" : "orange")}>{s.status}</span></p></div>
       </div>
       <div className="card" style={{ marginTop: 16 }}><h3>Stage Plan</h3>
         {stages.map((st, i) => {
@@ -2613,7 +2614,7 @@ function Payments({ data, setData, loadData, can, setNotice, setError, isAdmin }
           <span>{inr(paid)}</span>
           <span>{inr(balance)}</span>
           <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
-          <span><span className="pill green">{status}</span></span>
+          <span><span className={"pill " + (status === "Fully paid" ? "green" : status === "Not started" ? "pink" : "orange")}>{status}</span></span>
           <span onClick={(e) => e.stopPropagation()}>
             <CardMenu items={[
               { label: 'Open', onClick: () => setOpenId(p.id) },

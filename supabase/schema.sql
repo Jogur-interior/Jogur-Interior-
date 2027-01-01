@@ -184,6 +184,9 @@ create policy profiles_read on public.profiles for select to authenticated using
 drop policy if exists profiles_admin_write on public.profiles;
 create policy profiles_admin_write on public.profiles for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
+drop policy if exists profiles_self_update on public.profiles;
+create policy profiles_self_update on public.profiles for update to authenticated
+  using (auth.uid() = id) with check (auth.uid() = id);
 -- Team with Technical/Procurement/Store tabs update shared master/procurement
 -- data stored on the Admin profile (until app_data migration completes).
 drop policy if exists profiles_shared_update on public.profiles;

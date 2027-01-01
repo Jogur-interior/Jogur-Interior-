@@ -13,7 +13,7 @@ export function askDelete({ title = 'Delete', message = 'This cannot be undone.'
 export function DeleteConfirmHost() {
   const [req, setReq] = useState(null);
   useEffect(() => {
-    const queue = [];
+    const queue = []; window.__jiDeleteQueue = queue;
     const on = (e) => { queue.push(e.detail); setReq((cur) => cur || queue.shift()); };
     const onKey = (e) => { if (e.key === 'Escape') setReq((cur) => { cur?.resolve(false); return queue.shift() || null; }); };
     window.addEventListener('ji-delete-confirm', on);
@@ -21,7 +21,7 @@ export function DeleteConfirmHost() {
     return () => { window.removeEventListener('ji-delete-confirm', on); window.removeEventListener('keydown', onKey); };
   }, []);
   if (!req) return null;
-  const close = (value) => { req.resolve(value); setReq(null); };
+  const close = (value) => { req.resolve(value); setReq(window.__jiDeleteQueue?.shift() || null); };
   return (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', backdropFilter: 'blur(3px)', zIndex: 300, display: 'grid', placeItems: 'center', padding: 16 }}
       onClick={() => close(false)}>
