@@ -292,7 +292,7 @@ function TeamApp() {
   if (profile && profile.is_active === false) return (
     <div className="login-wrap"><div className="login-card"><h1>Access stopped</h1>
       <p className="muted">Your login is deactivated. Please contact Admin.</p>
-      <button className="btn" onClick={() => supabase.auth.signOut()}>Logout</button></div></div>
+      <button className="btn" onClick={() => { try { localStorage.removeItem('ji-data-cache'); localStorage.removeItem('ji-profile-cache'); } catch {} supabase.auth.signOut(); }}>Logout</button></div></div>
   );
 
   window.__actor = profile?.full_name || session?.user?.email || 'Team member';
@@ -401,7 +401,7 @@ function TeamApp() {
             <button className={theme === 'dark' ? 'on' : ''} onClick={() => setTheme('dark')}>🌙 Dark</button>
           </div>
           <button className={'nav-item' + (showProfile ? ' active' : '')} title="Profile" onClick={() => { setShowProfile(true); setMobileNav(false); document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>Profile</button>
-          <button className="nav-item" title="Logout" onClick={() => supabase.auth.signOut()}><span>↩</span>Logout</button>
+          <button className="nav-item" title="Logout" onClick={() => { try { localStorage.removeItem('ji-data-cache'); localStorage.removeItem('ji-profile-cache'); } catch {} supabase.auth.signOut(); }}><span>↩</span>Logout</button>
           <div className="user-chip">
             <div className="avatar">{(profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>
             <div style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile?.full_name || session.user.email}</b>
@@ -671,7 +671,7 @@ function TeamApp() {
                   <b>{profile?.created_at ? new Date(profile.created_at).toLocaleString('en-IN') : '—'}</b></p>
                 <div className="row" style={{ marginTop: 14 }}>
                   <button className="btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀ Light mode' : '🌙 Dark mode'}</button>
-                  <button className="btn danger" onClick={() => supabase.auth.signOut()}>Logout</button>
+                  <button className="btn danger" onClick={() => { try { localStorage.removeItem('ji-data-cache'); localStorage.removeItem('ji-profile-cache'); } catch {} supabase.auth.signOut(); }}>Logout</button>
                 </div>
               </div>
             </div>);
