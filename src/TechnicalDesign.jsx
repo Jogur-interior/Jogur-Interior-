@@ -5,6 +5,7 @@ import { supabase } from './lib/supabaseClient';
 import { uid, fmtDate } from './lib/utils';
 import { askDelete } from './lib/deleteConfirm';
 import { moveToDeleted } from './lib/trash';
+import { PersonName } from './lib/avatar';
 
 const isArchived = (proj) => Boolean(proj?.data?.archived);
 const TYPES = [
@@ -2701,7 +2702,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
           {filtered.length === 0 ? <tr><td colSpan="8" className="muted" style={{ textAlign: 'center', padding: 30 }}>
             No BOMs here yet. Tap <b>+ Create BOM</b> and select a project.</td></tr> :
           filtered.slice(0, perPage).map((rec) => { const st = statusOf(rec); const late = daysLate(rec.required_date); return <tr key={rec.proj.id + rec.id} onClick={() => setDetail(rec)} style={{ cursor: 'pointer' }} title="Click to open BOM details">
-            <td><b>{rec.code}</b><br /><small className="muted">👤 {rec.assignee || rec.created_by || '—'} · Rev {rec.version || '1.0'}</small></td>
+            <td><b>{rec.code}</b><br /><PersonName profiles={data.profiles} name={rec.assignee || rec.created_by || '—'} size={24} /><small className="muted"> · Rev {rec.version || '1.0'}</small></td>
             <td><b>{rec.proj.client_name}</b><br /><small className="muted">{rec.proj.quotation_no} · {rec.proj.project_type}</small></td>
             <td>{typeChip(rec.type)}<br /><span className="chip" style={{ margin: '6px 0 0', background: 'rgba(255,152,0,.16)', color: '#ffb74d', border: 'none' }}>{rec.kind}</span></td>
             <td>{workflowOf(rec)}<br /><small className="muted">Approval: </small>{approvalChip(rec)}</td>
@@ -2915,7 +2916,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', columnGap: 44, marginTop: 10 }}>
                 {field('Project name', rec.proj.client_name)}
                 {field('Project number', rec.proj.quotation_no)}
-                {field('Assignee', rec.assignee || rec.created_by || '—')}
+                {field('Assignee', <PersonName profiles={data.profiles} name={rec.assignee || rec.created_by || '—'} size={28} />)}
                 {field('Live lines', dRows.length)}
                 {field('Quantities by unit', Object.keys(qByUnit).length ? Object.entries(qByUnit).map(([u, n]) => `${n} ${u}`).join(' · ') : 'No quantities yet')}
                 {field('Created', fmtDate(rec.created_at))}

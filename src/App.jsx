@@ -9,6 +9,7 @@ import { TechnicalDesign } from './TechnicalDesign';
 import { Procurement, PurchaseProcurement } from './Procurement';
 import { askDelete, DeleteConfirmHost } from './lib/deleteConfirm';
 import { adminProfileOf, moveToDeleted, saveDeletedItems } from './lib/trash';
+import { PersonAvatar, PersonName, AvatarPicker, avatarOf } from './lib/avatar';
 
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
 const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
@@ -42,10 +43,10 @@ function StatusSelect({ proj, canEdit, setNotice, setError, loadData }) {
     {PROJECT_STATUSES.map((x) => <option key={x} value={x}>{x}</option>)}
   </select>);
 }
-function ProjectMeta({ proj }) {
+function ProjectMeta({ proj, profiles }) {
   const pct = projProgress(proj);
   return (<div className="proj-meta">
-    <span>👤 {proj?.data?.owner || '—'}</span>
+    <PersonName profiles={profiles} name={proj?.data?.owner || '—'} size={24} />
     <span className="proj-progress"><span style={{ width: pct + '%' }} /></span><b>{pct}%</b>
     <span>📅 {proj?.data?.start_date ? fmtDate(proj.data.start_date) : '—'} → {proj?.data?.end_date ? fmtDate(proj.data.end_date) : '—'}</span>
   </div>);
@@ -403,7 +404,7 @@ function TeamApp() {
           <button className={'nav-item' + (showProfile ? ' active' : '')} title="Profile" onClick={() => { setShowProfile(true); setMobileNav(false); document.querySelector('.main')?.scrollTo({ top: 0, behavior: 'smooth' }); }}><span>👤</span>Profile</button>
           <button className="nav-item" title="Logout" onClick={() => { try { localStorage.removeItem('ji-data-cache'); localStorage.removeItem('ji-profile-cache'); } catch {} supabase.auth.signOut(); }}><span>↩</span>Logout</button>
           <div className="user-chip">
-            <div className="avatar">{(profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>
+            <PersonAvatar profile={profile} name={profile?.full_name || session.user.email} size={42} />
             <div style={{ minWidth: 0 }}><b style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>{profile?.full_name || session.user.email}</b>
             <div className="muted">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</div></div>
           </div>
@@ -514,11 +515,10 @@ function TeamApp() {
         {showProfile && (() => {
           const myProjects = data.projects.filter((x) => !isArchived(x) && (x.data?.owner || '').toLowerCase() === (profile?.full_name || '').toLowerCase());
           const modules = visibleTabs;
-          const initials = (profile?.full_name || session.user.email || 'J').split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
           return (<div style={{ marginBottom: 22 }}>
             <div className="banner" style={{ background: 'linear-gradient(105deg,#4a3a14,#8a6a24 45%,#e53935)' }}>
               <small>PROFILE</small>
-              <h1><span className="chip">{initials}</span> {profile?.full_name || 'Niranjan Jogur'}</h1>
+              <h1 style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}><PersonAvatar profile={profile} name={profile?.full_name || 'Niranjan Jogur'} size={64} /> {profile?.full_name || 'Niranjan Jogur'}</h1>
               <p>{session.user.email}</p>
               <span className="chip">{isAdmin ? 'Admin' : (profile?.role || 'Team')}</span><span className="chip">{perms.department ? `${perms.department} · ${perms.departmentPosition || 'Department Member'}` : 'Jogur Interior'}</span>
               <p>● Email verified · member since {profile?.created_at ? fmtDate(profile.created_at) : '—'}</p>
@@ -527,7 +527,7 @@ function TeamApp() {
                 <span><b style={{ fontSize: 32 }}>{modules.length}</b><br /><small>Modules open to you</small></span>
               </div>
               <button className="btn" style={{ position: 'absolute', top: 22, right: 22, background: '#fff', color: '#111', border: 'none', borderRadius: 99, padding: '10px 20px' }}
-                onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '' })}>✎ Edit profile</button>
+                onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '', avatar_url: avatarOf(profile) })}>✎ Edit profile</button>
               <div style={{ position: 'absolute', right: 22, bottom: 22, background: 'rgba(20,16,14,.88)', borderRadius: 18, padding: '16px 20px', display: 'flex', gap: 18, alignItems: 'center', color: '#fff' }}>
                 <span style={{ width: 74, height: 74, borderRadius: '50%', display: 'grid', placeItems: 'center', textAlign: 'center',
                   background: `conic-gradient(#e91e63 ${Math.round(modules.length / TABS.length * 360)}deg, #4a4a4a 0deg)` }}>
@@ -546,7 +546,7 @@ function TeamApp() {
                 <span><small className="muted">INTRODUCTION</small><h2 style={{ marginTop: 2 }}>About</h2>
                 <p className="muted">A short introduction visible to your team</p></span>
                 <button className="btn" style={{ borderRadius: 99, padding: '8px 18px' }}
-                  onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '' })}>✎ Edit</button>
+                  onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '', avatar_url: avatarOf(profile) })}>✎ Edit</button>
               </div>
               {perms.bio
                 ? <p>{perms.bio}</p>
@@ -586,10 +586,10 @@ function TeamApp() {
                   <div style={inner}>
                     <p style={{ margin: '4px 0' }}><span style={{ color: '#f44336' }}>●</span> Team: <b>{perms.department || 'Jogur Interior'}</b>
                       {perms.department ? ` · ${perms.departmentPosition || 'Department Member'}` : ''}</p>
-                    <p style={{ margin: '10px 0' }}><span style={{ color: '#e91e63' }}>●</span> Manager: <b>{managerName}</b></p>
+                    <p style={{ margin: '10px 0', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><span style={{ color: '#e91e63' }}>●</span> Manager: <PersonName profiles={data.profiles} name={managerName} size={28} /></p>
                     {(isAdmin || perms.departmentPosition === 'Department Head') && <>
-                      {!isAdmin && <p style={{ margin: '10px 0' }}><span style={{ color: '#ff9800' }}>●</span> Department Head: <b>{deptHeadName}</b></p>}
-                      <p style={{ margin: '10px 0' }}><span style={{ color: '#9c27b0' }}>●</span> Admin: <b>{adminName}</b></p>
+                      {!isAdmin && <p style={{ margin: '10px 0', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><span style={{ color: '#ff9800' }}>●</span> Department Head: <PersonName profiles={data.profiles} name={deptHeadName.replace(' (you)', '')} size={28} /></p>}
+                      <p style={{ margin: '10px 0', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><span style={{ color: '#9c27b0' }}>●</span> Admin: <PersonName profiles={data.profiles} name={adminName} size={28} /></p>
                     </>}
                     <p className="muted" style={{ borderTop: '1px solid var(--border)', paddingTop: 12, margin: '12px 0 4px', fontSize: 13.5 }}>
                       ⇄ Approval routing is off — anyone with the approve permission can approve.</p>
@@ -684,8 +684,11 @@ function TeamApp() {
             <div className="card" style={{ width: 'min(520px,100%)' }} onClick={(e) => e.stopPropagation()}>
               <div className="spread"><h2 style={{ margin: 0 }}>Edit profile</h2>
                 <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditProfile(null)}>✕</button></div>
-              <p className="muted">Update how your name, phone, and bio appear across the app.</p>
-              <label>Name</label>
+              <p className="muted">Update how your photo, name, phone, and bio appear across the app.</p>
+              <AvatarPicker name={editProfile.name || profile?.full_name || session.user.email}
+                value={editProfile.avatar_url || ''} onError={setError}
+                onChange={(avatar_url) => setEditProfile({ ...editProfile, avatar_url })} />
+              <label style={{ marginTop: 14 }}>Name</label>
               <input value={editProfile.name} onChange={(e) => setEditProfile({ ...editProfile, name: e.target.value })} />
               <label style={{ marginTop: 14 }}>Phone</label>
               <input value={editProfile.phone} placeholder="Optional"
@@ -696,12 +699,22 @@ function TeamApp() {
               <div className="row" style={{ marginTop: 20, justifyContent: 'flex-end' }}>
                 <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setEditProfile(null)}>Cancel</button>
                 <button className="btn primary" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={async () => {
-                  const { error } = await supabase.from('profiles').update({
+                  const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', session.user.id).single();
+                  const nextProfile = { ...profile,
                     full_name: editProfile.name.trim() || profile?.full_name,
-                    permissions: { ...(profile?.permissions || {}), phone: editProfile.phone.trim(), bio: editProfile.bio.trim() },
+                    permissions: { ...(latest?.permissions || profile?.permissions || {}),
+                      phone: editProfile.phone.trim(), bio: editProfile.bio.trim(),
+                      avatar_url: editProfile.avatar_url || '' } };
+                  const { error } = await supabase.from('profiles').update({
+                    full_name: nextProfile.full_name, permissions: nextProfile.permissions,
                   }).eq('id', session.user.id);
                   if (error) setError(error.message);
-                  else { setEditProfile(null); setNotice('Profile saved.'); loadData(); }
+                  else {
+                    setProfile(nextProfile);
+                    setData((prev) => ({ ...prev, profiles: (prev.profiles || []).map((x) => x.id === nextProfile.id ? nextProfile : x) }));
+                    try { localStorage.setItem('ji-profile-cache', JSON.stringify(nextProfile)); } catch { /* ignore */ }
+                    setEditProfile(null); setNotice('Profile saved. Photo and name updated everywhere ✅'); loadData();
+                  }
                 }}>Save changes</button>
               </div>
             </div>
@@ -892,7 +905,9 @@ function DepartmentOwnerSelect({ profiles, department, value, disabled, onChange
     || x.permissions?.department === 'Team Head');
   const names = people.map((x) => x.full_name || x.email);
   return (
-    <select className="owner-input" disabled={disabled} value={value || ''}
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0, maxWidth: '100%' }}>
+      <PersonAvatar profiles={profiles} name={value || 'Unassigned'} size={28} />
+    <select className="owner-input" disabled={disabled} value={value || ''} style={{ minWidth: 0 }}
       title={department ? `Only ${department} members and heads` : 'Assign owner'}
       onChange={(e) => onChange(e.target.value)}>
       <option value="">👤 Unassigned</option>
@@ -902,7 +917,7 @@ function DepartmentOwnerSelect({ profiles, department, value, disabled, onChange
         return <option key={x.id} value={name}>{name}</option>;
       })}
       {people.length === 0 && <option value="" disabled>No {department} member yet — add in Team</option>}
-    </select>);
+    </select></span>);
 }
 
 
@@ -922,7 +937,7 @@ function ViewMenu({ label, views, value, onChange }) {
   </div>);
 }
 
-function ProjectPicker({ title, projects, onOpen }) {
+function ProjectPicker({ title, projects, profiles, onOpen }) {
   return (<>
     <div className="banner"><small>{title}</small><h1>Select project</h1><p>Click a project line to open its {title.toLowerCase()}.</p></div>
     {projects.length === 0 ? <div className="card"><p className="muted">No projects yet. Create a quotation first.</p></div> :
@@ -934,7 +949,7 @@ function ProjectPicker({ title, projects, onOpen }) {
         return (<div className="proj-row clickable" key={x.id} onClick={() => onOpen(x.id)}>
           <span><b>📁 {x.client_name || 'Client'}</b><br /><small className="muted">{x.project_type} · {x.quotation_no} · {t.length ? `${done} of ${t.length} tasks completed` : 'Tasks not added yet'}</small></span>
           <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
-          <span>👤 {x.data?.owner || '—'}</span>
+          <span><PersonName profiles={data.profiles} name={x.data?.owner || '—'} size={26} /></span>
           <span><span className="status-pill" style={{ background: STATUS_COLORS[st] || '#b8c4ce' }}>{st}</span></span>
           <span>{x.data?.start_date ? fmtDate(x.data.start_date) : '—'}</span>
           <span>{x.data?.end_date ? fmtDate(x.data.end_date) : '—'}
@@ -1001,7 +1016,7 @@ function Tasks({ data, loadData, can, setNotice, setError, isAdmin, setTab, prof
     saveTasks([...tasks, { id: uid(), group, name: name.trim(), owner: '', status: 'To be taken', done: false }], 'Task added.');
   }
 
-  if (!proj) return <ProjectPicker title="Tasks" projects={projects} onOpen={(id) => { setJustCompleted([]); setProjectId(id); }} />;
+  if (!proj) return <ProjectPicker title="Tasks" projects={projects} profiles={data.profiles} onOpen={(id) => { setJustCompleted([]); setProjectId(id); }} />;
   return (<>
     <div className="row" style={{ marginBottom: 14 }}>
       <ViewMenu label="All Tasks" value={view} onChange={setView}
@@ -1062,7 +1077,7 @@ function Phases({ data, loadData, can, setNotice, setError, setTab, profile, isA
     const { error } = await supabase.from('projects').update({ data: { ...proj.data, phases, updated_by_name: window.__actor || 'Team member' }, updated_at: new Date().toISOString() }).eq('id', proj.id);
     if (error) setError(error.message); else loadData();
   }
-  if (!proj) return <ProjectPicker title="Phases" projects={projects} onOpen={setProjectId} />;
+  if (!proj) return <ProjectPicker title="Phases" projects={projects} profiles={data.profiles} onOpen={setProjectId} />;
   const totalDone = tasks.filter((t) => t.done || t.status === 'Completed').length;
   const totalPct = tasks.length ? Math.round((totalDone / tasks.length) * 100) : 0;
   return (<>
@@ -1174,7 +1189,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile, initialProj
     }
   });
 
-  if (!proj) return <ProjectPicker title="Issues" projects={projects} onOpen={setProjectId} />;
+  if (!proj) return <ProjectPicker title="Issues" projects={projects} profiles={data.profiles} onOpen={setProjectId} />;
   return (<>
     <div className="row" style={{ marginBottom: 14 }}>
       <ViewMenu label="All Issues" value={view} onChange={setView}
@@ -1188,7 +1203,7 @@ function Issues({ data, loadData, can, setNotice, setError, profile, initialProj
       {visible.map((x) => (<div className="issue-row" key={x.id}>
         <span className="muted">#{x.no}</span>
         <span><b style={{ textDecoration: x.status === 'Completed' ? 'line-through' : 'none' }}>{x.name}</b></span>
-        <span>👤 {x.reporter || '—'}</span>
+        <span><PersonName profiles={data.profiles} name={x.reporter || '—'} size={26} /></span>
         <span>{fmtDate(x.created)}</span>
         <select className="status-select" disabled={!canEdit} value={x.status || 'To be taken'}
           style={{ background: STATUS_COLORS[x.status] || '#b8c4ce' }} onChange={(e) => patch(x.id, { status: e.target.value })}>
@@ -1196,9 +1211,11 @@ function Issues({ data, loadData, can, setNotice, setError, profile, initialProj
         </select>
         <input className="owner-input" placeholder="Tag" disabled={!canEdit} defaultValue={x.tags || ''} key={x.id + (x.tags || '')}
           onBlur={(e) => { if (e.target.value !== (x.tags || '')) patch(x.id, { tags: e.target.value }); }} />
-        <input className="owner-input" list="issue-owners" placeholder="👤 Unassigned" disabled={!canEdit}
-          defaultValue={x.assignee || ''} key={x.id + (x.assignee || '')}
-          onBlur={(e) => { if (e.target.value !== (x.assignee || '')) patch(x.id, { assignee: e.target.value }); }} />
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
+          <PersonAvatar profiles={data.profiles} name={x.assignee || 'Unassigned'} size={28} />
+          <input className="owner-input" list="issue-owners" placeholder="👤 Unassigned" disabled={!canEdit} style={{ minWidth: 0 }}
+            defaultValue={x.assignee || ''} key={x.id + (x.assignee || '')}
+            onBlur={(e) => { if (e.target.value !== (x.assignee || '')) patch(x.id, { assignee: e.target.value }); }} /></span>
         <span><DatePicker disabled={!canEdit} value={x.due || ''} onChange={(v) => patch(x.id, { due: v })} />
           {x.due && x.status !== 'Completed' && new Date(x.due) < new Date(new Date().toDateString()) &&
             <small style={{ color: '#ff7b72', fontWeight: 800, display: 'block' }}>Overdue</small>}</span>
@@ -1340,7 +1357,6 @@ function ProjectTracker(props) {
             const issues = p.data?.issues || [];
             const issueDone = issues.filter((i) => ['Completed', 'Cancelled'].includes(i.status)).length;
             const owner = p.data?.owner || '—';
-            const initials = owner.split(' ').map((x) => x[0]).join('').slice(0, 2).toUpperCase();
             return (<tr key={p.id} style={{ borderLeft: '3px solid #ff9800' }}>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>
                 <input type="checkbox" checked={selected.includes(p.id)} style={{ width: 18, height: 18 }}
@@ -1351,7 +1367,7 @@ function ProjectTracker(props) {
                 style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}><b>{p.client_name || 'Client'}</b></td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)' }}>{projProgress(p)}%</td>
               <td style={{ padding: '14px 12px', borderBottom: '1px solid var(--border)', whiteSpace: 'nowrap' }}>
-                <span style={{ background: '#7c4dff', color: '#fff', borderRadius: '50%', width: 26, height: 26, display: 'inline-grid', placeItems: 'center', fontSize: 11, fontWeight: 800, marginRight: 7 }}>{initials || '—'}</span>
+                <span style={{ marginRight: 7, display: 'inline-flex', verticalAlign: 'middle' }}><PersonAvatar profiles={data.profiles} name={owner} size={30} /></span>
                 {can('editQuotation') ? <select value={p.data?.owner || ''} onChange={(e) => changeOwners([p], e.target.value)} style={{ maxWidth: 180 }}>
                   <option value="">Select owner</option>
                   {(data.profiles || []).filter((x) => x.is_admin || x.permissions?.departmentPosition === 'Department Head')
@@ -1542,8 +1558,9 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
             const current = stage === short.replace('Post Installation & Handover', 'Execution');
             return (<div key={name} style={{ padding: '12px 14px', border: '1px solid ' + (current ? '#e91e63' : 'var(--border)'), borderRadius: 12, marginBottom: 10 }}>
               <b>{short}</b>{current && <span className="chip" style={{ marginLeft: 8, background: '#00c853', color: '#111', fontWeight: 800 }}>Current stage</span>}
-              <span className="muted"> {owner || 'nobody yet'}</span>
-              <div className="muted">{owner ? `Owner: ${owner}` : 'Nobody on this stage yet.'}</div>
+              <div style={{ marginTop: 8 }}>{owner
+                ? <PersonName profiles={data.profiles} name={owner} size={34} sub="Owner" />
+                : <span className="muted">Nobody on this stage yet.</span>}</div>
             </div>);
           })}
         </div>
@@ -1736,7 +1753,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
             <td><span className="chip" style={{ margin: 0, background: stageOf(p) === 'Delivered' ? 'rgba(0,200,150,.2)' : 'rgba(201,162,75,.2)', fontWeight: 700 }}>{stageOf(p)}</span></td>
             <td onClick={(e) => e.stopPropagation()}>
               {p.data?.owner
-                ? <span className="chip" style={{ background: 'rgba(0,200,150,.18)' }}>👤 {p.data.owner}</span>
+                ? <span className="chip" style={{ background: 'rgba(0,200,150,.18)', display: 'inline-flex', alignItems: 'center' }}><PersonName profiles={data.profiles} name={p.data.owner} size={24} /></span>
                 : <span className="chip" style={{ background: 'rgba(255,152,0,.25)' }}>No team</span>}
               <input className="owner-input" list="owner-names" placeholder="Select owner" disabled={!can('editQuotation')}
                 defaultValue={p.data?.owner || ''} key={p.id + (p.data?.owner || '')} style={{ display: 'block', marginTop: 6 }}
@@ -1866,7 +1883,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
           {list.map((p) => (<div className="proj-row clickable" key={p.id} onClick={() => openProject(p)}>
             <span><b>📁 {p.client_name || 'Client'}{isArchived(p) ? ' (Archived)' : ''}</b><br /><small className="muted">{p.project_type} · {p.quotation_no} · {inr(p.grand_total)}</small></span>
             <span><span className="proj-progress"><span style={{ width: projProgress(p) + '%' }} /></span> {projProgress(p)}%</span>
-            <span>👤 {p.data?.owner || '—'}</span>
+            <span><PersonName profiles={data.profiles} name={p.data?.owner || '—'} size={26} /></span>
             <span><StatusSelect proj={p} canEdit={!readOnly} setNotice={setNotice} setError={setError} loadData={loadData} /></span>
             <span>{p.data?.start_date ? fmtDate(p.data.start_date) : '—'}</span>
             <span>{p.data?.end_date ? fmtDate(p.data.end_date) : '—'}</span>
@@ -2272,7 +2289,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
           return (<div className="proj-row clickable" key={f.id} onClick={() => { setFolderId(f.id); setSubId(null); }}>
             <span><b>📁 {f.name}{folderArchived(f) ? ' (Archived)' : ''}</b><br /><small className="muted">{f.project_type || ''} {f.quotation_no || ''} · Files: {dc + bc}</small></span>
             <span>{proj ? <><span className="proj-progress"><span style={{ width: projProgress(proj) + '%' }} /></span> {projProgress(proj)}%</> : '—'}</span>
-            <span>👤 {proj?.data?.owner || '—'}</span>
+            <span><PersonName profiles={data.profiles} name={proj?.data?.owner || '—'} size={26} /></span>
             <span>{proj ? <StatusSelect proj={proj} canEdit={can('editQuotation')} setNotice={setNotice} setError={setError} loadData={loadData} /> : '—'}</span>
             <span>{proj?.data?.start_date ? fmtDate(proj.data.start_date) : '—'}</span>
             <span>{proj?.data?.end_date ? fmtDate(proj.data.end_date) : '—'}</span>
@@ -2761,8 +2778,9 @@ function Team({ data, loadData, setNotice, setError }) {
     </div>
     <div className="grid">{data.profiles.map((p) => (
       <div className="card" key={p.id}>
-        <h3>{p.full_name || p.email}</h3>
-        <p className="muted">{p.email}<br />{p.is_admin ? 'Admin — full access' : p.role} · {p.is_active === false ? 'Inactive' : 'Active'}</p>
+        <h3 style={{ marginTop: 0 }}><PersonName profile={p} size={52}
+          sub={`${p.is_admin ? 'Admin — full access' : (p.role || 'Team')} · ${p.is_active === false ? 'Inactive' : 'Active'}`} /></h3>
+        <p className="muted" style={{ wordBreak: 'break-all' }}>{p.email}</p>
         <p><span className="chip" style={{ margin: 0, background: 'rgba(233,30,99,.16)', color: '#ff5c8a', border: 'none', fontWeight: 700 }}>
           {p.permissions?.department
             ? `${p.permissions.department} · ${p.permissions.departmentPosition || 'Department Member'}`
@@ -2789,6 +2807,9 @@ function Team({ data, loadData, setNotice, setError }) {
             Object.entries(p.permissions || {}).forEach(([k, v]) => {
               if (k.startsWith('master_') || k.startsWith('procurement_') || k.startsWith('deleted_')) copy.permissions[k] = v;
             });
+            copy.permissions.avatar_url = p.permissions?.avatar_url || '';
+            copy.permissions.phone = p.permissions?.phone;
+            copy.permissions.bio = p.permissions?.bio;
           }
           setEditing(copy);
         }}>Edit permissions</button>
@@ -2801,6 +2822,11 @@ function Team({ data, loadData, setNotice, setError }) {
       onClick={(e) => e.stopPropagation()}>
       <div className="spread"><h2 style={{ margin: 0 }}>Edit: {editing.email}</h2>
         <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditing(null)}>✕</button></div>
+      <div style={{ margin: '14px 0' }}>
+        <AvatarPicker name={editing.full_name || editing.email}
+          value={editing.permissions?.avatar_url || ''} onError={setError}
+          onChange={(avatar_url) => setEditing({ ...editing, permissions: { ...editing.permissions, avatar_url } })} />
+      </div>
       <div className="form-grid">
         <div><label>Full name</label><input value={editing.full_name || ''} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></div>
         <div><label>Role</label><select value={editing.role || 'Designer'} onChange={(e) => {
@@ -2812,7 +2838,7 @@ function Team({ data, loadData, setNotice, setError }) {
           setEditing({ ...editing, role, is_admin: isAdminRole, permissions: { ...JSON.parse(JSON.stringify(preset)), ...keep,
             department: isAdminRole ? 'Admin' : (editing.permissions?.department === 'Admin' ? '' : editing.permissions?.department),
             departmentPosition: isAdminRole ? 'Department Head' : editing.permissions?.departmentPosition,
-            phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
+            phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '' } });
         }}>{Object.keys(ROLE_PRESETS).map((r) => <option key={r}>{r}</option>)}</select></div>
         <div><label>Department</label><select value={editing.permissions?.department || ''}
           onChange={(e) => {
@@ -2823,7 +2849,7 @@ function Team({ data, loadData, setNotice, setError }) {
               setEditing({ ...editing, role: 'Admin', is_admin: true,
                 permissions: { ...JSON.parse(JSON.stringify(ROLE_PRESETS.Admin)), ...keep,
                   department: 'Admin', departmentPosition: 'Department Head',
-                  phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
+                  phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '' } });
             } else {
               setEditing({ ...editing, permissions: { ...editing.permissions, department: dep } });
             }
@@ -2859,7 +2885,7 @@ function Team({ data, loadData, setNotice, setError }) {
             setEditing({ ...editing, role: 'Admin', is_admin: true,
               permissions: { ...JSON.parse(JSON.stringify(ROLE_PRESETS.Admin)), ...keep,
                 department: 'Admin', departmentPosition: 'Department Head',
-                phone: editing.permissions?.phone, bio: editing.permissions?.bio } });
+                phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '' } });
           } else setEditing({ ...editing, is_admin: false, role: editing.role === 'Admin' ? 'Designer' : editing.role });
         }} />Admin (full access — all tabs & actions)</label>
         <label className="check"><input type="checkbox" checked={editing.is_active !== false} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />Active (can login)</label>

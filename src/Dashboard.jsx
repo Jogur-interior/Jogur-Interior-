@@ -1,6 +1,7 @@
 import React from 'react';
 import { inr, fmtDate, greeting } from './lib/utils';
 import { projectTotals } from './lib/data';
+import { PersonAvatar, PersonName } from './lib/avatar';
 const isArchived = (proj) => Boolean(proj?.data?.archived);
 const projStatus = (proj) => proj?.data?.status || 'To be taken';
 export const PHASES = [
@@ -90,7 +91,7 @@ export function Dashboard({ data, profile, canTab, setTab }) {
 
   return (<>
     <div className="banner"><small>{new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}</small>
-      <h1>{greeting()}, {profile?.full_name?.split(' ')[0] || 'Niranjan'}.</h1>
+      <h1 style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}><PersonAvatar profile={profile} name={profile?.full_name || 'Niranjan Jogur'} size={56} /> <span>{greeting()}, {profile?.full_name || 'Niranjan Jogur'}.</span></h1>
       <p>BOMs, approvals and the item catalogue at a glance.</p>
       <span className="chip">Jogur Interior</span><span className="chip">{data.projects.length} projects</span>
       <div className="attention-card" style={{ position: 'absolute', right: 22, top: 22, background: 'rgba(20,16,12,.92)', borderRadius: 18, padding: '16px 20px', display: 'flex', gap: 18, alignItems: 'center', color: '#fff', maxWidth: '92%' }}>
@@ -275,14 +276,16 @@ export function Dashboard({ data, profile, canTab, setTab }) {
             <div key={name} style={{ textAlign: 'center', minWidth: 54 }}>
               <b>{count}</b>
               <div style={{ height: Math.max(8, (count / maxOwner) * 160), background: COLORS[i % COLORS.length], borderRadius: '6px 6px 0 0', margin: '6px auto 0', width: 44 }} />
-              <small className="muted">{name}</small>
+              <span style={{ display: 'grid', justifyItems: 'center', gap: 4, marginTop: 6 }}>
+                <PersonAvatar profiles={data.profiles} name={name} size={30} />
+                <small className="muted">{name}</small></span>
             </div>))}
         </div><p className="muted" style={{ textAlign: 'center' }}>Owner</p></div>
 
       <div className="card"><h3>Task Completion by Owner</h3><p className="muted">Total: {allTasks.length} Tasks</p>
         {taskOwnerRows.map(([name, v]) => (
-          <div key={name} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 44px', gap: 8, alignItems: 'center', margin: '8px 0' }}>
-            <small>{name}</small>
+          <div key={name} style={{ display: 'grid', gridTemplateColumns: '150px 1fr 44px', gap: 8, alignItems: 'center', margin: '8px 0' }}>
+            <small style={{ minWidth: 0 }}><PersonName profiles={data.profiles} name={name} size={24} /></small>
             <div style={{ display: 'flex', height: 20, background: 'var(--card2)', borderRadius: 4, overflow: 'hidden' }}>
               <div style={{ width: (v.open / maxTaskOwner) * 100 + '%', background: '#039be5' }} title={'Open ' + v.open} />
               <div style={{ width: (v.closed / maxTaskOwner) * 100 + '%', background: '#b2dfdb' }} title={'Closed ' + v.closed} />
