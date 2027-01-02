@@ -178,6 +178,15 @@ function TeamApp() {
   const can = (a) => (a === 'delete' || a === 'archiveProjects' || a === 'createClientLink') ? isAdmin : Boolean(perms.actions?.[a]);
 
   useEffect(() => {
+    // Microsoft login error returned in URL (e.g. provider not enabled yet in Supabase).
+    try {
+      const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+      const oauthErr = hash.get('error_description') || hash.get('error');
+      if (oauthErr) {
+        setAuthErr('Microsoft login setup is pending. Please use email login for now, or ask Admin to enable Microsoft login.');
+        window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+    } catch { /* ignore */ }
     let alive = true;
     (async () => {
       const { data: d } = await supabase.auth.getSession();
@@ -222,6 +231,18 @@ function TeamApp() {
         prof = retry.data; pe = retry.error;
       }
       if (pe && !hasCache) setError('Profile not found. Ask Admin to check Team setup. ' + pe.message);
+      // First Microsoft (Azure) login: fill name/email from Microsoft account if profile is blank.
+      // Role/permissions stay at safe defaults (not Admin) until Admin sets them in Team tab.
+      if (prof && (!prof.full_name || !prof.email)) {
+        const meta = user.user_metadata || {};
+        const fill = {};
+        if (!prof.full_name && (meta.full_name || meta.name)) fill.full_name = meta.full_name || meta.name;
+        if (!prof.email && user.email) fill.email = user.email;
+        if (Object.keys(fill).length) {
+          const { data: updated } = await supabase.from('profiles').update(fill).eq('id', user.id).select().single();
+          if (updated) prof = updated; else prof = { ...prof, ...fill };
+        }
+      }
       if (prof) { setProfile(prof); try { localStorage.setItem('ji-profile-cache', JSON.stringify(prof)); } catch { /* ignore */ } }
       await loadData();
     } catch (e) {
@@ -276,6 +297,15 @@ function TeamApp() {
     if (err) setAuthErr(err.message);
   }
 
+  async function loginWithMicrosoft() {
+    setAuthErr('');
+    const { error: err } = await supabase.auth.signInWithOAuth({
+      provider: 'azure',
+      options: { scopes: 'email', redirectTo: window.location.origin },
+    });
+    if (err) setAuthErr('Microsoft login setup is pending. Please use email login for now, or ask Admin to enable Microsoft login. (' + err.message + ')');
+  }
+
   if (authLoading) return <div className="login-wrap"><p style={{ color: '#e8c877', fontSize: 18 }}>Loading Jogur Interior App…</p></div>;
   if (!session) return (
     <div className="login-wrap"><form className="login-card" onSubmit={login}>
@@ -287,6 +317,16 @@ function TeamApp() {
       <label>Password</label><input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
       <div style={{ height: 18 }} />
       <button className="btn primary" style={{ width: '100%', padding: 14 }}>Login</button>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '18px 0' }}>
+        <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+        <span className="muted" style={{ fontSize: 13 }}>or</span>
+        <span style={{ flex: 1, height: 1, background: 'var(--border)' }} />
+      </div>
+      <button type="button" className="btn" onClick={loginWithMicrosoft}
+        style={{ width: '100%', padding: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, background: '#fff', color: '#1b1b1b', border: '1px solid #d0d0d0', fontWeight: 600 }}>
+        <svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true"><rect x="1" y="1" width="9" height="9" fill="#f25022" /><rect x="11" y="1" width="9" height="9" fill="#7fba00" /><rect x="1" y="11" width="9" height="9" fill="#00a4ef" /><rect x="11" y="11" width="9" height="9" fill="#ffb900" /></svg>
+        Login with Microsoft
+      </button>
       <p className="muted" style={{ textAlign: 'center' }}>You will stay logged in on this phone/browser until you tap Logout.<br />Your interiors, exactly as promised.<br />+91 96066 57028</p>
     </form></div>
   );
