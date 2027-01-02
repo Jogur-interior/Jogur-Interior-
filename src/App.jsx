@@ -9,7 +9,7 @@ import { TechnicalDesign } from './TechnicalDesign';
 import { Procurement, PurchaseProcurement } from './Procurement';
 import { askDelete, DeleteConfirmHost } from './lib/deleteConfirm';
 import { adminProfileOf, moveToDeleted, saveDeletedItems } from './lib/trash';
-import { PersonAvatar, PersonName, AvatarPicker, avatarOf } from './lib/avatar';
+import { PersonAvatar, PersonName, AvatarPicker, GenderPicker, avatarOf, genderOf } from './lib/avatar';
 
 const PROJECT_STATUSES = ['To be taken', 'In Progress', 'On Track', 'Delayed', 'On Hold', 'In Review', 'Cancelled', 'Planning', 'Completed', 'Invoiced'];
 const STATUS_COLORS = { 'To be taken': '#b8c4ce', 'In Progress': '#f5c518', 'On Track': '#2ecc71', 'Delayed': '#e74c3c', 'On Hold': '#e67e22', 'In Review': '#9b59b6', 'Cancelled': '#7f8c8d', 'Planning': '#3498db', 'Completed': '#00c853', 'Invoiced': '#c9a24b' };
@@ -527,7 +527,7 @@ function TeamApp() {
                 <span><b style={{ fontSize: 32 }}>{modules.length}</b><br /><small>Modules open to you</small></span>
               </div>
               <button className="btn" style={{ position: 'absolute', top: 22, right: 22, background: '#fff', color: '#111', border: 'none', borderRadius: 99, padding: '10px 20px' }}
-                onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '', avatar_url: avatarOf(profile) })}>✎ Edit profile</button>
+                onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '', avatar_url: avatarOf(profile), gender: genderOf(profile) })}>✎ Edit profile</button>
               <div style={{ position: 'absolute', right: 22, bottom: 22, background: 'rgba(20,16,14,.88)', borderRadius: 18, padding: '16px 20px', display: 'flex', gap: 18, alignItems: 'center', color: '#fff' }}>
                 <span style={{ width: 74, height: 74, borderRadius: '50%', display: 'grid', placeItems: 'center', textAlign: 'center',
                   background: `conic-gradient(#e91e63 ${Math.round(modules.length / TABS.length * 360)}deg, #4a4a4a 0deg)` }}>
@@ -546,7 +546,7 @@ function TeamApp() {
                 <span><small className="muted">INTRODUCTION</small><h2 style={{ marginTop: 2 }}>About</h2>
                 <p className="muted">A short introduction visible to your team</p></span>
                 <button className="btn" style={{ borderRadius: 99, padding: '8px 18px' }}
-                  onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '', avatar_url: avatarOf(profile) })}>✎ Edit</button>
+                  onClick={() => setEditProfile({ name: profile?.full_name || '', phone: perms.phone || '', bio: perms.bio || '', avatar_url: avatarOf(profile), gender: genderOf(profile) })}>✎ Edit</button>
               </div>
               {perms.bio
                 ? <p>{perms.bio}</p>
@@ -686,8 +686,10 @@ function TeamApp() {
                 <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditProfile(null)}>✕</button></div>
               <p className="muted">Update how your photo, name, phone, and bio appear across the app.</p>
               <AvatarPicker name={editProfile.name || profile?.full_name || session.user.email}
-                value={editProfile.avatar_url || ''} onError={setError}
+                value={editProfile.avatar_url || ''} gender={editProfile.gender || ''} onError={setError}
                 onChange={(avatar_url) => setEditProfile({ ...editProfile, avatar_url })} />
+              <GenderPicker value={editProfile.gender || ''}
+                onChange={(gender) => setEditProfile({ ...editProfile, gender })} />
               <label style={{ marginTop: 14 }}>Name</label>
               <input value={editProfile.name} onChange={(e) => setEditProfile({ ...editProfile, name: e.target.value })} />
               <label style={{ marginTop: 14 }}>Phone</label>
@@ -704,7 +706,7 @@ function TeamApp() {
                     full_name: editProfile.name.trim() || profile?.full_name,
                     permissions: { ...(latest?.permissions || profile?.permissions || {}),
                       phone: editProfile.phone.trim(), bio: editProfile.bio.trim(),
-                      avatar_url: editProfile.avatar_url || '' } };
+                      avatar_url: editProfile.avatar_url || '', gender: editProfile.gender || '' } };
                   const { error } = await supabase.from('profiles').update({
                     full_name: nextProfile.full_name, permissions: nextProfile.permissions,
                   }).eq('id', session.user.id);
@@ -2808,6 +2810,7 @@ function Team({ data, loadData, setNotice, setError }) {
               if (k.startsWith('master_') || k.startsWith('procurement_') || k.startsWith('deleted_')) copy.permissions[k] = v;
             });
             copy.permissions.avatar_url = p.permissions?.avatar_url || '';
+            copy.permissions.gender = p.permissions?.gender || '';
             copy.permissions.phone = p.permissions?.phone;
             copy.permissions.bio = p.permissions?.bio;
           }
@@ -2824,8 +2827,10 @@ function Team({ data, loadData, setNotice, setError }) {
         <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditing(null)}>✕</button></div>
       <div style={{ margin: '14px 0' }}>
         <AvatarPicker name={editing.full_name || editing.email}
-          value={editing.permissions?.avatar_url || ''} onError={setError}
+          value={editing.permissions?.avatar_url || ''} gender={editing.permissions?.gender || ''} onError={setError}
           onChange={(avatar_url) => setEditing({ ...editing, permissions: { ...editing.permissions, avatar_url } })} />
+        <GenderPicker value={editing.permissions?.gender || ''}
+          onChange={(gender) => setEditing({ ...editing, permissions: { ...editing.permissions, gender } })} />
       </div>
       <div className="form-grid">
         <div><label>Full name</label><input value={editing.full_name || ''} onChange={(e) => setEditing({ ...editing, full_name: e.target.value })} /></div>
@@ -2838,7 +2843,7 @@ function Team({ data, loadData, setNotice, setError }) {
           setEditing({ ...editing, role, is_admin: isAdminRole, permissions: { ...JSON.parse(JSON.stringify(preset)), ...keep,
             department: isAdminRole ? 'Admin' : (editing.permissions?.department === 'Admin' ? '' : editing.permissions?.department),
             departmentPosition: isAdminRole ? 'Department Head' : editing.permissions?.departmentPosition,
-            phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '' } });
+            phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '', gender: editing.permissions?.gender || '' } });
         }}>{Object.keys(ROLE_PRESETS).map((r) => <option key={r}>{r}</option>)}</select></div>
         <div><label>Department</label><select value={editing.permissions?.department || ''}
           onChange={(e) => {
@@ -2849,7 +2854,7 @@ function Team({ data, loadData, setNotice, setError }) {
               setEditing({ ...editing, role: 'Admin', is_admin: true,
                 permissions: { ...JSON.parse(JSON.stringify(ROLE_PRESETS.Admin)), ...keep,
                   department: 'Admin', departmentPosition: 'Department Head',
-                  phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '' } });
+                  phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '', gender: editing.permissions?.gender || '' } });
             } else {
               setEditing({ ...editing, permissions: { ...editing.permissions, department: dep } });
             }
@@ -2885,7 +2890,7 @@ function Team({ data, loadData, setNotice, setError }) {
             setEditing({ ...editing, role: 'Admin', is_admin: true,
               permissions: { ...JSON.parse(JSON.stringify(ROLE_PRESETS.Admin)), ...keep,
                 department: 'Admin', departmentPosition: 'Department Head',
-                phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '' } });
+                phone: editing.permissions?.phone, bio: editing.permissions?.bio, avatar_url: editing.permissions?.avatar_url || '', gender: editing.permissions?.gender || '' } });
           } else setEditing({ ...editing, is_admin: false, role: editing.role === 'Admin' ? 'Designer' : editing.role });
         }} />Admin (full access — all tabs & actions)</label>
         <label className="check"><input type="checkbox" checked={editing.is_active !== false} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />Active (can login)</label>
