@@ -710,7 +710,8 @@ function TeamApp() {
         {editProfile && (
           <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.7)', zIndex: 140, display: 'grid', placeItems: 'center', padding: 16 }}
             onClick={() => setEditProfile(null)}>
-            <div className="card" style={{ width: 'min(520px,100%)' }} onClick={(e) => e.stopPropagation()}>
+            <div className="card modal-card" style={{ width: 'min(520px,100%)' }} onClick={(e) => e.stopPropagation()}>
+              <div className="modal-scroll">
               <div className="spread"><h2 style={{ margin: 0 }}>Edit profile</h2>
                 <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditProfile(null)}>✕</button></div>
               <p className="muted">Update how your photo, name, phone, and bio appear across the app.</p>
@@ -727,7 +728,8 @@ function TeamApp() {
               <label style={{ marginTop: 14 }}>Bio <span style={{ float: 'right' }}>{editProfile.bio.length}/2000</span></label>
               <textarea rows={4} maxLength={2000} value={editProfile.bio} placeholder="Tell your team about yourself"
                 onChange={(e) => setEditProfile({ ...editProfile, bio: e.target.value })} />
-              <div className="row" style={{ marginTop: 20, justifyContent: 'flex-end' }}>
+              </div>
+              <div className="modal-footer">
                 <button className="btn" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={() => setEditProfile(null)}>Cancel</button>
                 <button className="btn primary" style={{ borderRadius: 99, padding: '12px 26px' }} onClick={async () => {
                   const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', session.user.id).single();
@@ -2873,8 +2875,9 @@ function Team({ data, loadData, setNotice, setError }) {
     {editing && (
     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,.72)', zIndex: 150, display: 'grid', placeItems: 'center', padding: 16 }}
       onClick={() => setEditing(null)}>
-    <div className="card" style={{ width: 'min(980px,100%)', maxHeight: '92vh', overflow: 'auto' }}
+    <div className="card modal-card" style={{ width: 'min(980px,100%)' }}
       onClick={(e) => e.stopPropagation()}>
+      <div className="modal-scroll">
       <div className="spread"><h2 style={{ margin: 0 }}>Edit: {editing.email}</h2>
         <button className="btn" style={{ border: 'none', background: 'transparent', fontSize: 18 }} onClick={() => setEditing(null)}>✕</button></div>
       <div style={{ margin: '14px 0' }}>
@@ -2947,7 +2950,8 @@ function Team({ data, loadData, setNotice, setError }) {
         }} />Admin (full access — all tabs & actions)</label>
         <label className="check"><input type="checkbox" checked={editing.is_active !== false} onChange={(e) => setEditing({ ...editing, is_active: e.target.checked })} />Active (can login)</label>
       </div>
-      <div className="row" style={{ marginTop: 16 }}>
+      </div>
+      <div className="modal-footer" style={{ justifyContent: 'flex-start' }}>
         <button className="btn primary" onClick={() => saveProfile(editing)}>Save User</button>
         <button className="btn" onClick={() => setEditing(null)}>Cancel</button>
       </div>

@@ -225,3 +225,9 @@ img.person-avatar{background:var(--card2)}
 .sidebar.collapsed .user-chip{justify-content:center;padding:8px 4px}
 .sidebar.collapsed .user-chip>div:last-child{display:none}
 @media(max-width:820px){.sidebar.mobile-open .user-chip>div:last-child{display:block}.avatar-picker{padding:12px}}
+
+/* Scrollable modal with always-visible footer (2027-01-02) */
+.modal-card{display:flex;flex-direction:column;max-height:calc(100dvh - 32px);overflow:hidden;padding:0}
+.modal-scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:18px;min-height:0}
+.modal-footer{position:sticky;bottom:0;flex:none;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--border);border-radius:0 0 16px 16px}
+@media(max-width:820px){.modal-card{max-height:calc(100dvh - 24px)}.modal-scroll{padding:16px}.modal-footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.modal-footer .btn{flex:1}}
