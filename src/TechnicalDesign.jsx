@@ -926,13 +926,13 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
           const existing = (data.files || []).find((f) => f.folder_id === folder.id && f.name === fileName);
           if (existing) {
             await supabase.storage.from('client-files').upload(existing.storage_path, blob, { contentType: 'application/pdf', upsert: true });
-            await supabase.from('folder_files').update({ size_bytes: blob.size, subfolder_id: sub?.id || existing.subfolder_id }).eq('id', existing.id);
+            await supabase.from('folder_files').update({ size_bytes: blob.size, subfolder_id: sub?.id || existing.subfolder_id, uploaded_by: profile?.id || existing.uploaded_by || null }).eq('id', existing.id);
           } else {
             const path = `${folder.id}/documents/${sub?.id || 'main'}/${Date.now()}-${fileName}`;
             const up = await supabase.storage.from('client-files').upload(path, blob, { contentType: 'application/pdf' });
             if (!up.error) await supabase.from('folder_files').insert({
               folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
-              storage_path: path, size_bytes: blob.size, file_type: 'pdf',
+              storage_path: path, size_bytes: blob.size, file_type: 'pdf', uploaded_by: profile?.id || null,
             });
           }
         }

@@ -310,7 +310,25 @@ function TeamApp() {
   );
 
   window.__actor = profile?.full_name || session?.user?.email || 'Team member';
-  const nameOf = (id) => data.profiles.find((x) => x.id === id)?.full_name || data.profiles.find((x) => x.id === id)?.email || 'Team member';
+  const nameOf = (id) => {
+    if (!id) return null;
+    const hit = data.profiles.find((x) => x.id === id || x.email === id);
+    if (hit?.full_name) return hit.full_name;
+    if (id === session?.user?.id) return profile?.full_name || session?.user?.email || null;
+    return hit?.email || null;
+  };
+  const fileUploaderName = (f) => {
+    const direct = nameOf(f.uploaded_by);
+    if (direct) return direct;
+    // Older auto-generated PDFs (quotation/BOM) were saved without uploaded_by.
+    // Resolve the person from the linked project, which records who saved it.
+    const folder = (data.folders || []).find((x) => x.id === f.folder_id);
+    const proj = (data.projects || []).find((x) => x.id === folder?.project_id)
+      || (data.projects || []).find((x) => x.quotation_no && (f.name || '').startsWith(x.quotation_no));
+    const savedBy = proj?.data?.updated_by_name;
+    if (savedBy && savedBy !== 'Team member') return savedBy;
+    return 'Team member';
+  };
   const activityTitle = (text) => {
     if (/approved BOM/i.test(text)) return 'BOM Approved';
     if (/rejected BOM/i.test(text)) return 'BOM Rejected';
@@ -325,7 +343,7 @@ function TeamApp() {
   };
   const notifications = [
     ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', title: 'File Uploaded',
-      text: `${nameOf(f.uploaded_by)} uploaded file ${f.name} in Documents`, when: f.created_at })),
+      text: `${fileUploaderName(f)} uploaded file ${f.name} in Documents`, when: f.created_at })),
     ...data.projects.filter((x) => !isArchived(x)).flatMap((x) => (x.data?.activity || []).map((a) => ({
       id: 'a' + a.id, icon: (a.text.match(/^\S+/) || ['🔔'])[0], title: activityTitle(a.text),
       text: a.text.replace(/^\S+\s*/, ''), when: a.when }))),
@@ -1816,7 +1834,7 @@ function SavedProjects({ data, loadData, can, canTab, setTab, setNotice, setErro
   </>);
 }
 
-function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, isAdmin }) {
+function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, isAdmin, profile }) {
   const [openId, setOpenId] = useState(null);
   const [draft, setDraft] = useState(null);
   const [q, setQ] = useState('');
@@ -1871,7 +1889,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
           // Same working quotation: update the one PDF, do not create another file on every save.
           const up = await supabase.storage.from(BUCKET).upload(latest.storage_path, blob, { contentType: 'application/pdf', upsert: true });
           if (!up.error) {
-            await supabase.from('folder_files').update({ size_bytes: blob.size }).eq('id', latest.id);
+            await supabase.from('folder_files').update({ size_bytes: blob.size, uploaded_by: profile?.id || latest.uploaded_by || null }).eq('id', latest.id);
             revMsg = ` PDF ${latest.name} updated in Documents → Quotation Revisions (one file only).`;
           }
         } else {
@@ -1882,7 +1900,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
           if (!up.error) {
             await supabase.from('folder_files').insert({
               folder_id: folder.id, subfolder_id: sub?.id || null, kind: 'design', name: fileName,
-              storage_path: path, size_bytes: blob.size, file_type: 'pdf',
+              storage_path: path, size_bytes: blob.size, file_type: 'pdf', uploaded_by: profile?.id || null,
             });
             revMsg = ` PDF R${rev} saved in Documents → Quotation Revisions. Tick Final Quotation when it is final.`;
           }
@@ -2003,7 +2021,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
           const usePath = cp.error ? latestRev.storage_path : salesPath;
           if (existingSales) {
             const oldPath = existingSales.storage_path;
-            await supabase.from('folder_files').update({ name: finalName, storage_path: usePath, size_bytes: latestRev.size_bytes }).eq('id', existingSales.id);
+            await supabase.from('folder_files').update({ name: finalName, storage_path: usePath, size_bytes: latestRev.size_bytes, uploaded_by: profile?.id || existingSales.uploaded_by || null }).eq('id', existingSales.id);
             if (oldPath && oldPath !== usePath && oldPath !== latestRev.storage_path) {
               const { data: refs } = await supabase.from('folder_files').select('id').eq('storage_path', oldPath);
               if (!refs?.length) await supabase.storage.from(BUCKET).remove([oldPath]);
@@ -2011,7 +2029,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
           } else {
             await supabase.from('folder_files').insert({
               folder_id: folder.id, subfolder_id: sales?.id || null, kind: 'design', name: finalName,
-              storage_path: usePath, size_bytes: latestRev.size_bytes, file_type: 'pdf',
+              storage_path: usePath, size_bytes: latestRev.size_bytes, file_type: 'pdf', uploaded_by: profile?.id || null,
             });
           }
           setNotice('Final Quotation saved in Documents → Sales to Designs ✅');
@@ -2144,7 +2162,7 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
   </>);
 }
 
-function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
+function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin, profile }) {
   const [folderId, setFolderId] = useState(null);
   const [subId, setSubId] = useState(null);
   const [q, setQ] = useState('');
@@ -2257,7 +2275,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
       if (up.error) { setError(`${file.name}: ${up.error.message}`); continue; }
       const ins = await supabase.from('folder_files').insert({
         folder_id: folderId, subfolder_id: subId, kind: 'design', name: file.name, storage_path: path,
-        size_bytes: file.size, file_type: detectFileType(file.name),
+        size_bytes: file.size, file_type: detectFileType(file.name), uploaded_by: profile?.id || null,
       });
       if (ins.error) setError(ins.error.message);
     }
@@ -2265,7 +2283,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     const linked = folderProject(folder);
     if (linked) {
       const actor = window.__actor || 'Team member';
-      const activity = [...(linked.data?.activity || []), { id: uid(), text: `📎 ${actor} uploaded file in Documents of ${linked.client_name || folder.name}`, when: new Date().toISOString() }].slice(-50);
+      const activity = [...(linked.data?.activity || []), { id: uid(), actor_name: actor, text: `📎 ${actor} uploaded file in Documents of ${linked.client_name || folder.name}`, when: new Date().toISOString() }].slice(-50);
       await supabase.from('projects').update({ data: { ...linked.data, activity } }).eq('id', linked.id);
     }
     setNotice('Files uploaded. Team can now see them on mobile and laptop.'); loadData();
@@ -2286,7 +2304,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
     const path = `${folder.id}/documents/${subId || 'main'}/${Date.now()}-${fileName}`;
     const up = await supabase.storage.from(BUCKET).upload(path, blob, { contentType: 'application/pdf' });
     if (up.error) { setError(up.error.message); return; }
-    await supabase.from('folder_files').insert({ folder_id: folder.id, subfolder_id: subId, kind: 'design', name: fileName, storage_path: path, size_bytes: blob.size, file_type: 'pdf' });
+    await supabase.from('folder_files').insert({ folder_id: folder.id, subfolder_id: subId, kind: 'design', name: fileName, storage_path: path, size_bytes: blob.size, file_type: 'pdf', uploaded_by: profile?.id || null });
     setNotice(`Quotation PDF R${rev} created. Tick Final Quotation in Quotation page to mark final.`); loadData();
   }
   async function downloadFile(f) {
