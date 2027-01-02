@@ -162,7 +162,6 @@ function TeamApp() {
   const [pullDist, setPullDist] = useState(0);
   const [pullReady, setPullReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [pullDragging, setPullDragging] = useState(false);
   const ptrRef = useRef({ startX: 0, startY: 0, raw: 0, active: false, refreshing: false });
   const ptrGuardRef = useRef({});
   ptrGuardRef.current = { mobileNav, showDeleted, editProfile, showNotifications };
@@ -189,7 +188,7 @@ function TeamApp() {
       return g.mobileNav || g.showDeleted || g.editProfile || g.showNotifications
         || document.querySelector('.modal-card, .nav-backdrop');
     };
-    const reset = () => { ptrRef.current.active = false; ptrRef.current.raw = 0; setPullDist(0); setPullReady(false); setPullDragging(false); };
+    const reset = () => { ptrRef.current.active = false; ptrRef.current.raw = 0; setPullDist(0); setPullReady(false); };
     const onStart = (e) => {
       if (ptrRef.current.refreshing || e.touches.length !== 1 || el.scrollTop > 0 || overlayOpen() || blockedTarget(e.target)) return;
       ptrRef.current.startX = e.touches[0].clientX;
@@ -206,19 +205,19 @@ function TeamApp() {
       if (Math.abs(dx) > Math.abs(dy)) { reset(); return; }
       e.preventDefault();
       ptr.raw = dy;
-      setPullDragging(true);
-      setPullDist(Math.min(dy * 0.65, 320));
-      setPullReady(dy > 110);
+      setPullDist(Math.min(dy * 0.45, 56));
+      setPullReady(dy > 55);
     };
     const onEnd = async () => {
       const ptr = ptrRef.current;
       if (!ptr.active) return;
-      const shouldRefresh = ptr.raw > 110 && !ptr.refreshing;
+      const shouldRefresh = ptr.raw > 55 && !ptr.refreshing;
       ptr.active = false; ptr.raw = 0; setPullReady(false); setPullDragging(false);
       if (!shouldRefresh) { setPullDist(0); return; }
-      ptr.refreshing = true; setRefreshing(true); setPullReady(true); setPullDist(215);
-      try { await loadData(); } catch { /* loadData reports its own error */ }
-      setTimeout(() => { ptr.refreshing = false; setRefreshing(false); setPullReady(false); setPullDist(0); }, 350);
+      ptr.refreshing = true; setRefreshing(true); setPullReady(true); setPullDist(48);
+      // Hide spinner in 1-2s max; data fetch continues in background if slower.
+      try { await Promise.race([loadData(), new Promise((r) => setTimeout(r, 1800))]); } catch { /* loadData reports its own error */ }
+      ptr.refreshing = false; setRefreshing(false); setPullReady(false); setPullDist(0);
     };
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
@@ -323,8 +322,8 @@ function TeamApp() {
       new Promise((resolve) => setTimeout(() => resolve({ data: [], error: { message: 'Loading timed out. Check internet and refresh.' } }), ms)),
     ]);
     const run = (async () => {
-      const projRes = await withTimeout(supabase.from('projects').select('*').order('created_at', { ascending: false }));
-      if (projRes.data) setData((prev) => ({ ...prev, projects: projRes.data }));
+      // All queries start together (parallel) so pull-refresh finishes in 1-2s.
+      const projPromise = withTimeout(supabase.from('projects').select('*').order('created_at', { ascending: false }));
       const queries = [
         supabase.from('client_folders').select('id,project_id,name,project_type,quotation_no,created_at').order('created_at', { ascending: false }),
         supabase.from('subfolders').select('id,folder_id,name,kind,created_at').order('created_at', { ascending: false }),
@@ -335,7 +334,8 @@ function TeamApp() {
         supabase.from('rate_library').select('*').order('created_at', { ascending: false }),
         supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       ];
-      const results = await Promise.all(queries.map((q) => withTimeout(q)));
+      const [projRes, results] = await Promise.all([projPromise, Promise.all(queries.map((q) => withTimeout(q)))]);
+      if (projRes.data) setData((prev) => ({ ...prev, projects: projRes.data }));
       const [folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
       setData((prev) => {
         const next = {
@@ -506,30 +506,13 @@ function TeamApp() {
   return (<>
     <DeleteConfirmHost />
     {(pullDist > 2 || refreshing) && (
-      <div className="ptr-backdrop" aria-live="polite">
-        <div className="ptr-row" style={{ opacity: Math.min(pullDist / 150, 1) }}>
-          <button type="button" className="ptr-side" aria-label="Add" onClick={() => {}}>＋</button>
-          <div className="ptr-centre">
-            <div className={'ptr-circle' + (pullReady || refreshing ? ' ready' : '')}
-              style={{ transform: `scale(${0.72 + Math.min(pullDist / 215, 1) * 0.28})` }}>
-              <svg className={refreshing ? 'ptr-spin' : ''} width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path d="M20 12a8 8 0 1 1-2.34-5.66" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
-                <path d="M20.5 3.5v4h-4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <div className="ptr-label">{refreshing ? 'Reloading…' : 'Reload'}</div>
-          </div>
-          <button type="button" className="ptr-side" aria-label="Cancel refresh"
-            onClick={() => { if (!refreshing) { setPullDist(0); setPullReady(false); } }}>✕</button>
-        </div>
+      <div className="ptr-spinner" aria-live="polite" style={{ transform: `translate(-50%, ${refreshing ? 10 : Math.max(pullDist - 34, -34)}px)`, opacity: refreshing ? 1 : Math.min(pullDist / 40, 1) }}>
+        <svg className={refreshing ? 'ptr-spin' : ''} style={{ transform: refreshing ? undefined : `rotate(${Math.min(pullDist * 4, 220)}deg)` }} width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M20 12a8 8 0 1 1-2.34-5.66" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M20.5 3.5v4h-4" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </div>)}
-    <div className="layout" style={{
-      transform: pullDist > 0 ? `translateY(${pullDist}px)` : undefined,
-      transition: pullDragging ? 'none' : 'transform .38s cubic-bezier(.22,.9,.3,1)',
-      borderRadius: pullDist > 2 ? '28px 28px 0 0' : undefined,
-      boxShadow: pullDist > 2 ? '0 -12px 44px rgba(0,0,0,.45)' : undefined,
-      position: 'relative', zIndex: 2, background: 'var(--bg)',
-    }}>
+    <div className="layout">
       {mobileNav && <div className="nav-backdrop" onClick={() => setMobileNav(false)} />}
       <aside className={"sidebar" + (collapsed ? " collapsed" : "") + (mobileNav ? " mobile-open" : "")}>
         <div className="logo"><div className="logo-mark">JI</div><div className="logo-text"><b>Jogur Interior</b><small>Team App</small></div>
