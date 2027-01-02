@@ -600,6 +600,44 @@ function TeamApp() {
                 : <p className="muted" style={{ border: '1px dashed var(--border)', borderRadius: 12, padding: '14px 16px' }}>No bio yet — tell your team about yourself.</p>}
             </div>
 
+            {isAdmin && (() => {
+              const LIMIT = 1024 * 1024 * 1024; // 1 GB Supabase free plan file storage
+              const seenPaths = new Set();
+              const allFiles = [...(data.files || []), ...deletedFilesAll].filter((f) => {
+                const key = f.storage_path || f.id;
+                if (!key || seenPaths.has(key)) return false;
+                seenPaths.add(key); return true;
+              });
+              const known = allFiles.filter((f) => Number(f.size_bytes) > 0);
+              const used = known.reduce((s, f) => s + Number(f.size_bytes), 0);
+              const unknownCount = allFiles.length - known.length;
+              const pct = Math.min(100, (used / LIMIT) * 100);
+              const remaining = Math.max(0, LIMIT - used);
+              const fmt = (b) => b >= 1024 * 1024 * 1024 ? (b / (1024 * 1024 * 1024)).toFixed(2) + ' GB'
+                : b >= 1024 * 1024 ? (b / (1024 * 1024)).toFixed(1) + ' MB'
+                : b >= 1024 ? (b / 1024).toFixed(1) + ' KB' : Math.round(b) + ' B';
+              const warn = pct > 80;
+              const barColor = warn ? '#f44336' : pct > 60 ? '#ff9800' : '#00c853';
+              return (
+            <div className="card" style={{ marginTop: 16 }}>
+              <div className="spread" style={{ alignItems: 'flex-start', flexWrap: 'wrap', gap: 8 }}>
+                <span><small className="muted" style={{ letterSpacing: 1.4 }}>ADMIN ONLY</small>
+                  <h2 style={{ margin: '2px 0' }}>🗄 Storage</h2>
+                  <span className="muted" style={{ fontSize: 13.5 }}>File storage used by Documents, quotation and BOM PDFs</span></span>
+                <span className="chip" style={{ margin: 0, background: warn ? 'rgba(244,67,54,.16)' : 'rgba(0,200,83,.16)', color: warn ? '#f44336' : '#00c853', border: 'none', fontWeight: 700 }}>
+                  {pct.toFixed(1)}% used</span>
+              </div>
+              <p style={{ margin: '16px 0 8px' }}><b style={{ fontSize: 26 }}>{fmt(used)}</b>
+                <span className="muted"> used of 1 GB · {fmt(remaining)} remaining · {allFiles.length} file{allFiles.length === 1 ? '' : 's'}</span></p>
+              <div style={{ height: 14, borderRadius: 99, background: 'var(--card2)', border: '1px solid var(--border)', overflow: 'hidden' }}>
+                <div style={{ height: '100%', width: Math.max(pct, used > 0 ? 1 : 0) + '%', background: barColor, borderRadius: 99, transition: 'width .4s' }} />
+              </div>
+              {warn && <p style={{ color: '#f44336', fontWeight: 700, margin: '12px 0 0' }}>⚠ Storage is more than 80% full. Delete old files forever from Deleted, or upgrade Supabase plan.</p>}
+              {unknownCount > 0 && <p className="muted" style={{ margin: '10px 0 0', fontSize: 13.5 }}>{unknownCount} file{unknownCount === 1 ? '' : 's'} with unknown size not counted above.</p>}
+              <p className="muted" style={{ margin: '10px 0 0', fontSize: 13.5 }}>Supabase free plan file storage. Database is separate (500 MB). This counts app files including Deleted files; exact total is in Supabase → Usage.</p>
+            </div>);
+            })()}
+
             {(() => {
               const head = data.profiles.find((x) => x.id !== session.user.id
                 && x.permissions?.department && x.permissions.department === perms.department
