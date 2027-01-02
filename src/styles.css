@@ -231,3 +231,9 @@ img.person-avatar{background:var(--card2)}
 .modal-scroll{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:18px;min-height:0}
 .modal-footer{position:sticky;bottom:0;flex:none;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:flex-end;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--border);border-radius:0 0 16px 16px}
 @media(max-width:820px){.modal-card{max-height:calc(100dvh - 24px)}.modal-scroll{padding:16px}.modal-footer{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}.modal-footer .btn{flex:1}}
+
+
+/* Mobile pull-to-refresh (2027-01-02) */
+.pull-refresh{position:sticky;top:-16px;z-index:60;display:flex;align-items:center;justify-content:center;gap:10px;overflow:hidden;color:var(--text);font-weight:700;font-size:14px;background:var(--card);border:1px solid var(--border);border-radius:14px;margin:-8px 0 10px;transition:height .18s ease}
+.pull-spinner{width:20px;height:20px;flex:0 0 20px;border-radius:50%;border:3px solid rgba(201,162,75,.3);border-top-color:#e91e63;animation:ji-spin .8s linear infinite}
+@media(max-width:820px){.main{overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch}}

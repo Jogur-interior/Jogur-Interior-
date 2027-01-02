@@ -157,9 +157,78 @@ function TeamApp() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ji-sidebar') === '1');
   const [mobileNav, setMobileNav] = useState(false);
   const notifRef = useRef(null);
+  // Mobile pull-to-refresh (2027-01-02): drag down at top of main area to reload data.
+  const mainRef = useRef(null);
+  const [pullDist, setPullDist] = useState(0);
+  const [pullReady, setPullReady] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const ptrRef = useRef({ startX: 0, startY: 0, raw: 0, active: false, refreshing: false });
+  const ptrGuardRef = useRef({});
+  ptrGuardRef.current = { mobileNav, showDeleted, editProfile, showNotifications };
   useEffect(() => { if (!showNotifications) return; const close = (e) => { if (notifRef.current && !notifRef.current.contains(e.target)) setShowNotifications(false); }; document.addEventListener('mousedown', close); document.addEventListener('touchstart', close); return () => { document.removeEventListener('mousedown', close); document.removeEventListener('touchstart', close); }; }, [showNotifications]);
   useEffect(() => { if (!notice && !error) return; const id = setTimeout(() => { setNotice(''); setError(''); }, 7000); return () => clearTimeout(id); }, [notice, error]);
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('ji-theme', theme); }, [theme]);
+
+  useEffect(() => {
+    const el = mainRef.current;
+    if (!el || !window.matchMedia('(pointer: coarse)').matches) return undefined;
+    const blockedTarget = (t) => {
+      if (!t || !t.closest) return true;
+      if (t.closest('input, select, textarea, [contenteditable="true"], .modal-card, .notif-panel, [data-no-pull-refresh]')) return true;
+      // Horizontal scroll areas (wide tables) keep their own gesture.
+      let node = t;
+      while (node && node !== el) {
+        if (node.scrollWidth > node.clientWidth + 4 && ['auto', 'scroll'].includes(getComputedStyle(node).overflowX)) return true;
+        node = node.parentElement;
+      }
+      return false;
+    };
+    const overlayOpen = () => {
+      const g = ptrGuardRef.current;
+      return g.mobileNav || g.showDeleted || g.editProfile || g.showNotifications
+        || document.querySelector('.modal-card, .nav-backdrop');
+    };
+    const reset = () => { ptrRef.current.active = false; ptrRef.current.raw = 0; setPullDist(0); setPullReady(false); };
+    const onStart = (e) => {
+      if (ptrRef.current.refreshing || e.touches.length !== 1 || el.scrollTop > 0 || overlayOpen() || blockedTarget(e.target)) return;
+      ptrRef.current.startX = e.touches[0].clientX;
+      ptrRef.current.startY = e.touches[0].clientY;
+      ptrRef.current.raw = 0;
+      ptrRef.current.active = true;
+    };
+    const onMove = (e) => {
+      const ptr = ptrRef.current;
+      if (!ptr.active || ptr.refreshing || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - ptr.startX;
+      const dy = e.touches[0].clientY - ptr.startY;
+      if (dy <= 0 || el.scrollTop > 0) { if (dy < -4) reset(); return; }
+      if (Math.abs(dx) > Math.abs(dy)) { reset(); return; }
+      e.preventDefault();
+      ptr.raw = dy;
+      setPullDist(Math.min(dy * 0.55, 96));
+      setPullReady(dy > 70);
+    };
+    const onEnd = async () => {
+      const ptr = ptrRef.current;
+      if (!ptr.active) return;
+      const shouldRefresh = ptr.raw > 70 && !ptr.refreshing;
+      ptr.active = false; ptr.raw = 0; setPullReady(false);
+      if (!shouldRefresh) { setPullDist(0); return; }
+      ptr.refreshing = true; setRefreshing(true); setPullDist(52);
+      try { await loadData(); } catch { /* loadData reports its own error */ }
+      setTimeout(() => { ptr.refreshing = false; setRefreshing(false); setPullDist(0); }, 350);
+    };
+    el.addEventListener('touchstart', onStart, { passive: true });
+    el.addEventListener('touchmove', onMove, { passive: false });
+    el.addEventListener('touchend', onEnd, { passive: true });
+    el.addEventListener('touchcancel', reset, { passive: true });
+    return () => {
+      el.removeEventListener('touchstart', onStart);
+      el.removeEventListener('touchmove', onMove);
+      el.removeEventListener('touchend', onEnd);
+      el.removeEventListener('touchcancel', reset);
+    };
+  }, [session, profile]);
 
   const isAdmin = Boolean(profile?.is_admin);
   const perms = isAdmin
@@ -457,7 +526,13 @@ function TeamApp() {
           </div>
         </div>
       </aside>
-      <main className="main">
+      <main className="main" ref={mainRef}>
+        {(pullDist > 4 || refreshing) && (
+          <div className="pull-refresh" style={{ height: refreshing ? 52 : pullDist }} aria-live="polite">
+            {refreshing
+              ? <><span className="pull-spinner" /> Refreshing…</>
+              : <>{pullReady ? '↻ Release to refresh' : '↓ Pull to refresh'}</>}
+          </div>)}
         <div className="topbar">
           <button className="hamburger" aria-label="Open menu" onClick={() => setMobileNav(true)}>☰</button>
           <b style={{ fontSize: 18, flex: 1 }}>{showProfile ? 'Profile' : (TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard')}</b>
