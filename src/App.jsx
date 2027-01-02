@@ -210,14 +210,17 @@ function TeamApp() {
     };
     const onEnd = async () => {
       const ptr = ptrRef.current;
-      if (!ptr.active) return;
+      if (!ptr.active) { reset(); return; }
       const shouldRefresh = ptr.raw > 55 && !ptr.refreshing;
-      ptr.active = false; ptr.raw = 0; setPullReady(false); setPullDragging(false);
+      ptr.active = false; ptr.raw = 0; setPullReady(false);
       if (!shouldRefresh) { setPullDist(0); return; }
       ptr.refreshing = true; setRefreshing(true); setPullReady(true); setPullDist(48);
-      // Hide spinner in 1-2s max; data fetch continues in background if slower.
+      // Spinner ALWAYS hides within 1.8s, whatever loadData does (error,
+      // timeout or a stuck query); the fetch itself continues in background.
+      const hide = () => { ptr.refreshing = false; setRefreshing(false); setPullReady(false); setPullDist(0); };
+      const forceHide = setTimeout(hide, 1800);
       try { await Promise.race([loadData(), new Promise((r) => setTimeout(r, 1800))]); } catch { /* loadData reports its own error */ }
-      ptr.refreshing = false; setRefreshing(false); setPullReady(false); setPullDist(0);
+      finally { clearTimeout(forceHide); hide(); }
     };
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
@@ -228,8 +231,15 @@ function TeamApp() {
       el.removeEventListener('touchmove', onMove);
       el.removeEventListener('touchend', onEnd);
       el.removeEventListener('touchcancel', reset);
+      ptrRef.current.active = false; ptrRef.current.refreshing = false; ptrRef.current.raw = 0;
+      setPullDist(0); setPullReady(false); setRefreshing(false);
     };
   }, [session, profile]);
+  // Changing tab always clears any pull/refresh spinner state.
+  useEffect(() => {
+    ptrRef.current.active = false; ptrRef.current.refreshing = false; ptrRef.current.raw = 0;
+    setPullDist(0); setPullReady(false); setRefreshing(false);
+  }, [tab]);
 
   const isAdmin = Boolean(profile?.is_admin);
   const perms = isAdmin
@@ -314,41 +324,57 @@ function TeamApp() {
   }
 
   async function loadData() {
-    // Fast path: projects first (what user just updated), rest in background.
     // Concurrent calls share one request instead of downloading everything many times.
     if (window.__loadDataPromise) return window.__loadDataPromise;
-    const withTimeout = (promise, ms = 20000) => Promise.race([
-      promise,
-      new Promise((resolve) => setTimeout(() => resolve({ data: [], error: { message: 'Loading timed out. Check internet and refresh.' } }), ms)),
+    // A timed-out / failed query returns data:null and NEVER wipes the
+    // previous data to empty (that zeroed BOM/project counts on refresh).
+    const withTimeout = (promise, ms = 12000) => Promise.race([
+      Promise.resolve(promise).catch((e) => ({ data: null, error: { message: e?.message || 'Network error. Check internet and refresh.' } })),
+      new Promise((resolve) => setTimeout(() => resolve({ data: null, error: { message: 'Loading timed out. Check internet and refresh.' } }), ms)),
     ]);
     const run = (async () => {
-      // All queries start together (parallel) so pull-refresh finishes in 1-2s.
-      const projPromise = withTimeout(supabase.from('projects').select('*').order('created_at', { ascending: false }));
-      const queries = [
-        supabase.from('client_folders').select('id,project_id,name,project_type,quotation_no,created_at').order('created_at', { ascending: false }),
-        supabase.from('subfolders').select('id,folder_id,name,kind,created_at').order('created_at', { ascending: false }),
-        supabase.from('folder_files').select('id,folder_id,subfolder_id,name,file_type,kind,storage_path,size_bytes,created_at,uploaded_by').order('created_at', { ascending: false }),
-        supabase.from('boms').select('*').order('created_at', { ascending: false }),
-        supabase.from('payments').select('*').order('created_at', { ascending: false }),
-        supabase.from('payment_accounts').select('*').order('created_at', { ascending: false }),
-        supabase.from('rate_library').select('*').order('created_at', { ascending: false }),
-        supabase.from('profiles').select('*').order('created_at', { ascending: false }),
-      ];
-      const [projRes, results] = await Promise.all([projPromise, Promise.all(queries.map((q) => withTimeout(q)))]);
-      if (projRes.data) setData((prev) => ({ ...prev, projects: projRes.data }));
-      const [folders, subfolders, files, boms, payments, accounts, rates, profiles] = results.map((r) => r.data || []);
-      setData((prev) => {
-        const next = {
-          ...prev, folders, subfolders, files, boms, payments, accounts,
-          rates: rates.length ? [...rates].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : prev.rates,
-          profiles: profiles.length ? profiles : prev.profiles,
-        };
-        try { localStorage.setItem('ji-data-cache', JSON.stringify(next)); } catch { /* cache full: ignore */ }
-        return next;
-      });
-      const firstErr = [projRes, ...results].find((r) => r.error);
-      if (firstErr) setError(firstErr.error.message);
+      try {
+        // All queries start together (parallel) and each slice updates as
+        // soon as it arrives, so one slow query cannot hang the rest.
+        const slices = [
+          ['projects', supabase.from('projects').select('*').order('created_at', { ascending: false })],
+          ['folders', supabase.from('client_folders').select('id,project_id,name,project_type,quotation_no,created_at').order('created_at', { ascending: false })],
+          ['subfolders', supabase.from('subfolders').select('id,folder_id,name,kind,created_at').order('created_at', { ascending: false })],
+          ['files', supabase.from('folder_files').select('id,folder_id,subfolder_id,name,file_type,kind,storage_path,size_bytes,created_at,uploaded_by').order('created_at', { ascending: false })],
+          ['boms', supabase.from('boms').select('*').order('created_at', { ascending: false })],
+          ['payments', supabase.from('payments').select('*').order('created_at', { ascending: false })],
+          ['accounts', supabase.from('payment_accounts').select('*').order('created_at', { ascending: false })],
+          ['rates', supabase.from('rate_library').select('*').order('created_at', { ascending: false })],
+          ['profiles', supabase.from('profiles').select('*').order('created_at', { ascending: false })],
+        ];
+        const results = await Promise.all(slices.map(async ([key, query]) => {
+          const res = await withTimeout(query);
+          if (!res.error && Array.isArray(res.data)) {
+            setData((prev) => {
+              let value = res.data;
+              if (key === 'rates') value = value.length ? [...value].sort((a, b) => (a.sort_order || 0) - (b.sort_order || 0)) : prev.rates;
+              if (key === 'profiles' && !value.length) value = prev.profiles;
+              return { ...prev, [key]: value };
+            });
+          }
+          return res;
+        }));
+        const firstErr = results.find((r) => r.error);
+        if (firstErr) {
+          // Keep previous data and old cache; only tell the user.
+          setError(firstErr.error.message);
+        } else {
+          // Cache only a fully successful load, never a partial/empty one.
+          setData((prev) => {
+            try { localStorage.setItem('ji-data-cache', JSON.stringify(prev)); } catch { /* cache full: ignore */ }
+            return prev;
+          });
+        }
+      } catch (e) {
+        setError(e?.message || 'Could not refresh. Check internet and try again.');
+      }
     })();
+    // In-flight flag always cleared, even on error/timeout.
     window.__loadDataPromise = run.finally(() => { window.__loadDataPromise = null; });
     return window.__loadDataPromise;
   }
