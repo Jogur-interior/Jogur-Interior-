@@ -5,10 +5,49 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#141414" />
     <title>Jogur Interior App</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%23111%22 stroke=%22%23c9a227%22 stroke-width=%224%22/><text x=%2250%22 y=%2262%22 font-size=%2236%22 text-anchor=%22middle%22 fill=%22%23c9a227%22 font-family=%22Georgia%22>JI</text></svg>" />
-</head>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2248%22 fill=%22%23111%22 stroke=%22%23c9a227%22 stroke-width=%224%22/><text x=%2250%22 y=%2262%22 font-size=%2236%22 text-anchor=%22middle%22 fill=%22%23c9a227%22 font-family=%22Georgia%22>JI</text></svg>" />
+    <style>
+      html,body{margin:0;min-height:100%;background:#141414;color:#f7f2e7;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+      #ji-boot{min-height:100dvh;display:grid;place-items:center;padding:24px;text-align:center;box-sizing:border-box}
+      #ji-boot .mark{width:64px;height:64px;margin:0 auto 16px;border-radius:50%;border:2px solid #c9a227;color:#e8c877;display:grid;place-items:center;font-family:Georgia,serif;font-size:24px;font-weight:700;background:#111}
+      #ji-boot .spin{width:42px;height:42px;margin:18px auto 0;border-radius:50%;border:4px solid rgba(201,162,75,.25);border-top-color:#e91e63;animation:ji-boot-spin .8s linear infinite}
+      @keyframes ji-boot-spin{to{transform:rotate(360deg)}}
+      #ji-boot button{margin-top:20px;padding:13px 28px;border-radius:99px;border:0;background:#e91e63;color:#fff;font-weight:800;font-size:16px}
+    </style>
+  </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="ji-boot" role="status" aria-live="polite">
+        <div>
+          <div class="mark">JI</div>
+          <div style="font-size:20px;font-weight:800">Jogur Interior</div>
+          <p id="ji-boot-msg" style="color:#cbbfa5">Loading your app… please wait</p>
+          <div class="spin" aria-hidden="true"></div>
+          <div id="ji-boot-action"></div>
+        </div>
+      </div>
+    </div>
+    <noscript><p style="padding:24px;text-align:center">Jogur Interior App needs JavaScript. Please enable it and refresh.</p></noscript>
+    <script>
+      // Never leave a blank black screen: if the app bundle has not taken
+      // over in 12 seconds, say so and offer Refresh / clear app cache.
+      window.__jiBootTimer = setTimeout(function () {
+        var boot = document.getElementById('ji-boot');
+        if (!boot) return;
+        var msg = document.getElementById('ji-boot-msg');
+        if (msg) msg.textContent = 'Loading is taking too long. Check internet, then tap Refresh.';
+        var action = document.getElementById('ji-boot-action');
+        if (action && !action.firstChild) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.textContent = 'Refresh app';
+          b.onclick = function () {
+            try { localStorage.removeItem('ji-data-cache'); localStorage.removeItem('ji-profile-cache'); } catch (e) {}
+            window.location.reload();
+          };
+          action.appendChild(b);
+        }
+      }, 12000);
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -52,6 +52,35 @@ function ProjectMeta({ proj, profiles }) {
   </div>);
 }
 
+
+// Blank-screen recovery (2027-01-02): a corrupt/old/empty localStorage cache
+// must never crash render or leave a black screen. Validate shape, keep only
+// array slices of plain objects, drop anything else and remove bad cache.
+const DATA_KEYS = ['projects', 'folders', 'subfolders', 'files', 'boms', 'payments', 'accounts', 'rates', 'profiles'];
+const emptyData = () => ({ projects: [], folders: [], subfolders: [], files: [], boms: [], payments: [], accounts: [], rates: STARTER_RATES, profiles: [] });
+function normalizeData(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out = emptyData();
+  for (const key of DATA_KEYS) {
+    const v = raw[key];
+    if (v === undefined) continue;
+    if (!Array.isArray(v)) return null;
+    out[key] = v.filter((x) => x && typeof x === 'object' && !Array.isArray(x));
+  }
+  if (!out.rates.length) out.rates = STARTER_RATES;
+  return out;
+}
+function readDataCache() {
+  try {
+    const raw = localStorage.getItem('ji-data-cache');
+    if (!raw) return null;
+    const norm = normalizeData(JSON.parse(raw));
+    if (!norm) { localStorage.removeItem('ji-data-cache'); return null; }
+    return norm;
+  } catch { try { localStorage.removeItem('ji-data-cache'); } catch { /* ignore */ } return null; }
+}
+const safeLocalGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+
 const DEPARTMENTS = ['Admin', 'Sales Department', 'Design Department', 'Technical Design Department',
   'Procurement Department', 'Production Department', 'Execution Department', 'Team Head'];
 
@@ -140,21 +169,18 @@ function TeamApp() {
   const [tab, setTabState] = useState(() => { try { return sessionStorage.getItem('ji-active-tab') || 'dashboard'; } catch { return 'dashboard'; } });
   const [tabNonce, setTabNonce] = useState(0);
   const setTab = (t) => { setTabNonce((n) => n + 1); setTabState(t); try { sessionStorage.setItem('ji-active-tab', t); } catch { /* ignore */ } };
-  const [data, setData] = useState(() => {
-    try { const c = JSON.parse(localStorage.getItem('ji-data-cache') || 'null'); if (c?.projects) return c; } catch { /* ignore */ }
-    return { projects: [], folders: [], subfolders: [], files: [], boms: [], payments: [], accounts: [], rates: STARTER_RATES, profiles: [] };
-  });
+  const [data, setData] = useState(() => readDataCache() || emptyData());
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const [theme, setTheme] = useState(() => localStorage.getItem('ji-theme') || 'dark');
+  const [theme, setTheme] = useState(() => (safeLocalGet('ji-theme') === 'light' ? 'light' : 'dark'));
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifState, setNotifState] = useState(() => { try { return JSON.parse(localStorage.getItem('ji-notifs') || '{"read":[],"deleted":[]}'); } catch { return { read: [], deleted: [] }; } });
+  const [notifState, setNotifState] = useState(() => { try { const n = JSON.parse(localStorage.getItem('ji-notifs') || 'null'); return { read: Array.isArray(n?.read) ? n.read : [], deleted: Array.isArray(n?.deleted) ? n.deleted : [] }; } catch { return { read: [], deleted: [] }; } });
   const saveNotifState = (next) => { setNotifState(next); localStorage.setItem('ji-notifs', JSON.stringify(next)); };
   const [showProfile, setShowProfile] = useState(false);
   const [showDeleted, setShowDeleted] = useState(false);
   const [editProfile, setEditProfile] = useState(null);
-  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('ji-sidebar') === '1');
+  const [collapsed, setCollapsed] = useState(() => safeLocalGet('ji-sidebar') === '1');
   const [mobileNav, setMobileNav] = useState(false);
   const notifRef = useRef(null);
   // Mobile pull-to-refresh (2027-01-02): drag down at top of main area to reload data.
@@ -259,15 +285,21 @@ function TeamApp() {
 
   useEffect(() => {
     let alive = true;
+    // Never hang on a blank/loading screen: auth check times out to Login.
+    const authTimeout = (promise, ms = 8000) => Promise.race([
+      Promise.resolve(promise).catch(() => ({ data: {} })),
+      new Promise((resolve) => setTimeout(() => resolve({ data: {}, timedOut: true }), ms)),
+    ]);
+    const forceDone = setTimeout(() => { if (alive) setAuthLoading(false); }, 10000);
     (async () => {
-      const { data: d } = await supabase.auth.getSession();
-      if (d.session) { if (alive) { setSession(d.session); setAuthLoading(false); } return; }
-      // No live session in memory: try one refresh from the saved login before showing Login.
       try {
-        const { data: r } = await supabase.auth.refreshSession();
-        if (alive) setSession(r.session || null);
+        const { data: d } = await authTimeout(supabase.auth.getSession());
+        if (d?.session) { if (alive) { setSession(d.session); setAuthLoading(false); } return; }
+        // No live session in memory: try one refresh from the saved login before showing Login.
+        const { data: r } = await authTimeout(supabase.auth.refreshSession());
+        if (alive) setSession(r?.session || null);
       } catch (e) { if (alive) setSession(null); }
-      if (alive) setAuthLoading(false);
+      finally { clearTimeout(forceDone); if (alive) setAuthLoading(false); }
     })();
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'SIGNED_OUT') { setSession(null); return; }
@@ -276,7 +308,7 @@ function TeamApp() {
     const wake = () => { if (document.visibilityState === 'visible') supabase.auth.getSession().then(({ data: d }) => { if (d.session) setSession(d.session); }); };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('focus', wake);
-    return () => { alive = false; sub.subscription.unsubscribe(); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
+    return () => { alive = false; clearTimeout(forceDone); sub.subscription.unsubscribe(); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
   }, []);
 
   useEffect(() => { if (session?.user) loadProfileAndData(session.user); }, [session?.user?.id]);
@@ -286,7 +318,8 @@ function TeamApp() {
     let hasCache = false;
     try {
       const cp = JSON.parse(localStorage.getItem('ji-profile-cache') || 'null');
-      if (cp && cp.id === user.id) { setProfile(cp); hasCache = Boolean(localStorage.getItem('ji-data-cache')); }
+      if (cp && typeof cp === 'object' && cp.id === user.id) { setProfile(cp); hasCache = Boolean(readDataCache()); }
+      else if (cp) { try { localStorage.removeItem('ji-profile-cache'); } catch { /* ignore */ } }
     } catch { /* ignore */ }
     setLoading(!hasCache); setError('');
     const withTimeout = (promise, ms = 20000) => Promise.race([
@@ -386,7 +419,12 @@ function TeamApp() {
   }
 
 
-  if (authLoading) return <div className="login-wrap"><p style={{ color: '#e8c877', fontSize: 18 }}>Loading Jogur Interior App…</p></div>;
+  if (authLoading) return (<div className="login-wrap"><div style={{ textAlign: 'center' }}>
+      <div className="logo-mark" style={{ margin: '0 auto 14px', width: 56, height: 56 }}>JI</div>
+      <p style={{ color: '#e8c877', fontSize: 18, fontWeight: 700, margin: 0 }}>Loading Jogur Interior App…</p>
+      <div className="loading-spinner" style={{ marginTop: 18 }} />
+      <p className="muted">Please wait a moment</p>
+    </div></div>);
   if (!session) return (
     <div className="login-wrap"><form className="login-card" onSubmit={login}>
       <div className="logo"><div className="logo-mark">JI</div><div><b>Jogur Interior</b><small>Interior Design & Construction</small></div></div>
@@ -441,7 +479,7 @@ function TeamApp() {
   const notifications = [
     ...data.files.map((f) => ({ id: 'f' + f.id, icon: '📎', title: 'File Uploaded',
       text: `${fileUploaderName(f)} uploaded file ${f.name} in Documents`, when: f.created_at })),
-    ...data.projects.filter((x) => !isArchived(x)).flatMap((x) => (x.data?.activity || []).map((a) => ({
+    ...data.projects.filter((x) => !isArchived(x)).flatMap((x) => (Array.isArray(x.data?.activity) ? x.data.activity : []).filter((a) => a && typeof a.text === 'string').map((a) => ({
       id: 'a' + a.id, icon: (a.text.match(/^\S+/) || ['🔔'])[0], title: activityTitle(a.text),
       text: a.text.replace(/^\S+\s*/, ''), when: a.when }))),
     ...data.projects.filter((x) => !isArchived(x)).map((x) => ({ id: 'p' + x.id, icon: '📁', title: 'Project Updated',
