@@ -162,6 +162,7 @@ function TeamApp() {
   const [pullDist, setPullDist] = useState(0);
   const [pullReady, setPullReady] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [pullDragging, setPullDragging] = useState(false);
   const ptrRef = useRef({ startX: 0, startY: 0, raw: 0, active: false, refreshing: false });
   const ptrGuardRef = useRef({});
   ptrGuardRef.current = { mobileNav, showDeleted, editProfile, showNotifications };
@@ -188,7 +189,7 @@ function TeamApp() {
       return g.mobileNav || g.showDeleted || g.editProfile || g.showNotifications
         || document.querySelector('.modal-card, .nav-backdrop');
     };
-    const reset = () => { ptrRef.current.active = false; ptrRef.current.raw = 0; setPullDist(0); setPullReady(false); };
+    const reset = () => { ptrRef.current.active = false; ptrRef.current.raw = 0; setPullDist(0); setPullReady(false); setPullDragging(false); };
     const onStart = (e) => {
       if (ptrRef.current.refreshing || e.touches.length !== 1 || el.scrollTop > 0 || overlayOpen() || blockedTarget(e.target)) return;
       ptrRef.current.startX = e.touches[0].clientX;
@@ -205,18 +206,19 @@ function TeamApp() {
       if (Math.abs(dx) > Math.abs(dy)) { reset(); return; }
       e.preventDefault();
       ptr.raw = dy;
-      setPullDist(Math.min(dy * 0.55, 96));
-      setPullReady(dy > 70);
+      setPullDragging(true);
+      setPullDist(Math.min(dy * 0.65, 320));
+      setPullReady(dy > 110);
     };
     const onEnd = async () => {
       const ptr = ptrRef.current;
       if (!ptr.active) return;
-      const shouldRefresh = ptr.raw > 70 && !ptr.refreshing;
-      ptr.active = false; ptr.raw = 0; setPullReady(false);
+      const shouldRefresh = ptr.raw > 110 && !ptr.refreshing;
+      ptr.active = false; ptr.raw = 0; setPullReady(false); setPullDragging(false);
       if (!shouldRefresh) { setPullDist(0); return; }
-      ptr.refreshing = true; setRefreshing(true); setPullDist(52);
+      ptr.refreshing = true; setRefreshing(true); setPullReady(true); setPullDist(215);
       try { await loadData(); } catch { /* loadData reports its own error */ }
-      setTimeout(() => { ptr.refreshing = false; setRefreshing(false); setPullDist(0); }, 350);
+      setTimeout(() => { ptr.refreshing = false; setRefreshing(false); setPullReady(false); setPullDist(0); }, 350);
     };
     el.addEventListener('touchstart', onStart, { passive: true });
     el.addEventListener('touchmove', onMove, { passive: false });
@@ -503,7 +505,31 @@ function TeamApp() {
 
   return (<>
     <DeleteConfirmHost />
-    <div className="layout">
+    {(pullDist > 2 || refreshing) && (
+      <div className="ptr-backdrop" aria-live="polite">
+        <div className="ptr-row" style={{ opacity: Math.min(pullDist / 150, 1) }}>
+          <button type="button" className="ptr-side" aria-label="Add" onClick={() => {}}>＋</button>
+          <div className="ptr-centre">
+            <div className={'ptr-circle' + (pullReady || refreshing ? ' ready' : '')}
+              style={{ transform: `scale(${0.72 + Math.min(pullDist / 215, 1) * 0.28})` }}>
+              <svg className={refreshing ? 'ptr-spin' : ''} width="44" height="44" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M20 12a8 8 0 1 1-2.34-5.66" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" />
+                <path d="M20.5 3.5v4h-4" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </div>
+            <div className="ptr-label">{refreshing ? 'Reloading…' : 'Reload'}</div>
+          </div>
+          <button type="button" className="ptr-side" aria-label="Cancel refresh"
+            onClick={() => { if (!refreshing) { setPullDist(0); setPullReady(false); } }}>✕</button>
+        </div>
+      </div>)}
+    <div className="layout" style={{
+      transform: pullDist > 0 ? `translateY(${pullDist}px)` : undefined,
+      transition: pullDragging ? 'none' : 'transform .38s cubic-bezier(.22,.9,.3,1)',
+      borderRadius: pullDist > 2 ? '28px 28px 0 0' : undefined,
+      boxShadow: pullDist > 2 ? '0 -12px 44px rgba(0,0,0,.45)' : undefined,
+      position: 'relative', zIndex: 2, background: 'var(--bg)',
+    }}>
       {mobileNav && <div className="nav-backdrop" onClick={() => setMobileNav(false)} />}
       <aside className={"sidebar" + (collapsed ? " collapsed" : "") + (mobileNav ? " mobile-open" : "")}>
         <div className="logo"><div className="logo-mark">JI</div><div className="logo-text"><b>Jogur Interior</b><small>Team App</small></div>
@@ -527,12 +553,6 @@ function TeamApp() {
         </div>
       </aside>
       <main className="main" ref={mainRef}>
-        {(pullDist > 4 || refreshing) && (
-          <div className="pull-refresh" style={{ height: refreshing ? 52 : pullDist }} aria-live="polite">
-            {refreshing
-              ? <><span className="pull-spinner" /> Refreshing…</>
-              : <>{pullReady ? '↻ Release to refresh' : '↓ Pull to refresh'}</>}
-          </div>)}
         <div className="topbar">
           <button className="hamburger" aria-label="Open menu" onClick={() => setMobileNav(true)}>☰</button>
           <b style={{ fontSize: 18, flex: 1 }}>{showProfile ? 'Profile' : (TABS.find(([t]) => t === activeTab)?.[1] || 'Dashboard')}</b>
