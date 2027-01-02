@@ -183,7 +183,12 @@ function TeamApp() {
       const hash = new URLSearchParams(window.location.hash.replace(/^#/, ''));
       const oauthErr = hash.get('error_description') || hash.get('error');
       if (oauthErr) {
-        setAuthErr('Microsoft login setup is pending. Please use email login for now, or ask Admin to enable Microsoft login.');
+        const raw = String(oauthErr);
+        if (/azure|microsoft|provider.*(not enabled|disabled)|unsupported provider/i.test(raw)) {
+          setAuthErr('Microsoft login setup is pending. Please use email login for now, or ask Admin to enable Microsoft login.');
+        } else {
+          setAuthErr('Login could not complete: ' + raw.replace(/\+/g, ' ').slice(0, 180) + ' Please try email login.');
+        }
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       }
     } catch { /* ignore */ }
@@ -373,9 +378,20 @@ function TeamApp() {
     const pl = entry.payload || {};
     try {
       if (entry.type === 'project') {
-        const { error } = await supabase.from('projects').insert(pl); if (error) throw error;
+        if (!data.projects.some((x) => x.id === pl.id)) {
+          const { error } = await supabase.from('projects').insert(pl); if (error) throw error;
+        }
+        // Recreate the linked Documents folder if project delete removed it.
+        if (!(data.folders || []).some((f) => f.project_id === pl.id)) {
+          await supabase.from('client_folders').insert({
+            project_id: pl.id, name: pl.client_name || 'Client',
+            project_type: pl.project_type || '', quotation_no: pl.quotation_no || '',
+          });
+        }
       } else if (entry.type === 'payment') {
-        const { error } = await supabase.from('payments').insert(pl); if (error) throw error;
+        if (!data.payments.some((x) => x.id === pl.id)) {
+          const { error } = await supabase.from('payments').insert(pl); if (error) throw error;
+        }
       } else if (entry.type === 'rate') {
         const { id, ...rest } = pl;
         const { error } = await supabase.from('rate_library').insert(rest); if (error) throw error;
@@ -383,14 +399,16 @@ function TeamApp() {
         const proj = data.projects.find((x) => x.id === pl.projectId);
         if (!proj) { setError('Project not found. Restore project first.'); return; }
         const key = entry.type === 'task' ? 'tasks' : entry.type === 'issue' ? 'issues' : 'bom_list';
-        const next = { ...proj.data, [key]: [...(proj.data?.[key] || []), pl.item] };
+        const existingItems = proj.data?.[key] || [];
+        const next = { ...proj.data, [key]: existingItems.some((x) => x.id && x.id === pl.item?.id) ? existingItems : [...existingItems, pl.item] };
         const { error } = await supabase.from('projects').update({ data: next }).eq('id', proj.id); if (error) throw error;
       } else if (entry.type === 'master') {
         const admin = adminProfileOf(data.profiles);
         const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', admin.id).single();
         const permsNow = latest?.permissions || {};
+        const curList = permsNow[pl.key] || [];
         await supabase.from('profiles').update({ permissions: { ...permsNow,
-          [pl.key]: [...(permsNow[pl.key] || []), pl.item] } }).eq('id', admin.id);
+          [pl.key]: curList.some((x) => x.id && x.id === pl.item?.id) ? curList : [...curList, pl.item] } }).eq('id', admin.id);
       } else if (entry.type === 'file') {
         const f = pl;
         if (!data.folders.some((x) => x.id === f.folder_id))
@@ -398,7 +416,9 @@ function TeamApp() {
         if (f.subfolder_id && !data.subfolders.some((x) => x.id === f.subfolder_id))
           await supabase.from('subfolders').insert({ id: f.subfolder_id, folder_id: f.folder_id, kind: 'design', name: f.subfolder_name || 'Restored' });
         const { folder_name, subfolder_name, deleted_by, deleted_at, ...file } = f;
-        const { error } = await supabase.from('folder_files').insert(file); if (error) throw error;
+        if (!(data.files || []).some((x) => x.id === file.id)) {
+          const { error } = await supabase.from('folder_files').insert(file); if (error) throw error;
+        }
         const admin = adminProfileOf(data.profiles);
         const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', admin.id).single();
         await supabase.from('profiles').update({ permissions: { ...(latest?.permissions || {}),
@@ -413,7 +433,8 @@ function TeamApp() {
     if (!isAdmin) return;
     if (!(await askDelete({ title: 'Delete Forever', message: `Permanently delete ${entry.name}? This cannot be undone.`, confirmLabel: 'Delete Forever' }))) return;
     if (entry.type === 'file') {
-      await supabase.storage.from(BUCKET).remove([entry.payload.storage_path]);
+      const { data: refs } = await supabase.from('folder_files').select('id').eq('storage_path', entry.payload.storage_path);
+      if (!refs?.length) await supabase.storage.from(BUCKET).remove([entry.payload.storage_path]);
       const admin = adminProfileOf(data.profiles);
       const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', admin.id).single();
       await supabase.from('profiles').update({ permissions: { ...(latest?.permissions || {}),
@@ -991,7 +1012,7 @@ function ProjectPicker({ title, projects, profiles, onOpen }) {
         return (<div className="proj-row clickable" key={x.id} onClick={() => onOpen(x.id)}>
           <span><b>📁 {x.client_name || 'Client'}</b><br /><small className="muted">{x.project_type} · {x.quotation_no} · {t.length ? `${done} of ${t.length} tasks completed` : 'Tasks not added yet'}</small></span>
           <span><span className="proj-progress"><span style={{ width: pct + '%' }} /></span> {pct}%</span>
-          <span><PersonName profiles={data.profiles} name={x.data?.owner || '—'} size={26} /></span>
+          <span><PersonName profiles={profiles} name={x.data?.owner || '—'} size={26} /></span>
           <span><span className="status-pill" style={{ background: STATUS_COLORS[st] || '#b8c4ce' }}>{st}</span></span>
           <span>{x.data?.start_date ? fmtDate(x.data.start_date) : '—'}</span>
           <span>{x.data?.end_date ? fmtDate(x.data.end_date) : '—'}
@@ -2005,18 +2026,36 @@ function Quotation({ data, loadData, can, canTab, setNotice, setError, setTab, i
             sales = si.data;
           }
           const existingSales = (data.files || []).find((f) => f.folder_id === folder.id && f.subfolder_id === sales?.id && /Quotation-R\d+-FINAL\.pdf$/i.test(f.name || ''));
+          // Copy the PDF to its own storage path so Sales copy and revision
+          // never share one blob (deleting one must not break the other).
+          const salesPath = `${folder.id}/sales-final-${Date.now()}-${finalName}`;
+          const cp = await supabase.storage.from(BUCKET).copy(latestRev.storage_path, salesPath);
+          const usePath = cp.error ? latestRev.storage_path : salesPath;
           if (existingSales) {
-            await supabase.from('folder_files').update({ name: finalName, storage_path: latestRev.storage_path, size_bytes: latestRev.size_bytes }).eq('id', existingSales.id);
+            const oldPath = existingSales.storage_path;
+            await supabase.from('folder_files').update({ name: finalName, storage_path: usePath, size_bytes: latestRev.size_bytes }).eq('id', existingSales.id);
+            if (oldPath && oldPath !== usePath && oldPath !== latestRev.storage_path) {
+              const { data: refs } = await supabase.from('folder_files').select('id').eq('storage_path', oldPath);
+              if (!refs?.length) await supabase.storage.from(BUCKET).remove([oldPath]);
+            }
           } else {
             await supabase.from('folder_files').insert({
               folder_id: folder.id, subfolder_id: sales?.id || null, kind: 'design', name: finalName,
-              storage_path: latestRev.storage_path, size_bytes: latestRev.size_bytes, file_type: 'pdf',
+              storage_path: usePath, size_bytes: latestRev.size_bytes, file_type: 'pdf',
             });
           }
           setNotice('Final Quotation saved in Documents → Sales to Designs ✅');
         } else {
           const sales = (data.subfolders || []).find((x) => x.folder_id === folder.id && x.name === 'Sales to Designs');
-          if (sales) await supabase.from('folder_files').delete().eq('folder_id', folder.id).eq('subfolder_id', sales.id).like('name', '%Quotation-R%-FINAL.pdf');
+          if (sales) {
+            const salesFinals = (data.files || []).filter((x) => x.folder_id === folder.id && x.subfolder_id === sales.id && /Quotation-R\d+-FINAL\.pdf$/i.test(x.name || ''));
+            await supabase.from('folder_files').delete().eq('folder_id', folder.id).eq('subfolder_id', sales.id).like('name', '%Quotation-R%-FINAL.pdf');
+            for (const sf of salesFinals) {
+              if (!sf.storage_path) continue;
+              const { data: refs } = await supabase.from('folder_files').select('id').eq('storage_path', sf.storage_path);
+              if (!refs?.length) await supabase.storage.from(BUCKET).remove([sf.storage_path]);
+            }
+          }
           setNotice('Final Quotation mark removed.');
         }
         loadData();
@@ -2145,11 +2184,13 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
   const adminProfile = [...(data.profiles || [])].filter((x) => x.is_admin)
     .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0))[0];
   const deletedFiles = adminProfile?.permissions?.deleted_files || [];
-  async function saveTrash(next) {
+  async function saveTrash(nextOrFn) {
     if (!adminProfile) return;
     const { data: latest } = await supabase.from('profiles').select('permissions').eq('id', adminProfile.id).single();
+    const permsNow = latest?.permissions || adminProfile.permissions || {};
+    const next = typeof nextOrFn === 'function' ? nextOrFn(permsNow.deleted_files || []) : nextOrFn;
     await supabase.from('profiles').update({
-      permissions: { ...(latest?.permissions || adminProfile.permissions || {}), deleted_files: next },
+      permissions: { ...permsNow, deleted_files: next },
     }).eq('id', adminProfile.id);
   }
   async function moveToTrash(files) {
@@ -2158,7 +2199,7 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
       folder_name: data.folders.find((x) => x.id === f.folder_id)?.name || '',
       subfolder_name: data.subfolders.find((x) => x.id === f.subfolder_id)?.name || '',
       deleted_by: window.__actor || 'Team member', deleted_at: new Date().toISOString() }));
-    await saveTrash([...entries, ...deletedFiles]);
+    await saveTrash((cur) => [...entries, ...cur.filter((x) => !entries.some((e) => e.id === x.id))]);
   }
   async function restoreFile(entry) {
     if (!isAdmin) return;
@@ -2170,16 +2211,19 @@ function Folders({ kind, data, loadData, can, setNotice, setError, isAdmin }) {
       await supabase.from('subfolders').insert({ id: entry.subfolder_id, folder_id: entry.folder_id, kind: 'design', name: entry.subfolder_name || 'Restored' });
     }
     const { folder_name, subfolder_name, deleted_by, deleted_at, ...file } = entry;
-    const { error } = await supabase.from('folder_files').insert(file);
-    if (error) { setError(error.message); return; }
-    await saveTrash(deletedFiles.filter((x) => x.id !== entry.id));
+    if (!(data.files || []).some((x) => x.id === file.id)) {
+      const { error } = await supabase.from('folder_files').insert(file);
+      if (error) { setError(error.message); return; }
+    }
+    await saveTrash((cur) => cur.filter((x) => x.id !== entry.id));
     setNotice(`File ${entry.name} restored ✅`); loadData();
   }
   async function deleteForever(entry) {
     if (!isAdmin) return;
     if (!(await askDelete({ title: 'Delete Forever', message: `Permanently delete ${entry.name}? This cannot be undone.`, confirmLabel: 'Delete Forever' }))) return;
-    await supabase.storage.from(BUCKET).remove([entry.storage_path]);
-    await saveTrash(deletedFiles.filter((x) => x.id !== entry.id));
+    const { data: refs } = await supabase.from('folder_files').select('id').eq('storage_path', entry.storage_path);
+    if (!refs?.length) await supabase.storage.from(BUCKET).remove([entry.storage_path]);
+    await saveTrash((cur) => cur.filter((x) => x.id !== entry.id));
     setNotice('File deleted forever.'); loadData();
   }
   const folderProject = (f) => data.projects.find((p) => p.id === f.project_id);

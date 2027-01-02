@@ -2256,7 +2256,7 @@ export function TechnicalDesign({ data, setData, loadData, setTab, setNotice, se
               </span>)}
             </span> : <span className="muted">No brands</span>}</td>
             <td>{mfr.country || '-'}</td>
-            <td>{mfr.website ? <a href={mfr.website.startsWith('http') ? mfr.website : `https://${mfr.website}`} target="_blank" rel="noreferrer">{mfr.website}</a> : <span className="muted">-</span>}</td>
+            <td>{mfr.website && (/^https?:\/\//i.test(mfr.website.trim()) || /^[\w-]+(\.[\w-]+)+/.test(mfr.website.trim())) ? <a href={/^https?:\/\//i.test(mfr.website.trim()) ? mfr.website.trim() : `https://${mfr.website.trim()}`} target="_blank" rel="noreferrer">{mfr.website}</a> : <span className="muted">{mfr.website || '-'}</span>}</td>
             <td><span className="chip" style={{ margin: 0, color: '#00c9a7', background: 'rgba(0,201,167,.14)', border: 'none', fontWeight: 700 }}>{mfr.status || 'Active'}</span></td>
             <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
               <button title="Edit manufacturer" style={{ background: 'none', border: 'none', color: 'var(--muted)', fontSize: 17, cursor: 'pointer', padding: '4px 8px' }}

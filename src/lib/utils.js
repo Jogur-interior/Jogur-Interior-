@@ -15,8 +15,12 @@ export function qtyFromSize(size) {
   const raw = String(size).trim().toLowerCase();
   const feetInch = raw.match(/^(\d+(?:\.\d+)?)\s*(?:ft|feet|')\s*(\d+(?:\.\d+)?)\s*(?:in|inch|inches|")?$/);
   if (feetInch) return Math.round((Number(feetInch[1]) + Number(feetInch[2]) / 12) * 100) / 100;
+  const inchOnly = raw.match(/^(\d+(?:\.\d+)?)\s*(?:in|inch|inches|")$/);
+  if (inchOnly) return Math.round((Number(inchOnly[1]) / 12) * 100) / 100;
   const s = raw.replace(/ft|feet/g, '').trim();
-  const parts = s.split(/[x×*]/).map((p) => parseFloat(p.trim()));
+  const rawParts = s.split(/[x×*]/).map((p) => p.trim());
+  if (rawParts.some((p) => !/^\d+(?:\.\d+)?$/.test(p))) return null;
+  const parts = rawParts.map((p) => Number(p));
   if (parts.some((p) => Number.isNaN(p) || p < 0)) return null;
   if (parts.length === 1) return parts[0];
   if (parts.length >= 2) return Math.round(parts.reduce((a, b) => a * b, 1) * 100) / 100;
@@ -24,7 +28,7 @@ export function qtyFromSize(size) {
 }
 
 export function detectFileType(name = '') {
-  const ext = name.split('.').pop()?.toLowerCase() || '';
+  const ext = name.includes('.') ? name.split('.').pop()?.toLowerCase() || '' : '';
   if (['dwg', 'dxf'].includes(ext)) return '2D Drawing';
   if (ext === 'pdf') return 'PDF';
   if (['skp', 'max', 'blend', 'obj', 'fbx', '3ds', 'rvt'].includes(ext)) return '3D Design';

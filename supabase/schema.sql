@@ -14,7 +14,7 @@ create table if not exists public.profiles (
   role text default 'Custom',
   is_admin boolean default false,
   is_active boolean default true,
-  permissions jsonb default '{"tabs":{"dashboard":true,"savedProjects":true,"quotation":true,"design":true,"bom":true,"payments":false,"rateLibrary":false},"actions":{"viewQuotation":true,"editQuotation":false,"createClientLink":false,"download":true,"upload":true,"delete":false,"editPayments":false,"editRates":false}}'::jsonb,
+  permissions jsonb default '{"tabs":{"dashboard":true,"savedProjects":true,"quotation":false,"documents":false,"technical":false,"procurement":false,"purchase":false,"design":false,"bom":false,"payments":false,"tasks":false,"phases":false,"issues":false,"rateLibrary":false,"team":false},"actions":{"viewQuotation":true,"editQuotation":false,"createClientLink":false,"download":false,"upload":false,"delete":false,"editPayments":false,"editRates":false,"approveBom":false,"editBom":false,"viewBom":false,"manageTeam":false,"archiveProjects":false,"editTasks":false,"whatsappClient":false}}'::jsonb,
   created_at timestamptz default now()
 );
 
@@ -193,6 +193,81 @@ drop policy if exists profiles_shared_update on public.profiles;
 create policy profiles_shared_update on public.profiles for update to authenticated
   using (is_admin and (public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')))
   with check (is_admin and (public.has_tab('technical') or public.has_tab('purchase') or public.has_tab('procurement')));
+
+-- ---------- Profile update guard (privilege-escalation fix, 2027-01-02) ----------
+-- New sign-ups (incl. Microsoft login) start view-only until Admin sets
+-- department/role/permissions in the Team tab.
+alter table public.profiles alter column permissions set default
+  '{"tabs":{"dashboard":true,"savedProjects":true,"quotation":false,"documents":false,"technical":false,"procurement":false,"purchase":false,"design":false,"bom":false,"payments":false,"tasks":false,"phases":false,"issues":false,"rateLibrary":false,"team":false},"actions":{"viewQuotation":true,"editQuotation":false,"createClientLink":false,"download":false,"upload":false,"delete":false,"editPayments":false,"editRates":false,"approveBom":false,"editBom":false,"viewBom":false,"manageTeam":false,"archiveProjects":false,"editTasks":false,"whatsappClient":false}}'::jsonb;
+
+-- Non-admins can never change protected columns. Own row: only safe profile
+-- keys in permissions (photo/gender/phone/bio). Admin row shared update
+-- (Technical/Procurement/Store team saving shared data that still lives on
+-- the Admin profile): only master_*/procurement_*/deleted_* keys change,
+-- everything else on the Admin row is preserved. Admin and service role /
+-- SQL editor (auth.uid() is null) are unrestricted. First-user admin claim
+-- (no admin exists yet, single profile) is allowed through.
+create or replace function public.guard_profile_update()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  actor_admin boolean;
+  merged jsonb;
+  k text;
+begin
+  if auth.uid() is null then
+    return new;
+  end if;
+  select coalesce(is_admin and is_active, false) into actor_admin
+    from public.profiles where id = auth.uid();
+  if actor_admin then
+    return new;
+  end if;
+  if not exists (select 1 from public.profiles where is_admin)
+     and (select count(*) from public.profiles) <= 1 then
+    return new;
+  end if;
+  -- Protected columns can never be changed by a non-admin.
+  new.id := old.id;
+  new.email := old.email;
+  new.is_admin := old.is_admin;
+  new.is_active := old.is_active;
+  new.role := old.role;
+  new.created_at := old.created_at;
+  if auth.uid() = old.id then
+    merged := coalesce(old.permissions, '{}'::jsonb);
+    foreach k in array array['avatar_url', 'gender', 'phone', 'bio'] loop
+      if coalesce(new.permissions, '{}'::jsonb) ? k then
+        merged := jsonb_set(merged, array[k], new.permissions -> k);
+      else
+        merged := merged - k;
+      end if;
+    end loop;
+    new.permissions := merged;
+  elsif old.is_admin then
+    new.full_name := old.full_name;
+    merged := coalesce(old.permissions, '{}'::jsonb);
+    for k in select jsonb_object_keys(coalesce(new.permissions, '{}'::jsonb)) loop
+      if k like 'master\_%' or k like 'procurement\_%' or k like 'deleted\_%' then
+        merged := jsonb_set(merged, array[k], new.permissions -> k);
+      end if;
+    end loop;
+    for k in select jsonb_object_keys(coalesce(old.permissions, '{}'::jsonb)) loop
+      if (k like 'master\_%' or k like 'procurement\_%' or k like 'deleted\_%')
+         and not (coalesce(new.permissions, '{}'::jsonb) ? k) then
+        merged := merged - k;
+      end if;
+    end loop;
+    new.permissions := merged;
+  else
+    return old;
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists guard_profile_update on public.profiles;
+create trigger guard_profile_update
+  before update on public.profiles
+  for each row execute function public.guard_profile_update();
 
 -- Projects: view needs viewQuotation tab/action; write needs editQuotation; delete needs delete.
 drop policy if exists projects_read on public.projects;

@@ -84,7 +84,7 @@ export function downloadQuotationPdf(p, returnBlob = false) {
     need(24);
     doc.setFillColor(...DARK); doc.roundedRect(14, y - 6, 182, 11, 2, 2, 'F');
     doc.setFont('times', 'bold'); doc.setFontSize(14); doc.setTextColor(...GOLD);
-    doc.text(room.name, 19, y + 1.5);
+    doc.text(String(room.name || 'Room'), 19, y + 1.5);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(255, 255, 255);
     doc.text(rs(t.roomTotals[room.id]), 191, y + 1.5, { align: 'right' }); y += 11;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...MUTED);
@@ -123,7 +123,7 @@ export function downloadQuotationPdf(p, returnBlob = false) {
     doc.roundedRect(14, y - 5.5, 182, 10, 2, 2, 'F');
     doc.setDrawColor(...GOLD); doc.setLineWidth(0.25); doc.roundedRect(14, y - 5.5, 182, 10, 2, 2);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...DARK);
-    doc.text(`${room.name} overall amount`, 19, y + 1.2);
+    doc.text(`${room.name || 'Room'} overall amount`, 19, y + 1.2);
     doc.text(rs(t.roomTotals[room.id] || 0), 191, y + 1.2, { align: 'right' });
     y += 12.5;
   });

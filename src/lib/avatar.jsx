@@ -6,7 +6,7 @@ import { useRef, useState } from 'react';
 
 export const avatarOf = (profile) => {
   const url = profile?.permissions?.avatar_url || '';
-  return typeof url === 'string' && (url.startsWith('data:image/') || /^https?:\/\//.test(url)) ? url : '';
+  return typeof url === 'string' && (/^data:image\/(jpeg|png|webp|gif);base64,/.test(url) || /^https:\/\//.test(url)) ? url : '';
 };
 
 export const initialsOf = (name) => String(name || '?').trim().split(/\s+/)

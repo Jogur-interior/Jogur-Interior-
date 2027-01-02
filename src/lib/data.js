@@ -82,7 +82,7 @@ export function projectTotals(p) {
     subtotal += t;
   });
   const base = subtotal + (Number(p.design_fee) || 0);
-  const discount = base * ((Number(p.discount_pct) || 0) / 100);
+  const discount = base * (Math.min(100, Math.max(0, Number(p.discount_pct) || 0)) / 100);
   const taxable = base - discount;
   const gst = taxable * ((Number(p.gst_pct) || 0) / 100);
   return { subtotal, discount, gst, grand: taxable + gst, roomTotals };
